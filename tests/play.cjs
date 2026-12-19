@@ -74,6 +74,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await tap('d-pause');const time=await E('readRun().explored');await advance(80);
  assert.equal(time,await E('readRun().explored'));
  await tap('d-resume');await advance(35);await pic('berserk');
+ await advance(59);await pic('overload');
  await check('readRun().explored>0');
  await setSave();await check('!!keyEl("d-fight")');await tap('d-fight');
  await check('readRun().maxLife===2625&&readRun().battle');

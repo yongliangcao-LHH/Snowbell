@@ -23,6 +23,15 @@ function scenario(id,amount=1,hp=6){
  sim(.3);assert.ok(p.machine.alert);sim(1);
  assert.equal(p.machine,null);assert.ok(p.magic.some(e=>e.kind==='blast'&&e.reach>=280));
 }
+{
+ const {p,foes,sim}=scenario('asuka',2);
+ p.cam={x:1200,y:620};
+ // A monster below the action bar can't pull the entire animation offscreen.
+ foes[0].y=1600;foes[1].x=2650;
+ sim(5.5);
+ assert.ok(p.machine.alert&&p.machine.y-p.cam.y<=803&&p.machine.y-p.cam.y>=263);
+ assert.equal(foes[1].hp,0);assert.equal(foes[0].hp,50);
+}
 for(const initial of [5,6]){
  const {p,r,sim,foes}=scenario('ana',1,initial);
  sim(.1);assert.equal(r.hp,6);assert.ok(foes[0].root>0);assert.equal(p.protect>0,initial===6);

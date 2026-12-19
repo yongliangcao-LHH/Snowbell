@@ -84,6 +84,20 @@ window.IslePowers=(()=>{
       sfx('cast');break;
    }
  }
+ function visiblePrey(p,m){
+   if(p.boss)return m.x>62&&m.x<1538&&m.y>202&&m.y<842;
+   if(!p.cam)return true;
+   const projected=spot(m);
+   keepInView(p,projected);
+   return dist(m,projected)<m.r+50;
+ }
+ function keepInView(p,u){
+   if(p.boss||!p.cam)return;
+   const x=clamp(u.x-p.cam.x,89,1511);
+   const top=x>480&&x<1120?333:263;
+   u.x=p.cam.x+x;
+   u.y=p.cam.y+clamp(u.y-p.cam.y,top,x<453?642:803);
+ }
  function chase(p,u,dt,hit){
    u.t+=dt;u.delay-=dt;
    if(u.t<.5)return;
@@ -92,8 +106,8 @@ window.IslePowers=(()=>{
      if(u.delay>0)return;
      // Close the final dash on the boss, even if another add just spawned.
      if(p.boss&&u.t>=3.55)u.lock=p.boss;
-     if(!u.lock||u.lock.hp<=0){
-       const group=alive(p).filter(m=>!p.boss||m.x>62&&m.x<1538&&m.y>202&&m.y<842);
+     if(!u.lock||u.lock.hp<=0||(!p.boss&&!visiblePrey(p,u.lock))){
+       const group=alive(p).filter(m=>visiblePrey(p,m));
        // Prefer an edible monster. A large target can be rammed repeatedly.
        const score=m=>dist(m,u)+(m.kind==='guard'&&u.meal<6?400:0);
        u.lock=group.sort((a,b)=>score(a)-score(b))[0]||p.boss;
@@ -103,7 +117,8 @@ window.IslePowers=(()=>{
      u.side=q.x>u.x?1:-1;
      if(!data.reduced){u.trail.unshift(spot(u));u.trail.length=Math.min(9,u.trail.length)}
      u.x+=(q.x-u.x)*step/d;u.y+=(q.y-u.y)*step/d;
-     if(u.lock&&d-step<q.r+52){
+     keepInView(p,u);
+     if(u.lock&&dist(u,q)<q.r+52){
        const edible=q!==p.boss&&q.kind!=='guard'&&u.meal<6;
        if(edible){
          u.meal++;effect(p,'catch',q,.34,{target:u,foe:q.kind,width:q.w});
@@ -135,7 +150,11 @@ window.IslePowers=(()=>{
      invoke(id,p,r,hit);
      r.clocks[id]=duration(id,r.ranks[id]);p.nextCall=1.48;
    }
-   if(p.machine)chase(p,p.machine,dt,hit);
+   if(p.machine){
+     keepInView(p,p.machine);
+     chase(p,p.machine,dt,hit);
+     if(p.machine)keepInView(p,p.machine);
+   }
    for(const e of p.magic){
      e.t+=dt;if(e.t<0)continue;
      if(e.kind==='sword'&&!e.fired&&e.t>=.86){
