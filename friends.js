@@ -108,6 +108,7 @@ window.SnowFriends = (() => {
         btn('f-replay','Replay '+name(id),Team.actor(id,246,518,509,'enter'),325,154,492,550,'fr-figure')+
         btn('f-effect','Show '+talent(id),'',816,181,441,501,'fr-figure')+
         btn('f-all','Show everyone',icon('undo')+'All friends',44,321,260,84,'fr-name','--tint:#ffd5ef')+
+        btn('f-voice','Hear '+name(id)+' read the same clue',icon('hear')+'Voice',44,454,260,84,'fr-name',tint(id))+
         btn('f-spell',talent(id),talent(id),1267,367,288,88,'banner fr-power');
     }
     for(const [i,id] of ids.entries()){
@@ -135,6 +136,7 @@ window.SnowFriends = (() => {
       return;
     }
     if(k==='f-all'){SnowMusic.theme(null);selected=null;audio.stopVoice();sfx('tap');draw();return}
+    if(k==='f-voice'&&selected)return audio.say("Let's find the lost notes!",selected);
     const casting=k==='f-effect'||k==='f-spell';
     const id=casting||k==='f-replay'?selected:ids.find(who=>k==='f-'+who||k==='f-figure-'+who);
     if(!id)return;

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  // tools/voice.ps1 uses this JSON to build matching 16 kHz recordings.
+  // tools/render_voice.py renders this indexed dialogue into local wave files.
   const lines = {
     "princess": [
       "Let's find the lost notes!",
@@ -157,7 +157,50 @@
       "Tap the witch!",
       "You broke the spell!",
       "Ice Volley!",
-      "Deep Frost!"
+      "Deep Frost!",
+      "Pick a hero for a special move!",
+      "A little boss is coming!",
+      "Look out for the red lines!",
+      "The dragon is back!",
+      "Count the stars.",
+      "Count the moons.",
+      "Count the bells.",
+      "Find the odd one out.",
+      "Which number is missing?",
+      "How many more do we need?",
+      "Which group has fewer?",
+      "Which group has more?",
+      "How many are hiding?",
+      "Which piece is missing?",
+      "What comes before?",
+      "Match the color and the shape.",
+      "Which way to the bell?",
+      "Which two make this number?",
+      "Remember the missing picture.",
+      "What came first?",
+      "What came last?",
+      "Build the same length.",
+      "Which pattern matches?",
+      "Find the mirror image.",
+      "Which way will it turn?",
+      "How many in each bowl?",
+      "Follow the arrows.",
+      "Which shape comes next?",
+      "Which path reaches the star?",
+      "Listen and find the picture.",
+      "A star.",
+      "A moon.",
+      "A bell.",
+      "A snowflake.",
+      "Look at the colors.",
+      "Look at one row at a time.",
+      "Try counting from the left.",
+      "Watch again.",
+      "You can do it!",
+      "Try these together.",
+      "Let's practice some more!",
+      "Find the same number.",
+      "Find the missing sound."
     ],
     "asuka": [
       "I'm Asuka. Let's build a bridge!",
@@ -230,14 +273,11 @@
   shared.delete(key('Ice Volley!'));
   shared.delete(key('Deep Frost!'));
   shared.delete(key('Choose your hero.'));
-  const heroRates = {elsa: 1, ana: 1.065, asuka: 1.12, saber: 0.906, lan: 0.956};
-  function lineRate(text) {
-    if (!shared.has(key(text))) return 1;
-    try {
-      const team = typeof Team === 'undefined' ? window.Team : Team;
-      const rate = heroRates[team?.leader?.()];
-      return Number.isFinite(rate) ? rate : 1;
-    } catch { return 1; }
+  function track(text,speaker){
+    const k=key(text),url=clips.get(k);
+    if(!url||!shared.has(k))return url;
+    const role=window.Team?.valid(speaker)?speaker:window.Team?.leader?.()||'elsa';
+    return role==='elsa'?url:url.replace('/princess-', '/'+role+'-common-');
   }
 
   const volume = {music: 0.7, voice: 1, sfx: 0.78};
@@ -294,11 +334,11 @@
     mix();
   }
 
-  function say(value) {
+  function say(value,speaker) {
     stopVoice();
     const text = String(value || '').trim();
     if (!text || volume.voice === 0 || document.hidden) return;
-    const rate = lineRate(text);
+    const rate = 1;
     const item = speaking = {};
     mix();
     function done() {
@@ -326,7 +366,7 @@
         api.speak(u);
       } catch { done(); }
     }
-    const url = clips.get(key(text));
+    const url = track(text,speaker);
     if (!url) return fallback();
     try {
       // Reuse one decoder even if several number buttons are pressed in a row.
