@@ -144,6 +144,7 @@ window.SnowJourney=(()=>{
    html+=btn('j-stage'+number,locked?'Locked':title(number),pic+
    `<span class="idx ${i<won?'gold':''}">${i+1}</span>`+(i<won?badge('check',18,9,50):''),x-75,y-75,150,150,'sticker '+(locked?'locked':i===won?'active':''));
   }
+  if(n<3)html+=Discovery.button(n);
   html+=partner(n,57,169)+worldButton(1369,909)+txt(won<8?title((n-1)*8+won):'All clear!',412,860,737,100,49,'banner');
   paint(html);say(n===3?'Guard the crystal!':'Choose a path.');
  }
@@ -160,6 +161,7 @@ window.SnowJourney=(()=>{
    nav(i<16?'quest':'guard');here=state.entry=i;
    if(restart)delete state.slots[i];
    saveAll();
+   if(i<16&&!restart&&Discovery.resume(i+8,win))return;
    if(i<16)Quests.start(i,state.slots[i]);
    else Guard.start(i-16,state.slots[i]);
  }

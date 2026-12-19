@@ -96,6 +96,7 @@ function bg(name){
 }
 function timerClear(){timers.forEach(clearTimeout);timers=[];busy=false;drag=null;fx.innerHTML='';}
 function nav(page){
+  Discovery.stop();
   if(screen==='quest')Quests.stop();
   if(screen==='guard')Guard.stop();
   if(screen==='dragon')Dragon.stop();
@@ -203,7 +204,7 @@ function chooseHero(hero,route){
  if(route==='new'){
    // Commit only after the final choice. Backing out leaves the entire old save intact.
    data={won:0,current:1,states:{},visited:true,hero,buddies:Team.deal(hero),vol:data.vol,mute:data.mute,reduced:data.reduced};
-   SnowJourney.reset();SnowNumbers.reset();Quests.reset();Dragon.reset();
+   SnowJourney.reset();Discovery.reset();SnowNumbers.reset();Quests.reset();Dragon.reset();
    lv=0;s={};puzzle={};save();sfx('sparkle');return intro();
  }
  data.buddies=Team.deal(hero,hero===data.hero?data.buddies:null);
@@ -229,7 +230,7 @@ function mapView(){
   const body=icon(locked?'lock':signs[i])+`<span class="idx ${done?'gold':''}">${n}</span>`+(done?badge('check',18,8,48):'');
   html+=btn('lv'+n,label,body,x-65,y-65,130,130,'sticker '+(locked?'locked':done?'':'active'));
  });
- html+=SnowJourney.partner(0,55,776)+txt(data.won===8?'Bellbrook complete!':names[data.won+1],440,876,720,88,43,'banner')+SnowJourney.worldButton(1338,905);
+ html+=Discovery.button(0)+SnowJourney.partner(0,55,776)+txt(data.won===8?'Bellbrook complete!':names[data.won+1],440,876,720,88,43,'banner')+SnowJourney.worldButton(1338,905);
  paint(html);say('Choose a path.');
 }
 function book(){
@@ -262,7 +263,7 @@ function options(){
  html+=big('resume','Back',800,726,313,87,'play')+txt('Snowbell Valley · '+releaseVersion,533,820,534,48,26,'release-settings');
  modal.innerHTML=`<div class="shade" role="dialog" aria-modal="true" aria-label="Settings">${html}</div>`;
 }
-function closeOptions(){modal.innerHTML='';game.inert=false}
+function closeOptions(){modal.innerHTML='';game.inert=false;Discovery.refresh()}
 modal.addEventListener('input',e=>{const k=e.target.dataset.vol;if(k){data.mute=false;data.vol[k]=+e.target.value;preferences();modal.querySelector('[data-k="mute"]').innerHTML=orbface('hear')}});
 modal.addEventListener('change',e=>{if(e.target.dataset.vol==='voice')say("Let's go!");else sfx('note')});
 async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}}
@@ -271,6 +272,7 @@ function level(n,restart=false){
  SnowJourney.main();
  nav('level');lv=n;data.current=n;data.visited=true;
  s=(!restart&&data.states[n])||{step:0};
+ if(!restart&&Discovery.resume(n-1,award))return;
  if((n===2&&s.mask===3)||(n===3&&s.step>=4))return finish();
  if(n>=3&&!s.quiz)s.quiz=SnowNumbers.story(n);
  if(n>=7&&!SnowPipes.valid(n,s.pipes)){
@@ -464,7 +466,8 @@ function finale(){
  return {scene:actor('princess',318,917,652)+Team.actor(Team.buddy(0),1356,915,459)+at(lantern('star',true),625,35,422,696,'shiny')+
   btn('light','Light the star',icon('star'),727,328,217,217,'pulse ring shiny')+badge(Team.leader()==='elsa'?'arrow':Team.glyph(Team.leader()),453,389,110,'ice'),ask:'Light the star!',target:'light'};
 }
-function finish(){
+function finish(){Discovery.ask(lv-1,award)}
+function award(){
  const oldPower=powerAt(data.won),wasOpen=SnowJourney.unlocked();
  if(lv===8)data.completed=true;
  data.won=Math.max(data.won,lv);delete data.states[lv];data.current=Math.min(8,data.won+1);save();
@@ -517,11 +520,12 @@ function act(k,el){
  if(k==='new-back'){closeOptions();sfx('tap');keyEl('new-game')?.focus({preventScroll:true});return}
  if(k==='new-start')return startOver();
  if(k==='settings')return options();
- if(k==='resume'){closeOptions();if(screen==='level')say(line);return}
+ if(k==='resume'){closeOptions();if(screen==='level'&&!Discovery.isOpen())say(line);return}
  if(k==='reduce'){data.reduced=!data.reduced;preferences();closeOptions();options();return}
  if(k==='home')return home();
  if(k==='book')return book();
  if(k==='map')return SnowJourney.map();
+ if(k.startsWith('ex-'))return Discovery.act(k);
  if(k.startsWith('j-')){
    if(!Team.valid(data.hero)&&!SnowJourney.hasProgress()&&!data.visited&&['j-worlds','j-zone3','j-zone4'].includes(k))return SnowFriends.pick(k);
    return SnowJourney.act(k);

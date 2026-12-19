@@ -644,7 +644,7 @@ function begin(){
 function advance(){
  blocked=true;
  wait(data.reduced?390:850,()=>{
-   if(stage+1===rounds[region].length){window.SnowJourney.win();return}
+   if(stage+1===rounds[region].length){Discovery.ask(region+8,window.SnowJourney.win);return}
    stage++;moves=[];begin();
  });
 }
