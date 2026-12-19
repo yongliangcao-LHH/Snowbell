@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="700" height="700" viewBox="0 0 700 700" stroke-linejoin="round" stroke-linecap="round">
+<title>The little riverside fox</title>
+<defs>
+<radialGradient id="rouge"><stop stop-color="#f94b56" stop-opacity=".86"/><stop offset="1" stop-color="#f94b56" stop-opacity="0"/></radialGradient>
+<linearGradient id="gold" x1=".37" y1="0" x2=".49" y2=".99"><stop stop-color="#fff8ac"/><stop offset=".38" stop-color="#ffb740"/><stop offset=".64" stop-color="#ffe67b"/><stop offset="1" stop-color="#ed792d"/></linearGradient>
+<path id="star" d="M0-20 Q3-19 6-7 L18-5 Q22-4 18 0 L9 7 L10 18 Q10 22 6 20 L0 16 L-8 20 Q-12 21-11 16 L-9 6 L-19-2 Q-22-6-17-7 L-6-8 Q-3-20 0-20Z"/>
+<path id="spark" d="M0-16 Q2-2 11 0 Q2 2 0 16 Q-2 2-11 0 Q-2-2 0-16Z"/>
+<radialGradient id="fawn" cx=".39" cy=".25" r=".78"><stop stop-color="#ffe4a3"/><stop offset=".4" stop-color="#fca959"/><stop offset=".77" stop-color="#d65d43"/><stop offset="1" stop-color="#89304b"/></radialGradient>
+<linearGradient id="cocoa" x1=".25" y1=".03" x2=".62" y2=".99"><stop stop-color="#bc6249"/><stop offset=".42" stop-color="#7a3347"/><stop offset="1" stop-color="#301732"/></linearGradient>
+<linearGradient id="vanilla" x1=".48" y1=".05" x2=".51" y2=".98"><stop stop-color="#fffef0"/><stop offset=".56" stop-color="#ffedca"/><stop offset="1" stop-color="#e5a380"/></linearGradient>
+<linearGradient id="pink" x1=".39" y1=".08" x2=".5" y2=".94"><stop stop-color="#ffc281"/><stop offset=".67" stop-color="#ed6c6b"/><stop offset="1" stop-color="#a33b50"/></linearGradient>
+<linearGradient id="mint" x1=".4" y1=".1" x2=".68" y2=".91"><stop stop-color="#aaedd7"/><stop offset=".6" stop-color="#1eafbe"/><stop offset="1" stop-color="#315994"/></linearGradient>
+<g id="peteye">
+ <ellipse fill="#ae4545" opacity=".52" rx="45" ry="58" cy="-4"/>
+ <ellipse fill="#fff8dc" stroke="#4e1e39" stroke-width="6" rx="44" ry="52"/>
+ <ellipse fill="url(#cocoa)" stroke="#3b1934" stroke-width="6" rx="36" ry="48" cx="-4" cy="-2"/>
+ <ellipse fill="#2c142a" rx="31" ry="36" cx="-6" cy="-11"/>
+ <path fill="#ee844d" d="M-30 18 Q-2 39 22 15Q-3 59-30 18Z"/>
+ <circle cx="-17" cy="-25" r="13.5" fill="white"/>
+ <circle cx="5" cy="-17" r="6" fill="white"/>
+ <use xlink:href="#spark" transform="translate(10 16) scale(.7)" fill="#ffdc8a"/>
+</g>
+<g id="snout">
+ <path fill="#7d1f41" stroke="#68213c" stroke-width="6" d="M-18 5Q1 11 25 0Q10 34-9 23Z"/>
+ <path fill="#ff8d8d" d="M-8 18 Q-4 14 14 16Q4 31-8 18"/>
+ <path d="M-30 2Q-16 14 0 1Q24 15 42-1 M0-14V0" stroke="#512036" fill="none" stroke-width="6"/>
+ <path fill="url(#cocoa)" stroke="#401530" stroke-width="5" d="M-32-29Q-32-44-3-44Q28-45 34-29Q36-18 9-9Q-1-2-11-9Q-30-17-32-29Z"/>
+ <ellipse cx="-11" cy="-33" rx="11" ry="5" fill="#ffe9db"/>
+</g>
+<g id="bell"><circle r="34" fill="url(#gold)" stroke="#793748" stroke-width="7"/><path d="M-22-10Q-19-21-7-22" stroke="#fff2ae" stroke-width="8" fill="none"/><path d="M-25 8Q0 14 27 6M0 11V27" stroke="#9e423e" stroke-width="6" fill="none"/><circle cy="11" r="6" fill="#692b39"/></g>
+<radialGradient id="orange" cx=".41" cy=".24" r=".75"><stop stop-color="#ffc562"/><stop offset=".46" stop-color="#ff8c37"/><stop offset=".8" stop-color="#f04e25"/><stop offset="1" stop-color="#a42633"/></radialGradient>
+<g id="paw"><path fill="url(#cocoa)" stroke="#47162e" stroke-width="8" d="M-32-72L40-74L39-26Q46-3 18 0L-35-1Q-71-15-38-45Z"/><path d="M-30-30L-33-22M-7-29L-9-22" stroke="#f1a57a" stroke-width="7"/></g>
+</defs>
+<!-- Big plume tail -->
+<path fill="url(#orange)" stroke="#792134" stroke-width="10" d="M399 560Q539 532 531 430 Q486 308 622 191 Q632 220 628 260L663 252 Q651 312 666 349 C752 568 597 693 415 630Z"/>
+<path fill="url(#vanilla)" stroke="#762539" stroke-width="9" d="M534 435Q490 293 622 191 Q631 228 628 260L663 252Q651 311 667 349L680 393Q621 379 605 448L572 411L553 449Z"/>
+<path d="M614 479Q633 485 633 462 M608 507L628 518" fill="none" stroke="#ffba66" stroke-width="7"/>
+<path fill="url(#orange)" stroke="#702338" stroke-width="10" d="M218 434L369 387Q526 443 535 571Q556 685 441 669Q334 658 241 665Q157 662 165 561Q173 493 218 434Z"/>
+<path fill="url(#cocoa)" stroke="#48162f" stroke-width="7" d="M404 613Q481 600 484 649Q482 675 386 667Z"/>
+<path fill="url(#vanilla)" d="M244 464Q356 422 402 526L374 515Q410 566 374 636Q292 663 218 613Q209 586 212 573L190 585Q198 507 244 464Z"/>
+<use xlink:href="#paw" transform="translate(225 678) rotate(2)"/>
+<use xlink:href="#paw" transform="translate(347 687) rotate(2)"/>
+<path fill="url(#orange)" stroke="#78243a" stroke-width="8" d="M268 488Q239 554 261 615L188 625Q155 563 204 476 M329 506Q296 563 312 619Q345 635 386 622Q445 542 378 496"/>
+<path fill="url(#mint)" stroke="#223358" stroke-width="8" d="M220 405L430 375Q479 416 447 449Q490 447 493 490L476 511Q416 478 381 485Q304 519 222 496Q181 472 220 405Z"/>
+<path stroke="#b2ffec" stroke-width="9" fill="none" d="M399 463L442 452 M437 478L455 465 M212 463Q251 494 341 479"/>
+<use xlink:href="#star" transform="translate(263 494) scale(1.8)" fill="url(#gold)" stroke="#923645" stroke-width="4"/>
+<use xlink:href="#spark" transform="translate(257 491)" fill="#fff0b0"/>
+<g transform="rotate(-4 281 297)">
+ <path fill="url(#orange)" stroke="#6b2136" stroke-width="10" d="M93 244Q40 112 63 26Q149 38 222 152L327 145Q421 31 509 33Q519 187 454 273Z"/>
+ <path fill="url(#cocoa)" d="M94 153Q53 94 67 33Q124 47 163 95L123 89 126 118 92 112Z M422 74Q457 44 504 39Q507 91 497 139L477 105 442 112 448 83Z"/>
+ <path fill="url(#pink)" stroke="#992d3c" stroke-width="6" d="M123 228L103 88Q170 107 194 181Z M369 183Q387 132 469 92Q465 192 420 221Z"/>
+ <path fill="url(#orange)" stroke="#702339" stroke-width="9" d="M93 268Q120 178 222 147L206 114Q248 112 277 135Q293 113 331 109L327 147Q423 166 468 266L501 270L480 305L529 344L492 357L511 387Q391 467 262 468Q125 464 24 380L54 360L23 324L66 310L51 268Z"/>
+ <path fill="url(#vanilla)" d="M35 379L63 360 30 327C139 285 206 329 249 362Q346 293 479 311L519 342L482 355 503 385C410 452 314 464 259 462Q140 459 41 378Z"/>
+ <ellipse fill="url(#rouge)" cx="119" cy="356" rx="58" ry="30"/>
+ <ellipse fill="url(#rouge)" cx="393" cy="363" rx="64" ry="31"/>
+ <use xlink:href="#peteye" transform="translate(153 298) scale(.96)"/>
+ <use xlink:href="#peteye" transform="translate(354 302) scale(1.03)"/>
+ <path d="M121 232Q136 219 164 222 M326 220Q356 209 379 230" fill="none" stroke="#722038" stroke-width="9"/>
+ <path d="M240 210L231 180 M264 212L270 191" stroke="#ffe4a6" stroke-width="9"/>
+ <use xlink:href="#snout" transform="translate(249 382) scale(1.17)"/>
+</g></svg>

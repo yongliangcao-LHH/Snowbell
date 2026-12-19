@@ -1,0 +1,42 @@
+/* Sky Guard spells and the Star Witch encounter. */
+#td-title,#td-boss-bar{display:flex;align-items:center;justify-content:center;gap:12px}
+#td-boss-bar,.td-show-boss #td-title{display:none}
+.td-show-boss #td-boss-bar{display:flex}
+.td-show-boss{background:linear-gradient(180deg,#9a429e,#492476);border-color:#ffde88}
+#td-boss-bar img{width:85px;height:85px;filter:drop-shadow(0 3px 3px #3d1465)}
+#td-boss-bar b{font-size:26px;font-weight:normal;min-width:67px;color:#fff3a8}
+#td-boss-bar{font-size:31px}
+.td-meter{width:241px;height:34px;border-radius:19px;border:3px solid #fff6c9;background:#2d1c5b;overflow:hidden}
+.td-meter i{display:block;width:100%;height:100%;transform-origin:left;
+ background:linear-gradient(180deg,#ffccde,#ff73c3 34%,#f33e81 78%,#ae266b);transition:transform .14s}
+.td-witch-art{position:absolute;inset:0;filter:drop-shadow(0 8px 6px #50329388);animation:witch-flight 2.1s ease-in-out infinite}
+.td-foe.td-witch.slow{filter:drop-shadow(0 0 13px #51e9ff)}
+.td-witch:after{content:"";position:absolute;inset:-10px;z-index:-1;border-radius:50%;
+ background:radial-gradient(ellipse,#ffeff8 5%,#ffaaedaa 38%,#c483ff44 63%,transparent 70%)}
+.td-witch.td-protected:after{z-index:2;background:radial-gradient(ellipse,#ae92ff2b 18%,#a88fff40 59%,#ffd7ff9c 70%);
+ border:5px solid #fff7b6;box-shadow:0 0 0 4px #974bdf,0 0 27px 11px #fb84ff,inset 0 0 20px 12px #fff7fc}
+.td-boss-tip{color:#fffbd5;background:linear-gradient(#813b98,#462567);border:4px solid #fff6b1;
+ border-radius:50px;box-shadow:0 6px #41215c,0 0 12px #ff9bf2;text-shadow:0 3px #532456}
+.td-charm{pointer-events:auto;border-radius:50%;border:5px solid #fffbd8;
+ background:radial-gradient(ellipse at 50% 35%,#bb79f9,#7d3fad 69%,#60288f);
+ box-shadow:0 5px #632680,0 0 0 8px #fcadf4,0 0 25px 11px #fff3a4;
+ animation:witch-star 1.55s ease-in-out infinite}
+.td-charm svg{width:88%;height:88%;filter:drop-shadow(0 5px 2px #8f3652)}
+@keyframes witch-flight{50%{translate:0 -9px;rotate:-2deg}}
+@keyframes witch-star{50%{scale:1.085;rotate:6deg}}
+.reduced .td-charm,.reduced .td-witch-art{animation:none}
+.td-divider{border-radius:6px;background:#8189d087;box-shadow:1px 1px 1px white}
+.td-player{border-radius:50%;box-shadow:0 0 0 5px #7656b2,0 5px 0 6px #4c3886}
+.td-select.td-power{background:radial-gradient(ellipse at 50% 41%,#fff,#e3f5ff 55%,#adc3ff);
+ border-color:#fdf9ff;box-shadow:0 0 0 4px #8564c2,0 8px 0 4px #584096,0 13px 12px #23276350}
+.td-power .td-face{padding:4px 0}
+.td-power .td-tag{font-size:23px;line-height:33px;background:#5b388e}
+#game .td-power .td-face img{height:100%;width:100%;object-fit:contain}
+.td-clock:not(:empty){position:absolute;display:grid;place-items:center;inset:0 0 29px;border-radius:24px 24px 10px 10px;
+ font-size:45px;text-shadow:0 2px 5px #141448,0 0 10px #251453;line-height:1;color:#fff;
+ background:conic-gradient(#251d60c7 var(--angle),#251d6047 0)}
+.td-clock-info img,.td-clock-info svg{width:61px;height:65px;object-fit:contain}
+.td-control .td-summon .td-tag{font-size:23px;line-height:33px}
+.td-control .td-summon.spent{opacity:.85}
+.td-pause{z-index:3}
+.td-pause~button{z-index:4}

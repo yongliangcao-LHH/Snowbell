@@ -1,0 +1,103 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Windows.Forms;
+
+#if PARENT
+[assembly: AssemblyTitle("Snowbell Valley - Parent Mode")]
+#else
+[assembly: AssemblyTitle("Snowbell Valley")]
+#endif
+[assembly: AssemblyDescription("Offline game launcher")]
+[assembly: AssemblyProduct("Snowbell Valley")]
+[assembly: AssemblyVersion("1.0.0.0")]
+
+internal static class Launcher
+{
+    const string Title = "Snowbell Valley";
+
+    static string FindBrowser(string relativePath)
+    {
+        string[] roots = {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+        };
+        foreach (string root in roots)
+        {
+            if (String.IsNullOrWhiteSpace(root)) continue;
+            string path = Path.Combine(root, relativePath);
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
+
+    static string FileUrl(string file)
+    {
+        return new Uri(Path.GetFullPath(file), UriKind.Absolute).AbsoluteUri;
+    }
+
+    static ProcessStartInfo Prepare(string folder)
+    {
+        string page = Path.Combine(folder, "index.html");
+        if (!File.Exists(page))
+            throw new FileNotFoundException("Extract the entire Snowbell folder first. Keep this launcher next to index.html.");
+
+        string browser = FindBrowser(@"Google\Chrome\Application\chrome.exe")
+                      ?? FindBrowser(@"Microsoft\Edge\Application\msedge.exe");
+        if (browser == null)
+            throw new FileNotFoundException("Please open index.html in a recent browser, or install Chrome or Microsoft Edge.");
+
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (String.IsNullOrWhiteSpace(local))
+            throw new DirectoryNotFoundException("Windows could not locate the local game data folder.");
+
+        // A persistent, separate user-data directory keeps the game out of personal browser windows.
+        string profile = Path.Combine(local, "Snowbell Valley", Path.GetFileNameWithoutExtension(browser));
+        string url = FileUrl(page);
+#if PARENT
+        profile += "-parent";
+        url += "?mode=parent";
+#endif
+        string flags = "--no-first-run --no-default-browser-check --disable-sync --disable-background-networking "
+                     + "--disable-background-mode --start-maximized --start-fullscreen "
+                     + "--user-data-dir=\"" + profile + "\" --app=\"" + url + "\"";
+        return new ProcessStartInfo(browser, flags) {
+            WorkingDirectory = Path.GetDirectoryName(browser),
+            UseShellExecute = false,
+            WindowStyle = ProcessWindowStyle.Maximized
+        };
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        bool check = args.Length == 1 && args[0] == "--check";
+        try
+        {
+            string folder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            ProcessStartInfo start = Prepare(folder);
+            if (check)
+            {
+                string sample = Path.Combine(folder, "\u96ea\u94c3 # 50% & 1", "index.html");
+                if (new Uri(FileUrl(sample)).LocalPath != sample)
+                    throw new InvalidOperationException("Local game URL did not round-trip.");
+                Console.WriteLine(start.FileName);
+                Console.WriteLine(start.Arguments);
+                return 0;
+            }
+            using (Process browser = Process.Start(start))
+            {
+                if (browser == null) throw new InvalidOperationException("The game window could not be started.");
+            }
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            if (check) Console.Error.WriteLine(ex.Message);
+            else MessageBox.Show(ex.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 1;
+        }
+    }
+}

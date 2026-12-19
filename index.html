@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#302f8a">
+<title>Snowbell Valley · The Lost Song</title>
+<link rel="icon" href="tools/Snowbell.ico">
+<link rel="preload" as="image" href="art/aurora.png">
+<link rel="preload" as="image" href="art/elsa-start.png">
+<link rel="stylesheet" href="story.css">
+<link rel="stylesheet" href="journey.css">
+<link rel="stylesheet" href="friends.css">
+<link rel="stylesheet" href="pipes.css">
+<link rel="stylesheet" href="dragon.css">
+<link rel="stylesheet" href="defense.css">
+<link rel="stylesheet" href="summon.css">
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0">
+ <defs>
+  <!-- A live spell on Elsa's braid. Object coordinates keep the crest and skin clear at all scales. -->
+  <clipPath id="elsa-braid" clipPathUnits="objectBoundingBox">
+   <path transform="scale(.0009765625 .00065104167)" d="M260 468V98L387 41 452 49 498 72 594 74 731 116 719 341 652 336 648 296Q659 245 639 221Q632 169 604 171Q586 171 566 188Q515 168 481 201Q464 220 448 255Q438 268 415 289Q406 299 417 340Q404 338 394 346Q376 344 374 359Q372 381 411 396Q458 414 501 420L482 466Z M552 424Q588 420 617 405L649 392 694 449 688 598 672 716 614 738 618 666 624 616 597 550 581 478 554 459Z"/>
+  </clipPath>
+  <filter id="snowlight" color-interpolation-filters="sRGB">
+   <feColorMatrix type="matrix" values=".36 .69 .075 0 .004  .34 .68 .08 0 .045  .31 .6 .09 0 .185  0 0 0 1 0"/>
+  </filter>
+ </defs>
+</svg>
+<main id="world" aria-label="Snowbell Valley">
+<div id="view"></div><canvas id="snow" width="1600" height="1000" aria-hidden="true"></canvas>
+<div id="game"></div><div id="overlay"></div><div id="fx"></div>
+</main>
+<script>
+// The parent launcher uses a separate browser profile. Keep save keys separate
+// too, so opening both URLs in one browser never mixes the two adventures.
+const parentMode = location.protocol === 'file:' && location.search === '?mode=parent';
+const saveKey = key => parentMode ? 'parent/' + key : key;
+if (parentMode) {
+  document.title = 'Snowbell Valley · Parent Mode';
+  document.querySelector('link[rel="icon"]').href = 'tools/Parent.ico';
+}
+</script>
+<script src="storage.js"></script><script src="audio.js"></script><script src="art.js"></script><script src="exit.js"></script>
+<script src="numbers.js"></script><script src="team.js"></script><script src="game.js"></script><script src="friends.js"></script>
+<script src="foes.js"></script><script src="quests.js"></script><script src="summon.js"></script><script src="defense.js"></script><script src="journey.js"></script>
+<script src="pipes.js"></script><script src="drakes.js"></script><script src="island.js"></script><script src="dragon.js"></script>
+</body></html>

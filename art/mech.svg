@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="760" height="800" viewBox="0 0 760 800" stroke-linejoin="round" stroke-linecap="round">
+<title>Clementine • Snow rescue robot</title>
+<defs>
+<linearGradient id="gold" x1=".37" y1="0" x2=".49" y2=".99"><stop stop-color="#fff8ac"/><stop offset=".38" stop-color="#ffb740"/><stop offset=".64" stop-color="#ffe67b"/><stop offset="1" stop-color="#ed792d"/></linearGradient>
+<path id="star" d="M0-20 Q3-19 6-7 L18-5 Q22-4 18 0 L9 7 L10 18 Q10 22 6 20 L0 16 L-8 20 Q-12 21-11 16 L-9 6 L-19-2 Q-22-6-17-7 L-6-8 Q-3-20 0-20Z"/>
+<path id="spark" d="M0-16 Q2-2 11 0 Q2 2 0 16 Q-2 2-11 0 Q-2-2 0-16Z"/>
+<linearGradient id="coral" x1=".3" y1=".05" x2=".7" y2=".95"><stop stop-color="#ffc76f"/><stop offset=".27" stop-color="#ff8651"/><stop offset=".68" stop-color="#f1533c"/><stop offset="1" stop-color="#b6263c"/></linearGradient>
+<linearGradient id="aqua" x1=".36" y1=".12" x2=".6" y2="1"><stop stop-color="#adfff2"/><stop offset=".4" stop-color="#38dacc"/><stop offset=".77" stop-color="#008bb4"/><stop offset="1" stop-color="#254683"/></linearGradient>
+<linearGradient id="ink" x1=".2" y1="0" x2=".65" y2=".95"><stop stop-color="#5594c7"/><stop offset=".38" stop-color="#28578b"/><stop offset=".7" stop-color="#243962"/><stop offset="1" stop-color="#211938"/></linearGradient>
+<linearGradient id="cream" x1=".2" y1=".04" x2=".56" y2="1"><stop stop-color="#fffefa"/><stop offset=".42" stop-color="#fff0d1"/><stop offset=".7" stop-color="#fac9a4"/><stop offset="1" stop-color="#d88a82"/></linearGradient>
+<linearGradient id="lens" x1=".42" y1=".05" x2=".5" y2=".98"><stop stop-color="#201536"/><stop offset=".4" stop-color="#334976"/><stop offset=".6" stop-color="#215f80"/><stop offset="1" stop-color="#049aaa"/></linearGradient>
+<g id="gear" fill="#ffde87" stroke="#ffde87" stroke-width="7">
+ <path d="M0-27V27M-27 0H27M-20 20L20-20M-20-20L20 20" stroke-width="11"/>
+ <circle r="17"/><circle r="10" fill="#a2263a" stroke="none"/>
+</g>
+<g id="bolt">
+ <circle r="12" fill="url(#ink)" stroke="#211f43" stroke-width="4"/>
+ <path d="M-4-4L4 4" stroke="#99bbcf" stroke-width="4"/>
+</g>
+<g id="foot" stroke="#242240" stroke-width="9">
+ <rect x="-66" y="-190" width="144" height="124" rx="35" fill="url(#ink)"/>
+ <path fill="url(#cream)" d="M-84-151Q-90-187-52-190L57-190Q86-186 84-143L67-81H-66Z"/>
+ <rect x="-69" y="-172" width="123" height="59" rx="16" fill="url(#coral)" stroke="#542240" stroke-width="6"/>
+ <path d="M-38-143H27" stroke="#853145"/>
+ <path fill="url(#ink)" d="M-67-85L66-83L91-46L87-9Q77 9-111-6Q-146-9-129-48Z"/>
+ <path fill="url(#coral)" d="M-65-101L60-101Q100-80 91-34L-135-37Q-132-93-65-101Z"/>
+ <path stroke="#ffd483" d="M-107-64Q-99-80-65-85M36-88L49-57M60-83L71-58"/>
+ <path d="M-104-18L-99-27 M-69-17L-64-26 M-35-16L-30-25 M1-14L7-23 M38-14L44-24" stroke="#536889" stroke-width="7"/>
+</g>
+<g id="mitt" stroke="#25223f" stroke-width="9">
+ <path fill="url(#ink)" d="M-60-149Q-59-208-12-198Q66-183 44-107L30-63H-66Z"/>
+ <rect x="-89" y="-145" width="144" height="85" rx="23" fill="url(#cream)"/>
+ <path fill="url(#coral)" d="M-88-87 L58-93 Q89-24 30 15L-40 23Q-116 13-88-87Z"/>
+ <path fill="url(#ink)" d="M-85-51L25-40Q61-22 45 24Q-8 47-65 19Q-97 4-85-51Z"/>
+ <path fill="url(#ink)" d="M29-58Q63-84 81-50Q95-24 59-1Q30 13 19-14Q11-32 29-58Z"/>
+ <path fill="none" d="M-45-41L-37 20M-8-36L2 26"/>
+ <path stroke="#78cfdd" stroke-width="7" d="M-70-26L-67-16 M-31-22L-29-12 M5-18L7-8 M49-43L60-46"/>
+ <path stroke="#f8f3ca" stroke-width="8" d="M-65-120H2"/>
+ <use xlink:href="#bolt" x="29" y="-111"/>
+</g>
+<g id="pad">
+ <path fill="url(#coral)" stroke="#46213f" stroke-width="9" d="M-109 30Q-79-114 33-90Q115-67 102 32L44 68Q-17 36-90 45Z"/>
+ <path d="M-66-25Q-43-63 9-66" fill="none" stroke="#ffd993" stroke-width="11"/>
+ <path d="M-74-11L-79-1" stroke="#fff4be" stroke-width="11"/>
+ <path d="M-101 32Q-38 14 56 48" stroke="#8e2840" stroke-width="6" fill="none"/>
+ <path d="M-37 0Q-19-12 8-7" stroke="#8b243b" stroke-width="13" fill="none"/>
+ <use xlink:href="#bolt" x="46" y="14"/>
+</g>
+</defs>
+<use xlink:href="#foot" transform="translate(238 781)"/>
+<use xlink:href="#foot" transform="translate(502 781)"/>
+<path fill="url(#ink)" stroke="#221e3d" stroke-width="9" d="M178 457H562L549 582Q532 642 495 638H236Q176 627 178 457Z"/>
+<rect x="293" y="588" width="165" height="35" rx="16" fill="url(#aqua)" stroke="#222245" stroke-width="6"/>
+<use xlink:href="#mitt" transform="translate(111 580) rotate(8)"/>
+<use xlink:href="#mitt" transform="translate(663 583) rotate(-12) scale(-1 1)"/>
+<use xlink:href="#pad" transform="translate(148 397) rotate(-14)"/>
+<use xlink:href="#pad" transform="translate(615 408) rotate(19) scale(-1 1)"/>
+<!-- Breastplate -->
+<path fill="url(#coral)" stroke="#39213e" stroke-width="9" d="M246 331L526 329Q601 366 562 471L536 551Q489 612 364 599Q226 611 197 536Q159 462 178 398Z"/>
+<path fill="url(#cream)" stroke="#56263f" stroke-width="7" d="M184 407L557 408L523 505L381 559L301 554L211 497Z"/>
+<path d="M229 459L313 501 M470 482L514 465" fill="none" stroke="#d65843" stroke-width="10"/>
+<path d="M230 479L301 516 M460 505L509 482" fill="none" stroke="#f2a558" stroke-width="7"/>
+<g transform="translate(350 490)">
+ <circle r="77" fill="url(#coral)" stroke="#472038" stroke-width="9"/>
+ <circle r="56" fill="url(#lens)" stroke="#211b3d" stroke-width="6"/>
+ <use xlink:href="#gear" transform="scale(1.38)"/>
+ <circle r="10" fill="#93fff0"/>
+</g>
+<use xlink:href="#bolt" x="267" y="553"/>
+<use xlink:href="#bolt" x="441" y="553"/>
+<g transform="rotate(4 370 264)">
+ <!-- Aerial -->
+ <path d="M520 154L578 31" stroke="#1b243f" stroke-width="16"/>
+ <circle cx="580" cy="31" r="24" fill="url(#coral)" stroke="#4e213f" stroke-width="7"/>
+ <path d="M567 28L577 20" stroke-width="8" stroke="#ffe18e"/>
+ <rect x="96" y="184" rx="43" width="535" height="166" fill="url(#coral)" stroke="#4c2141" stroke-width="9"/>
+ <path fill="url(#cream)" stroke="#302042" stroke-width="10" d="M140 241C141 74 215 46 368 44Q580 43 584 237C589 370 544 419 368 417Q128 417 140 241Z"/>
+ <path fill="url(#coral)" stroke="#632440" stroke-width="7" d="M292 49Q360 32 433 48L455 137Q391 122 277 133Z"/>
+ <path fill="#bb2942" d="M318 61L405 59 415 116 306 116Z"/>
+ <path d="M337 72H383 M331 88H388" stroke="#ffbd74" stroke-width="8"/>
+ <path fill="url(#coral)" stroke="#632440" stroke-width="7" d="M142 219Q150 124 217 116Q393 88 480 137Q546 165 528 283Q519 355 425 364L227 355Q124 348 142 219Z"/>
+ <path fill="url(#lens)" stroke="#251f3e" stroke-width="9" d="M161 226Q167 145 232 139Q315 129 425 145Q511 152 504 243Q505 338 424 342L235 337Q151 332 161 226Z"/>
+ <path fill="none" d="M180 219Q189 160 244 161L342 161 M362 162L387 163" stroke="#76d5df" stroke-width="8" opacity=".5"/>
+ <path fill="#8fddf5" opacity=".15" d="M175 290L279 144 310 143 187 306Z M373 336L485 191L489 213L402 336Z"/>
+ <g fill="#a3fff1" stroke="#13eae5" stroke-width="4">
+  <rect x="211" y="203" width="41" height="76" rx="21"/>
+  <rect x="377" y="205" width="45" height="77" rx="23"/>
+ </g>
+ <path d="M288 280Q316 312 345 278" stroke="#acfef4" stroke-width="11" fill="none"/>
+ <path d="M201 290L196 302 M214 290L209 302 M423 293L418 305 M439 292L434 304" stroke="#ffa35e" stroke-width="7"/>
+ <path fill="none" stroke="#ffe194" stroke-width="6" d="M186 146Q218 114 362 124"/>
+ <ellipse fill="url(#coral)" stroke="#482545" stroke-width="9" cx="582" cy="267" rx="59" ry="88"/>
+ <ellipse fill="url(#cream)" stroke="#792b44" stroke-width="6" cx="592" cy="265" rx="38" ry="59"/>
+ <ellipse fill="url(#aqua)" stroke="#36224a" stroke-width="6" cx="597" cy="265" rx="22" ry="38"/>
+ <path d="M296 381L362 383" stroke="#ae544a" stroke-width="7"/>
+ <use xlink:href="#bolt" x="194" y="364"/>
+ <use xlink:href="#bolt" x="466" y="371"/>
+</g></svg>

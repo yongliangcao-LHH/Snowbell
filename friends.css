@@ -1,0 +1,93 @@
+/* The parent sets the portrait size, from a small HUD slot to a large hero badge. */
+.team-face{
+ --crop:161%;--left:50%;--top:-4%;position:relative;display:block;
+ width:100%;height:100%;overflow:hidden;border-radius:50%;isolation:isolate;
+ background:radial-gradient(ellipse at 50% 38%,white,var(--tint) 75%);
+ box-shadow:inset 0 2px 3px #33246144;
+}
+.team-face:after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 3px #fffbee;pointer-events:none}
+#game .team-face>img,.team-face>img{
+ position:absolute;left:var(--left);top:var(--top);width:var(--crop);max-width:none;
+ height:auto;object-fit:contain;transform:translateX(-50%);margin:0;
+}
+.face-asuka{--crop:155%;--left:53%;--top:-1%}
+.face-ana{--crop:156%;--left:51%;--top:-1%}
+.face-saber{--crop:159%;--left:54%;--top:-7%}
+.face-lan{--crop:142%;--left:42%;--top:-13%}
+.fr-link,.fr-name,.fr-talent{
+ display:flex;align-items:center;justify-content:center;gap:11px;border:5px solid #fff4c6;
+ border-radius:65px;color:#fff;background:linear-gradient(#a778ed,#734ac3 52%,#50309a);
+ font-size:34px;text-shadow:0 3px #412572;
+ box-shadow:0 0 0 4px #673976,0 8px 0 4px #52307e,0 15px 14px #3827676e,inset 0 4px #fffc;
+}
+.fr-link{font-size:32px;gap:12px}
+.fr-faces{display:flex;align-items:center;margin-left:-4px}
+.fr-medal{display:block;width:56px;height:56px;filter:drop-shadow(-2px 3px 2px #36186966)}
+.fr-medal+.fr-medal{margin-left:-16px}
+.fr-wash{background:linear-gradient(#19207a4f,#26306e3d 32%,#7bebff19 67%,#271760ca 99%)}
+.fr-night{background:linear-gradient(#1a185528,#2a23733f 33%,#4a34a750 65%,#231652c9 100%)}
+.fr-banner{box-shadow:0 0 0 5px #57306d,0 8px 0 6px #633472,inset 0 4px #ffffff6b,0 12px 26px #27155a94}
+.fr-stand{
+ background:radial-gradient(ellipse,#fff 7%,var(--tint) 62%,#ffffdc 70%);
+ border:5px solid white;border-radius:50%;box-shadow:0 7px #4383bf,0 12px #394980,0 0 28px var(--tint);
+}
+.fr-figure{border-radius:72px}
+.fr-name{font-size:43px;gap:14px;background:linear-gradient(#6652b2,#44327e);border-color:var(--tint);box-shadow:0 0 0 4px #322461,0 8px 0 4px #312367,inset 0 3px #fff7}
+.fr-sign,.fr-name>svg{width:58px;height:58px;filter:drop-shadow(0 3px 1px #28205633)}
+[data-k="f-lan"] .fr-sign,[data-k="f-pick-lan"] .fr-sign{filter:drop-shadow(0 0 3px white) drop-shadow(0 0 5px #fff9e5)}
+.fr-name[data-k="f-all"]{font-size:34px;gap:8px}
+.fr-name[data-k="f-all"] svg{width:44px;height:44px}
+.fr-on,.fr-option[aria-pressed=true] .fr-name{
+ background:linear-gradient(#fff,var(--tint));color:#352061;text-shadow:0 2px white;
+ box-shadow:0 0 0 5px #fff7c8,0 9px 0 5px #5e53a5,0 0 30px var(--tint);
+}
+.fr-power{font-size:38px}
+.fr-glow{background:radial-gradient(ellipse closest-side at 54% 63%,var(--tint),transparent 99%);opacity:.83}
+.fr-effect{position:absolute;inset:0;pointer-events:none}
+.fr-spell,.fr-mech,.fr-spark{filter:drop-shadow(0 0 13px white)}
+.fr-circle{border:6px solid white;border-radius:50%;background:radial-gradient(circle,#fff8,#714aaebb);box-shadow:0 0 0 10px var(--tint),0 0 32px 15px white,inset 0 0 27px white}
+.fr-spell{animation:bob 2.2s infinite ease-in-out}
+.fr-spark{animation:fr-tinkle 1.65s ease-in-out infinite}
+.fr-orbit{animation:spin 7s infinite linear}
+.fr-orbit .fr-spark:nth-child(2){rotate:180deg}
+@keyframes fr-tinkle{50%{transform:translateY(-10px) rotate(10deg) scale(.75)}}
+
+/* Five full-body choices. The active hero gets a golden plinth and check,
+   so selection remains visible even when motion and sound are switched off. */
+.fr-option{border-radius:140px 140px 40px 40px}
+@media(hover:hover){button.fr-option:not(:disabled):hover{scale:1}}
+.fr-option .fr-stand,.fr-candidate,.fr-check,.fr-ray{
+ transition:transform .26s cubic-bezier(.18,.87,.37,1.21),opacity .26s;
+}
+.fr-candidate{transform-origin:center bottom}
+.fr-ray{
+ opacity:.2;border-radius:50%;
+ background:radial-gradient(ellipse closest-side,#fff 15%,var(--tint) 58%,transparent 100%);
+}
+.fr-option[aria-pressed=true] .fr-ray{opacity:.93;transform:scale(1.19)}
+.fr-option[aria-pressed=true] .fr-candidate{transform:scale(1.09);filter:drop-shadow(0 0 9px #ffffdc)}
+.fr-option[aria-pressed=true] .fr-stand{
+ background:radial-gradient(ellipse,#fff 24%,#fff0a9 42%,#ffc44b 65%);
+ box-shadow:0 7px #ed892a,0 13px #9e4862,0 0 33px 8px #ffe45f;
+ transform:scaleX(1.07);
+}
+.fr-check{
+ border:5px solid #fffce0;border-radius:50%;padding:8px;background:linear-gradient(#feffce,#ffcb30);
+ box-shadow:0 0 0 4px #915476,0 6px 0 4px #793c71,0 0 14px 4px #fffebb;
+ opacity:0;transform:scale(.12);
+}
+.fr-option[aria-pressed=true] .fr-check{opacity:1;transform:scale(1)}
+.fr-option[aria-pressed=true] .fr-check svg{animation:fr-check-in .42s ease-out}
+@keyframes fr-check-in{40%{transform:rotate(-12deg) scale(1.16)}}
+.fr-talent{
+ font-size:46px;gap:20px;border-color:var(--tint);
+ background:linear-gradient(#6552a8,#3a2a78);padding-left:55px;
+ box-shadow:0 0 0 4px #382663,0 8px 0 4px #41296d,0 15px 14px #37245a6e,inset 0 5px #fff5;
+}
+.fr-seal{
+ position:absolute;left:-25px;top:-15px;width:132px;height:132px;
+ background:radial-gradient(circle,#fffce2,var(--tint));border:6px solid #fffce5;
+ border-radius:50%;padding:14px;
+ box-shadow:0 0 0 4px #593178,0 7px 0 4px #382663,inset 0 -7px #7460b522;
+}
+.fr-listen{width:51px;height:51px;opacity:.9}

@@ -1,0 +1,115 @@
+'use strict';
+// All locations are world coordinates. A map pin sets a destination only.
+// Encounter checks in dragon.js always use the hero's actual position.
+window.SnowIsland=(()=>{
+ const width=4608,height=3072,gate=4;
+ const box={left:415,right:width-415,top:340,bottom:height-326};
+ const spawn={x:2304,y:1790};
+ const places=[
+   {x:668,y:557},{x:3940,y:533},{x:642,y:2490},{x:3909,y:2505},
+   {x:2304,y:637}
+ ];
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const inside=(x,y)=>({x:clamp(x,box.left,box.right),y:clamp(y,box.top,box.bottom)});
+ const near=(p,i,extra=0)=>!!places[i]&&Math.hypot(p.x-places[i].x,p.y-places[i].y)<=(i===gate?203:164)+extra;
+ const name=(r,i)=>i===gate?'Castle':Team.name(r.order[i+1]);
+ const available=(r,i)=>i===gate||!!places[i]&&!r.party.includes(r.order[i+1]);
+ const castle='<img draggable="false" alt="" src="art/castle.png">';
+ const mapW=348,mapH=232;
+ const edge=[];
+ for(let x=103;x<=1497;x+=34){
+   edge.push({x,y:214});edge.push({x,y:x<466?606:744});
+ }
+ for(let y=248;y<744;y+=34){
+   if(y<606)edge.push({x:103,y});
+   edge.push({x:1497,y});
+ }
+ function camp(r,i){
+   const pos=places[i],isGate=i===gate,id=r.order[i+1];
+   const art=isGate?at(castle,-95,-132,510,510,'di-fort'):Team.actor(id,160,337,222,'di-guest');
+   const label=isGate?'Castle':Team.name(id);
+   return at('<i></i><i></i>',pos.x-151,pos.y-37,302,153,'di-portal'+(isGate?' fort':''))+
+     btn('d-guide'+i,label,art+txt(label,47,isGate?377:358,226,68,37,'di-town-name'),pos.x-160,pos.y-300,320,402,'di-town');
+ }
+ function details(){
+   // Small drifting pollen gives the meadow depth, independent of camera motion.
+   let motes='';
+   for(let i=1;i<45;i++){
+     const s=6+(i*11)%15;
+     motes+=at('',170+(i*871)%4250,200+(i*i*83)%2640,s,s,'di-mote','animation-delay:-'+i%7+'.'+i%10+'s');
+   }
+   return motes;
+ }
+ function mount(p,r){
+   const land=$('#di-land'),markers=$('#di-markers'),mini=$('#di-mini');
+   let spots='',pins='',targets='';
+   for(const [i,v] of places.entries()){
+      if(!available(r,i))continue;
+      const art=i===gate?castle:Team.face(r.order[i+1]);
+      const tag=name(r,i);
+      spots+=camp(r,i);
+      pins+=btn('d-guide'+i,tag,'<span class="di-arrow"></span><span class="di-pin-art">'+art+'</span>',0,0,94,94,
+         'di-pin'+(i===gate?' di-crown':''));
+      targets+=btn('d-guide'+i,tag,art,v.x/width*mapW-33,v.y/height*mapH-33,66,66,
+         'di-pin-map'+(i===gate?' di-crown':''));
+   }
+   if(!land.firstChild)land.innerHTML='<img class="di-terrain" draggable="false" alt="" src="art/island.png">'+
+     '<div class="di-flecks">'+details()+'</div><div id="di-towns"></div>';
+   $('#di-towns').innerHTML=spots;
+   markers.innerHTML=pins;
+   mini.innerHTML=at('',0,0,mapW*1600/width,mapH*1000/height,'di-viewport')+targets+
+     at('',0,0,22,22,'di-here');
+   p.chart={land,pins:[...markers.children],towns:[...land.querySelectorAll('.di-town-name')],
+     mini:[...mini.querySelectorAll('button')],here:mini.lastElementChild,
+     viewport:mini.firstElementChild};
+   update(p,r,0);
+ }
+ function update(p,r,dt){
+   const cam=p.cam,ui=p.chart;
+   // Raise the camera near the gate to keep the top of the castle below the HUD.
+   const gateDistance=Math.hypot(p.x-places[gate].x,p.y-places[gate].y);
+   const lift=242*clamp((840-gateDistance)/605,0,1);
+   const goalX=clamp(p.x-800,0,width-1600),goalY=clamp(p.y-524-lift,0,height-1000);
+   const speed=dt&&!data.reduced?1-Math.exp(-8*dt):1;
+   cam.x+=(goalX-cam.x)*speed;
+   cam.y+=(goalY-cam.y)*speed;
+   if(Math.abs(goalX-cam.x)<.04)cam.x=goalX;
+   if(Math.abs(goalY-cam.y)<.04)cam.y=goalY;
+   const key=[p.x,p.y,cam.x,cam.y,p.nav].join(',');
+   if(ui.key===key)return;
+   ui.key=key;
+   const place=(el,x,y)=>el.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
+   place(ui.land,-cam.x,-cam.y);
+   place(ui.viewport,cam.x*mapW/width,cam.y*mapH/height);
+   place(ui.here,p.x*mapW/width-11,p.y*mapH/height-11);
+   const taken=[];
+   ui.pins.forEach((el,j)=>{
+      const i=Number(el.dataset.k.slice(-1)),dest=places[i];
+      ui.towns[j].style.visibility=near(p,i,75)?'hidden':'visible';
+      el.classList.toggle('di-follow',p.nav===i);
+      ui.mini[j].classList.toggle('di-follow',p.nav===i);
+      const x=dest.x-cam.x,y=dest.y-cam.y;
+      const visible=x>105&&x<1495&&y>50&&y<825&&!(x<414&&y>628);
+      el.hidden=visible;
+      if(visible)return;
+      const dx=x-800,dy=y-500;
+      const scale=Math.min(697/Math.abs(dx||1),(dy<0?286:244)/Math.abs(dy||1));
+      let u=800+dx*scale,v=500+dy*scale;
+      if(u<466&&v>606)v=606;
+      // Camps can line up as the camera reaches the coast. Keep both handles reachable.
+      const free=(x,y)=>!taken.some(q=>(q.x-x)**2+(q.y-y)**2<134**2);
+      if(!free(u,v)){
+         let best=Infinity,closest;
+         for(const q of edge){
+            const d=(q.x-u)**2+(q.y-v)**2;
+            if(d<best&&free(q.x,q.y)){closest=q;best=d}
+         }
+         u=closest.x;v=closest.y;
+      }
+      taken.push({x:u,y:v});
+      place(el,u-47,v-47);
+      el.firstElementChild.style.transform='rotate('+Math.atan2(dest.y-p.y,dest.x-p.x)+'rad)';
+   });
+ }
+ return {width,height,box,spawn,gate,places,inside,near,name,available,mount,update};
+})();

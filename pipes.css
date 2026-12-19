@@ -1,0 +1,9 @@
+.pipe-board svg { filter:drop-shadow(0 9px 6px #160c3c57) }
+.pipe-choice { border-radius:50%; filter:drop-shadow(0 7px 4px #130938aa) }
+.pipe-stop { opacity:.8 }
+.pipe-start { border-radius:50%; filter:drop-shadow(0 0 10px #ffd853) }
+.pipe-start:before { content:"";position:absolute;inset:3%;border-radius:50%;border:6px solid #fff6af;animation:pipe-ping 1.8s ease-out infinite }
+.pipe-start.hint:after,.pipe-choice.hint:after { border-radius:50% }
+.pipe-prompt { filter:drop-shadow(0 4px 3px #401643b3);animation:pipe-point 1.15s ease-in-out infinite }
+@keyframes pipe-ping { 0%,18%{opacity:.95;transform:scale(1)} 95%,100%{opacity:0;transform:scale(1.32)} }
+@keyframes pipe-point { 0%,100%{transform:translateX(-11px)} 50%{transform:translateX(6px)} }
