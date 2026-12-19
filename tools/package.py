@@ -2,6 +2,7 @@
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 import re
+import runpy
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
@@ -13,7 +14,7 @@ LEGACY = {
     'pilot.svg', 'princess-day.png', 'princess-snow.png', 'princess.svg'
 }
 STATIC = ['index.html', 'Play Snowbell.exe', 'Snowbell Parent.exe', 'VERSION',
-          '家长试玩说明.txt', '技能平衡表.md', 'CHANGELOG.md',
+          '家长试玩说明.txt', '技能平衡表.md', 'CHANGELOG.md', 'VOICES.md', 'tools/render_voice.py',
           'tools/Snowbell.ico', 'tools/Parent.ico', 'tools/Launcher.cs',
           'tools/IconArt.cs', 'tools/build-launcher.ps1', 'tools/voice.ps1']
 def collect():
@@ -23,6 +24,8 @@ def collect():
     if f'AssemblyInformationalVersion("{VERSION}")' not in (ROOT / 'tools/Launcher.cs').read_text(encoding='utf-8'):
         raise ValueError('Update the launcher version')
     names = set(STATIC)
+    clips = runpy.run_path(str(ROOT / 'tools/render_voice.py'))['clips']
+    names.update(f'voice/{name}' for name, _, _ in clips())
     names.update(re.findall(r'(?:src|href)="([^"]+)"', html))
     for subdir, pattern in [('art','*.png'), ('art','*.svg'), ('voice','*.wav'), ('music','*.mp3')]:
         names.update(f'{subdir}/{file.name}' for file in (ROOT / subdir).glob(pattern)
