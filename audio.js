@@ -241,6 +241,7 @@
   }
 
   const volume = {music: 0.7, voice: 1, sfx: 0.78};
+  let scoreLevel=1, scoreGain;
   let ctx, score, room, backing, music, effects, duck, fanfare, waves, air;
   let speaking = null, voicePlayer, nextBar = 0, bar = 0, entranceEnd = 0;
   let battleMode = false, marchBar = 0;
@@ -261,10 +262,11 @@
   }
 
   function mix() {
+    SnowMusic.mix(volume.music,!!speaking);
     if (!ctx) return;
     ease(music, volume.music);
     ease(effects, volume.sfx);
-    ease(duck, speaking ? 0.28 : 1, speaking ? 0.024 : 0.18);
+    ease(duck, speaking ? 0.25 : 1, speaking ? 0.024 : 0.18);
   }
 
   function setVolumes(values = {}) {
@@ -342,6 +344,11 @@
 
   function unlock() {
     if (document.hidden) return;
+    SnowMusic.unlock(value=>{
+      if(scoreLevel===value)return;
+      scoreLevel=value;
+      if(scoreGain)ease(scoreGain,value,.21);
+    });
     if (!ctx) {
       const Engine = window.AudioContext || window.webkitAudioContext;
       if (!Engine) return;
@@ -355,9 +362,10 @@
       ceiling.connect(ctx.destination);
       effects = channel(ceiling, volume.sfx);
       music = channel(ceiling, volume.music);
-      duck = channel(music, speaking ? 0.28 : 1);
-      backing = channel(duck);
-      fanfare = channel(duck);
+      duck = channel(music, speaking ? 0.25 : 1);
+      scoreGain = channel(duck,scoreLevel);
+      backing = channel(scoreGain);
+      fanfare = channel(scoreGain);
       room = channel(backing);
       score = channel(room);
 
@@ -704,6 +712,7 @@
   function dragon(phase = 0) {
     const value = phase === 1 || phase === 2 ? phase : 0;
     if (dragonPhase === value) return;
+    if(value)SnowMusic.theme(value===2?'dragon':Team.leader());
     dragonPhase = value;
     if (value) battleMode = false;
     dragonBar = 0;
@@ -713,6 +722,7 @@
   function battle(enabled) {
     const mode = enabled === 'witch' ? 'witch' : !!enabled;
     if (battleMode === mode) return;
+    if(mode)SnowMusic.theme(mode==='witch'?null:Team.leader());
     battleMode = mode;
     if (battleMode) {
       dragonPhase = 0;
@@ -755,7 +765,7 @@
 
   // "The Snow Workshop" — an independent 4-second call and response.
   function entrance() {
-    if (document.hidden || !ctx || !volume.music) return;
+    if (SnowMusic.selected() || document.hidden || !ctx || !volume.music) return;
     const t = ctx.currentTime + 0.025;
     if (t < entranceEnd) return;
     const beat = 0.212;

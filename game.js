@@ -101,7 +101,9 @@ function nav(page){
   if(screen==='dragon')Dragon.stop();
   if(screen==='level'&&window.SnowPipes?.stop)SnowPipes.stop();
   timerClear();modal.innerHTML='';audio.stopVoice();
-  game.inert=false;screen=page;undo=[];miss=0;guided=false;line='';lastHint='';
+  game.inert=false;screen=page;
+  SnowMusic.theme(['home','map','intro','worlds','trails','guard','dragon','party','cleared'].includes(page)?data.hero:null);
+  undo=[];miss=0;guided=false;line='';lastHint='';
 }
 function paint(html){game.innerHTML=html}
 function animate(el,frames,ms=500,extra={}){if(!el||data.reduced)return;return el.animate(frames,{duration:ms,easing:'ease-in-out',...extra})}

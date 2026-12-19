@@ -308,7 +308,7 @@ window.Dragon=(()=>{
       txt(Team.talent(id),777,397,384,83,45,'di-text')+
       big('d-join','Join us!',966,527,368,108,'star')+
       big('d-later','Later',966,671,296,92,'undo','alt'));
-   if(id==='asuka')audio.entrance();say(Team.greet(id));sfx('win');
+   SnowMusic.feature(id,5.2);say(Team.greet(id));sfx('win');
  }
  function gate(){
     stay();run.phase='gate';scene.mode='gate';save();
@@ -396,7 +396,7 @@ window.Dragon=(()=>{
     say("Let's try again.");
  }
  function victory(){
-   cancelAnimationFrame(frame);audio.dragon(0);sfx('win');
+   cancelAnimationFrame(frame);audio.dragon(0);SnowMusic.theme(Team.leader());sfx('win');
    run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=run.shift=0;run.fury=false;
    run.crowns++;run.avoid=island.gate;run.nav=-1;
    scene.x=run.x;scene.y=run.y;scene.nav=-1;scene.gems=run.gems;scene.boss=null;

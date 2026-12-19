@@ -36,7 +36,7 @@ window.SnowFriends = (() => {
   }
 
   function speak(id,magic){
-    if(id==='asuka')audio.entrance();
+    SnowMusic.theme(id,true);
     say(magic?Team.cheer(id):Team.greet(id));
     sfx(magic?sound[id]:'tap');
   }
@@ -134,7 +134,7 @@ window.SnowFriends = (() => {
       if(id)select(id,false);
       return;
     }
-    if(k==='f-all'){selected=null;audio.stopVoice();sfx('tap');draw();return}
+    if(k==='f-all'){SnowMusic.theme(null);selected=null;audio.stopVoice();sfx('tap');draw();return}
     const casting=k==='f-effect'||k==='f-spell';
     const id=casting||k==='f-replay'?selected:ids.find(who=>k==='f-'+who||k==='f-figure-'+who);
     if(!id)return;

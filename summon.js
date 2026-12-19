@@ -541,7 +541,7 @@ window.SnowSummon=(()=>{
     cancelAnimationFrame(o.frame);
     document.removeEventListener('visibilitychange',visibility);
     document.removeEventListener('keydown',blockKey,true);
-    o.layer.remove();
+    o.layer.remove();SnowMusic.feature(null);
     if(!o.inert)game.inert=false;
     active=null;
   }
@@ -593,6 +593,7 @@ window.SnowSummon=(()=>{
       layer.addEventListener(event,interrupt);
     }
     active=o;
+    SnowMusic.feature(id);
     audio.stopVoice();
     document.addEventListener('keydown',blockKey,true);
     document.addEventListener('visibilitychange',visibility);
