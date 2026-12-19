@@ -8,6 +8,8 @@ body:before{content:"";position:fixed;inset:-35px;background:center/cover var(--
 #view:after{content:"";position:absolute;inset:0;background:linear-gradient(#1a336538,transparent 15%),radial-gradient(ellipse at center,transparent 59%,#461f811c)}
 #overlay,#snow,#fx{pointer-events:none}
 #overlay{z-index:12}#overlay>*{pointer-events:auto}#fx{z-index:14}
+.release{border:2px solid #fff7cd8c;border-radius:30px;background:#31195ea8;color:#fff8dd;letter-spacing:2px}
+.release-settings{color:#604882}
 button,input{font:inherit;color:inherit;outline-offset:5px}
 button{background:none;border:0;padding:0;cursor:pointer;line-height:1;transition:scale .13s,filter .15s,translate .12s;display:grid;place-items:center}
 button:focus-visible,input:focus-visible{outline:6px solid #fffb8a}

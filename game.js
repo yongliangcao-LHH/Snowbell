@@ -176,7 +176,7 @@ function home(){
     big('new-game','New Game',1217,651,345,108,'star','alt home-choice')+
     orb('book','My song',1415,653,102,'note'):
     big('new-game','New Game',1000,651,422,108))+
-  SnowJourney.links()+SnowFriends.link()+
+  SnowJourney.links()+SnowFriends.link()+txt(releaseVersion,32,925,161,51,29,'release')+
   orb('mute','Sound',1118,30,90,data.mute?'mute':'hear')+orb('full','Full screen',1233,30,90,'expand')+orb('settings','Settings',1348,30,90,'gear')+SnowExit.button());
 }
 function askNewGame(){
@@ -259,7 +259,7 @@ function options(){
   html+=at(icon(k)+l,425,252+i*105,230,78,'slabel')+at(`<input type="range" aria-label="${l}" min="0" max="1" step=".05" data-vol="${n}" value="${data.vol[n]}">`,708,252+i*105,454,78)
  }
  html+=btn('reduce','Gentle motion',(data.reduced?'✓ ':'')+'Gentle motion',425,587,380,81,'slab '+(data.reduced?'sel':''))+orb('mute','Sound on or off',846,582,88,data.mute?'mute':'hear')+orb('full','Full screen',971,582,88,'expand')+orb('home','Home',1096,582,88);
- html+=big('resume','Back',800,726,313,87,'play');
+ html+=big('resume','Back',800,726,313,87,'play')+txt('Snowbell Valley · '+releaseVersion,533,820,534,48,26,'release-settings');
  modal.innerHTML=`<div class="shade" role="dialog" aria-modal="true" aria-label="Settings">${html}</div>`;
 }
 function closeOptions(){modal.innerHTML='';game.inert=false}

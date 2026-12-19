@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#302f8a">
+<meta name="snowbell-version" content="1.3.0">
 <title>Snowbell Valley · The Lost Song</title>
 <link rel="icon" href="tools/Snowbell.ico">
 <link rel="preload" as="image" href="art/aurora.png">
@@ -35,12 +36,14 @@
 <script>
 // The parent launcher uses a separate browser profile. Keep save keys separate
 // too, so opening both URLs in one browser never mixes the two adventures.
+const releaseVersion = 'v'+document.querySelector('meta[name="snowbell-version"]').content;
 const parentMode = location.protocol === 'file:' && location.search === '?mode=parent';
 const saveKey = key => parentMode ? 'parent/' + key : key;
 if (parentMode) {
   document.title = 'Snowbell Valley · Parent Mode';
   document.querySelector('link[rel="icon"]').href = 'tools/Parent.ico';
 }
+document.title += ' · '+releaseVersion;
 </script>
 <script src="balance.js"></script><script src="storage.js"></script><script src="music.js"></script><script src="audio.js"></script><script src="art.js"></script><script src="exit.js"></script>
 <script src="numbers.js"></script><script src="team.js"></script><script src="game.js"></script><script src="friends.js"></script>

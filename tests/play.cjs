@@ -1,0 +1,105 @@
+'use strict';
+const run=require('./browser.cjs'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const screenshots=process.env.SNOWBELL_PREVIEW;
+run(async({open,evaluate:E,call,delay,shot})=>{
+ const pic=async name=>{
+   if(!screenshots)return;
+   fs.mkdirSync(screenshots,{recursive:true});
+   await delay(380);await shot(path.join(screenshots,name+'.jpg'));
+ };
+ const script=source=>call('Page.addScriptToEvaluateOnNewDocument',{source});
+ await script("window.sounds=[];const RawAudio=window.Audio;window.Audio=class extends RawAudio{constructor(...a){super(...a);sounds.push(this)}};");
+ const tap=async k=>E('keyEl('+JSON.stringify(k)+').click()');
+ const has=k=>E('!!keyEl('+JSON.stringify(k)+')');
+ const check=async expr=>assert.ok(await E('Boolean('+expr+')'),expr);
+ const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
+ await open();await check('document.title.includes("v1.3.0")&&screen==="home"');
+ await pic('home');await tap('settings');await check('modal.innerText.includes("v1.3.0")');await tap('resume');
+ await tap('new-game');
+ for(const id of ['elsa','ana','saber','lan','asuka']){
+   await tap('f-pick-'+id);await delay(1300);await playing(id);
+   const before=await E('sounds.find(a=>a.src.endsWith("/'+id+'.mp3")).currentTime');
+   await tap('f-pick-'+id);await delay(150);
+   await check('sounds.find(a=>a.src.endsWith("/'+id+'.mp3")).currentTime>='+before);
+ }
+ await tap('f-play');await playing('asuka');await tap('begin');await delay(1450);
+ await check('screen==="level"&&sounds.filter(a=>a.src.endsWith(".mp3")).every(a=>a.paused)');
+ await E('SnowJourney.act("j-zone3")');await check('screen==="worlds"&&!SnowJourney.unlocked()');
+ console.log('Child: home, settings, 5 previews, repeat selection, lesson and locked battles OK');
+ // Drive the actual frame handlers deterministically, without waiting for 45 waves.
+ await script([
+ 'const queue=new Map();let serial=0,clock=100;',
+ 'window.requestAnimationFrame=cb=>{queue.set(++serial,cb);return serial};',
+ 'window.cancelAnimationFrame=id=>queue.delete(id);',
+ 'window.step=(frames=1,ms=70)=>{for(let i=0;i<frames;i++){const a=[...queue];clock+=ms;for(const [id,cb] of a)if(queue.delete(id))cb(clock)}};',
+ 'window.readWorld=()=>JSON.parse(localStorage.getItem("parent/snowbell/worlds/2"));',
+ 'window.readRun=()=>JSON.parse(localStorage.getItem("parent/snowbell/isle/1"));'
+ ].join('\n'));
+ const advance=(n,dt=70)=>E('step('+n+','+dt+')');
+ const parent=()=>open('?mode=parent');
+ await parent();await check('parentMode&&screen==="dragon"&&Team.leader()==="elsa"');
+ await tap('map');await tap('j-zone3');await tap('j-stage16');await advance(120);
+ await check('!!keyEl("td-go")&&!document.querySelector(".td-foe")');
+ await pic('tower-lesson');await tap('td-site1');await tap('td-go');await advance(6);
+ await check('!!document.querySelector(".td-foe")&&readWorld().taught===1');
+ await E('for(let j=0;j<215&&!document.querySelector("#td-ready");j++){step();for(const el of document.querySelectorAll(".td-foe"))if(el.isConnected)el.click()}');
+ await check('readWorld().slots[16].wave===1&&!!document.querySelector("#td-ready")');
+ await advance(12);await tap('td-pause');await advance(100);
+ await check('!!keyEl("td-resume")&&!!document.querySelector("#td-ready")');
+ await tap('td-resume');await pic('countdown');await advance(86);
+ await check('!!document.querySelector(".td-foe")&&!keyEl("td-go")');
+ await tap('td-spell1');await check('!!document.querySelector(".td-frozen")&&readWorld().slots[16].ice>0');
+ await tap('map');await tap('j-stage16');await check('!!keyEl("td-resume")');
+ await tap('td-resume');await tap('map');
+ await E('SnowJourney.load(16,true);step(2)');
+ await check('!keyEl("td-go")&&document.querySelector("#td-ready").textContent==="8"');
+ await tap('settings');await advance(135);await tap('resume');await check('!!document.querySelector("#td-ready")');
+ await advance(119);await check('!!document.querySelector(".td-foe")');
+ console.log('Sky Guard: one-time lesson, 5s/8s starts, pause, settings, freeze and wave save OK');
+ // Resume an old 1.2.0 free-roam save on top of an encounter, then test a five-person party.
+ const setSave=async(o={})=>{
+   const order=['elsa','asuka','ana','saber','lan'];
+   const save={v:2,order,party:order,hp:6,shield:0,help:0,charge:100,stars:0,total:90,crowns:0,
+     x:2304,y:637,phase:'gate',battle:false,life:0,maxLife:0,gems:[],ranks:Object.fromEntries(order.map(id=>[id,[1,1]])),...o};
+   await E('SnowJourney.worlds();localStorage.setItem("parent/snowbell/isle/1",'+JSON.stringify(JSON.stringify(save))+')');
+   await parent();await tap('d-begin');
+ };
+ await setSave({x:2304,y:1790,phase:'play',gems:[{x:1940,y:1325,t:0}]});
+ await check('readRun().v===3&&readRun().x===2822&&readRun().gems[0].x>1940');
+ await advance(40);await pic('blizzard');
+ await tap('d-pause');const time=await E('readRun().explored');await advance(80);
+ assert.equal(time,await E('readRun().explored'));
+ await tap('d-resume');await advance(35);await pic('berserk');
+ await check('readRun().explored>0');
+ await setSave();await check('!!keyEl("d-fight")');await tap('d-fight');
+ await check('readRun().maxLife===2625&&readRun().battle');
+ await delay(450);await advance(21);await playing('dragon');await pic('sky-dragon');
+ await setSave({phase:'play',battle:true,life:1060,maxLife:2100});
+ await tap('d-burst');await advance(7);
+ await check('readRun().fury&&readRun().shift>0&&readRun().life===1312');
+ await pic('phase-2');await advance(55);await check('!document.querySelector(".di-phase")');
+ await advance(77);await pic('fury');
+ await check('readRun().fury&&readRun().life<=1312');
+ console.log('Dragon Isle: v2 migration, map, party, battle theme, health scaling and transition OK');
+ await setSave({phase:'play',party:['elsa'],battle:true,life:1,maxLife:580});
+ await tap('d-burst');
+ await check('readRun().crowns===1&&!readRun().battle&&readWorld().crown');
+ const ids=[];
+ for(let j=0;j<5;j++){
+    await advance(1,5);
+    const id=await E('document.querySelector(".snow-summon").className.split("su-").pop()');
+    ids.push(id);
+    await advance(4,850);
+    if(j===4)await pic('final-cast');
+    await advance(4,850);
+ }
+ assert.deepEqual(ids,['asuka','ana','saber','lan','elsa']);
+ await delay(1770);assert.ok(await has('d-replay'));
+ await pic('victory');await tap('d-replay');await advance(2,750);
+ await E('document.querySelector(".su-skip").click()');
+ await check('readRun().crowns===1&&readRun().party.length===1&&!!keyEl("d-explore")&&!game.inert');
+ await tap('d-explore');await advance(4);await check('!!document.querySelector("#di-mini")');
+ await open();await check('!parentMode&&Team.leader()==="asuka"&&!SnowJourney.unlocked()');
+ console.log('Finale: solo win, all 5 full scenes, hero last, replay, skip, explore and separate saves OK');
+},process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});
