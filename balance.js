@@ -1,5 +1,5 @@
 'use strict';
-// Use a single damage event per enemy per cast. A rocket or returning blade may
+// Use a single damage budget per enemy per cast. A rocket or returning blade may
 // cross the same enemy several times, but cannot multiply its damage budget.
 window.SnowBalance=(()=>{
  const powers={
@@ -10,32 +10,31 @@ window.SnowBalance=(()=>{
    lan:  [[15,.55],[5,.15]]
  };
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ function budget(hero,i,c,wave,waves,scale=1){
+   const [base,cap]=powers[hero][i];
+   let damage=base*scale*(c.witch?2:c.king?.8:1);
+   if(!c.witch&&wave+1>waves/2)damage=Math.min(damage,c.max*cap);
+   return Math.floor(damage);
+ }
+ function unitDamage(c,wave,waves,spent,blast){
+   const remaining=budget('asuka',1,c,wave,waves)-(spent[c.index]||0);
+   const amount=Math.max(0,Math.min(remaining,blast?46:c.witch?14:9));
+   spent[c.index]=(spent[c.index]||0)+amount;
+   return amount;
+ }
  function volley(hero,i,clouds,wave,waves){
    const front=clouds.filter(c=>c.hp>0).sort((a,b)=>(a.lane.length-a.travel)-(b.lane.length-b.travel));
-   const [base,cap]=powers[hero][i],hits=new Map();
+   const hits=new Map();
    function tag(c,scale=1){
-     let damage=base*scale;
-     if(c.witch)damage*=2;
-     else if(c.king)damage*=.8;
-     if(!c.witch&&wave+1>waves/2)damage=Math.min(damage,Math.floor(c.max*cap));
-     hits.set(c,Math.max(hits.get(c)||0,Math.floor(damage)));
+     hits.set(c,Math.max(hits.get(c)||0,budget(hero,i,c,wave,waves,scale)));
    }
    let center=front[0];
    if(!center)return {hits};
    if(hero==='elsa')for(const c of i?front:front.slice(0,3))tag(c);
-   if(hero==='asuka'){
-     if(i){
-       let count=0;
-       for(const c of front){
-         const cluster=front.filter(m=>distance(c,m)<=205);
-         if(cluster.length>count){center=c;count=cluster.length}
-       }
-       for(const c of front)if(distance(c,center)<=205)tag(c);
-     }else{
-       for(const target of front.slice(0,4)){
-         tag(target);
-         for(const c of front)if(distance(c,target)<=112)tag(c,.45);
-       }
+   if(hero==='asuka'&&!i){
+     for(const target of front.slice(0,4)){
+       tag(target);
+       for(const c of front)if(distance(c,target)<=112)tag(c,.45);
      }
    }
    if(hero==='ana'&&!i)for(const c of front)if(distance(c,center)<=335)tag(c);
@@ -57,5 +56,5 @@ window.SnowBalance=(()=>{
    }
    return {hits,center};
  }
- return {volley};
+ return {volley,unitDamage};
 })();

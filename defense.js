@@ -102,7 +102,7 @@ const goal=[204,443];
    const {level,wave,hearts,coins,used,pending,choice,ice,shield,cool,retries}=z;
    const towers=z.towers.map(t=>t&&{...t});
    const live=z.mode==='prep'?null:{
-     spawn:z.spawn,timer:z.timer,earned:z.earned,barrier:z.barrier,
+     spawn:z.spawn,timer:z.timer,earned:z.earned,barrier:z.barrier,unit:z.unit&&{...z.unit,spent:{...z.unit.spent}},
      broken:z.broken,strike:z.strike,defeated:z.defeated,
      clouds:z.clouds.filter(c=>c.hp>0).map(({index,hp,travel,slow,rose})=>({index,hp,travel,slow,rose}))
    };
@@ -136,6 +136,14 @@ const goal=[204,443];
    z.ice=bounded(slot.ice,5);z.shield=!!slot.shield;
    z.defeated=showdown()&&!!live.defeated;
    for(const record of live.clouds)addCloud(record.index,record);
+   const u=live.unit;
+   if(u&&z.hero==='asuka'&&z.cool[1]>0&&Number.isFinite(u.t)&&u.t>=0&&u.t<6){
+     const spent={};
+     for(const c of z.clouds)spent[c.index]=bounded(u.spent?.[c.index],46);
+     z.unit={t:u.t,x:bounded(u.x,1600),y:bounded(u.y,800),spent,delay:bounded(u.delay,.42),
+       meals:bounded(u.meals,6),face:u.face===-1?-1:1};
+     drawUnit();
+   }
    if(z.witch){
       z.barrier=live.barrier&7;z.broken=!!live.broken;
    }
@@ -145,11 +153,11 @@ const goal=[204,443];
    z={level,title,ready:8,lesson:false,hold:false,paths:paths.map(road),sites,waves,coins,gap,speed,wave:0,used:false,pending:false,
       towers:sites.map(()=>null),choice:0,hearts:3,mode:'prep',timer:0,clouds:[],serial:0,undo:[],cool:[0,0],
       shield:false,ice:0,frame:0,last:0,hero:Team.leader(),friend:Team.buddy(3),spawn:0,sound:0,
-      witch:null,barrier:0,broken:false,defeated:false,strike:6,earned:0,retries:0,saveIn:0};
+      unit:null,witch:null,barrier:0,broken:false,defeated:false,strike:6,earned:0,retries:0,saveIn:0};
    bg('field');audio.battle(true);
    paint(trail()+actor('princess',143,794,300,'enter')+
      '<div class="td-land" id="td-range"></div><div class="td-land" id="td-sites"></div><div class="td-land" id="td-clouds"></div>'+
-     '<div id="td-effects" class="td-land"></div><div class="td-land" id="td-charms"></div><div class="td-hud td-control" id="td-hud"></div>');
+     '<div id="td-unit" class="td-land"></div><div id="td-effects" class="td-land"></div><div class="td-land" id="td-charms"></div><div class="td-hud td-control" id="td-hud"></div>');
    loadSlot(slot);
    if(z.wave||z.retries||z.mode!=='prep')SnowJourney.taught(level);
    z.lesson=SnowJourney.needsLesson(level);
@@ -429,7 +437,56 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
      cleanse(target,hit);
    }
  }
+ // The machine runs on the wave clock. The per-cloud ledger survives a reload.
+ function drawUnit(){
+   const u=z.unit,layer=$('#td-unit');
+   if(!u){layer.replaceChildren();return}
+   if(!layer.firstChild)layer.innerHTML='<div class="td-mech">'+img('mech')+'</div>';
+   const node=layer.firstChild;
+   const hop=data.reduced?0:u.t<.4?(1-u.t/.4)*300:Math.abs(Math.sin(u.t*14))*16;
+   node.style.transform='translate('+(u.x-104)+'px,'+(u.y-139-hop)+'px) scaleX('+u.face+')';
+   node.classList.toggle('armed',u.t>=5.1);
+ }
+ function detonate(){
+   const u=z.unit;
+   if(!u)return;
+   for(const c of z.clouds){
+     if(c.hp<=0||Math.hypot(u.x-c.x,u.y-c.y)>225)continue;
+     const hit=SnowBalance.unitDamage(c,z.wave,z.waves.length,u.spent,true);
+     if(hit)cleanse(c,hit);
+   }
+   ring(u.x,u.y,225);sparkle(u.x,u.y,22,['#ff6236','#ffd930','#fff'],209);sfx('save');
+   z.unit=null;drawUnit();
+ }
+ function hunt(dt){
+   const u=z.unit;u.t+=dt;u.delay-=dt;
+   if(u.t>=6)return detonate();
+   if(u.t>=5.1||u.t<.4||u.delay>0)return drawUnit();
+   const range=c=>Math.hypot(c.x-u.x,c.y-u.y);
+   const live=z.clouds.filter(c=>c.hp>0);
+   const score=c=>range(c)+(u.spent[c.index]||0)*160;
+   const prey=live.sort((a,b)=>score(a)-score(b))[0];
+   if(!prey)return drawUnit();
+   const d=range(prey)||1,step=Math.min(1,dt*1330/d);
+   u.face=prey.x>=u.x?1:-1;
+   u.x+=(prey.x-u.x)*step;u.y+=(prey.y-u.y)*step;
+   if(range(prey)<65){
+     const hit=SnowBalance.unitDamage(prey,z.wave,z.waves.length,u.spent,false);
+     if(hit){
+       if(!prey.witch&&!prey.king&&prey.hp<=hit&&u.meals<6){
+         u.meals++;
+         flash(prey.el.firstElementChild.outerHTML,prey.x-47,prey.y-47,94,94,[
+           {scale:'1'},{translate:(u.x-prey.x)+'px '+(u.y-prey.y-58)+'px',scale:'.1',opacity:0}],310);
+       }else ring(prey.x,prey.y,78);
+       cleanse(prey,hit);
+     }
+     u.delay=.32;
+   }
+   drawUnit();
+ }
  function finishWave(lost){
+    if(!lost)detonate();
+    else{z.unit=null;drawUnit()}
     z.clouds=[];$('#td-clouds').innerHTML='';
     if(!lost&&finale()){
       // Save a cleared field before the short victory sparkle. Guard.stop()
@@ -479,6 +536,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
      if(c.hp>0)move(c,dt);
      if(z.hearts<=0)return finishWave(true);
    }
+   if(z.unit)hunt(dt);
    z.towers.forEach((t,i)=>{if(t&&!z.barrier)shoot(t,i,dt)});
    if(z.barrier){persist();return}
    z.clouds=z.clouds.filter(c=>c.hp>0);
@@ -615,11 +673,8 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
      }
      if(!i)for(const delta of [-46,46])missile(ox,oy+delta,spots[0].x,spots[0].y+delta,'arrow');
    }else if(hero==='asuka'){
-     if(i)flash(img('mech'),256,260,310,335,[{scale:'.5'},{scale:'1',offset:.31},{opacity:1,offset:.72},{opacity:0}],1200);
-     for(const {x,y} of spots){
-       if(i){ring(x,y,205);pulse(icon('star'),x,y,162)}
-       else flight(rocket,x,y,x+71,77,196);
-     }
+     if(!i)for(const {x,y} of spots)flight(rocket,x,y,x+71,77,196);
+     else if(z.mode!=='wave')pulse(img('mech'),844,400,253);
    }else if(hero==='ana'){
      if(i){pulse(heart,...goal,245);return}
      for(let j=0;j<9;j++){
@@ -648,16 +703,21 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    if(casting&&support&&(hero==='ana'?z.hearts===3:z.shield)){
      ring(...goal,151);sfx('tap');return;
    }
+   const machine=hero==='asuka'&&i===1;
    const {hits,center}=SnowBalance.volley(hero,i,z.clouds,z.wave,z.waves.length);
-   if(casting&&!support&&!hits.size){say('Wait for more clouds!');return}
+   if(casting&&!support&&!(machine?z.clouds.some(c=>c.hp>0):hits.size)){say('Wait for more clouds!');return}
    const spots=[...hits.keys()];
    if(center&&hits.has(center))spots.unshift(...spots.splice(spots.indexOf(center),1));
-   powerFX(i,hero==='asuka'&&i?spots.slice(0,1):spots);
-   say(Team.skills(hero)[i]+'!');
+   powerFX(i,spots);
+   say(machine?'Unit zero two, fire!':Team.skills(hero)[i]+'!');
    sfx(({elsa:'freeze',ana:'heart',asuka:'summon',saber:'save',lan:'cast'})[hero]);
    if(!casting)return;
    z.cool[i]=cooldown;cooldowns();
    if(i===1){
+     if(machine){
+       z.unit={t:0,x:312,y:462,spent:{},meals:0,delay:0,face:1};
+       drawUnit();
+     }
      if(hero==='elsa')z.ice=3.5;
      if(hero==='ana')z.hearts=Math.min(3,z.hearts+2);
      if(hero==='saber')z.shield=true;

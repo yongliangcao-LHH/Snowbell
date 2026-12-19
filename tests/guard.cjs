@@ -23,7 +23,12 @@ for(const [level,course] of courses.entries()){
      late++;
      for(const [hero,pair] of Object.entries(caps))for(const [i,pct] of pair.entries()){
        const {hits}=volley(hero,i,[c,{...c},{...c},{...c}],wave,seqs.length);
-       const amount=hits.get(c)||0;
+       let amount=hits.get(c)||0;
+       if(hero==='asuka'&&i===1){
+         const ledger={};c.index=j;
+         for(let q=0;q<3;q++)amount+=ctx.window.SnowBalance.unitDamage(c,wave,seqs.length,ledger,q===2);
+         assert.equal(ctx.window.SnowBalance.unitDamage(c,wave,seqs.length,{...ledger},true),0);
+       }
        assert.ok(amount>=0&&amount<max&&amount*100<=max*pct,hero+' '+i+' '+max);
        if(pct>=35)assert.ok(amount>0);
        checks++;

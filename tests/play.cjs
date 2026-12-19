@@ -143,6 +143,18 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await E('document.querySelector(".su-skip").click()');
    await check('readRun().crowns===1&&!!keyEl("d-replay")');
  }
+ await E("SnowJourney.worlds();data.hero='asuka';data.buddies=Team.deal('asuka');save();SnowJourney.load(16,true);step(116)");
+ await advance(13);await tap('td-spell1');await advance(13);
+ await check('!!document.querySelector(".td-mech")&&readWorld().slots[16].live.unit.t>0');
+ await pic('td-unit');await tap('td-pause');await tap('map');await tap('j-stage16');
+ await check('!!document.querySelector(".td-mech")&&!!keyEl("td-resume")');
+ const savedTime=await E('readWorld().slots[16].live.unit.t');await advance(30);
+ assert.equal(savedTime,await E('readWorld().slots[16].live.unit.t'));
+ await tap('td-resume');await advance(63);
+ await check('!!document.querySelector(".td-mech.armed")&&readWorld().slots[16].live.unit.meals>0');
+ await pic('td-self-destruct');await advance(19);
+ await check('!document.querySelector(".td-mech")&&!readWorld().slots[16].live.unit&&readWorld().slots[16].cool[1]>0');
+ console.log('Unit-02: pursuit, meals, saved position, pause, warning and explosion OK');
  await open();await check('!parentMode&&Team.leader()==="asuka"&&!SnowJourney.unlocked()');
  console.log('Finale: solo win, all 5 full scenes, hero last, replay, skip, explore and separate saves OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

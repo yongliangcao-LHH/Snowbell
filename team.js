@@ -11,7 +11,7 @@ window.Team=(()=>{
  const valid=id=>ids.includes(id);
  const leader=()=>valid(data.hero)?data.hero:'elsa';
  const spells={
-    elsa:['Ice Volley','Deep Frost'],asuka:['Rocket Rain','Big Boom'],
+    elsa:['Ice Volley','Deep Frost'],asuka:['Rocket Rain','Unit-02'],
     ana:['Rose Ring','Heart Song'],saber:['Blade Dance','Sun Shield'],lan:['Twin Moons','Blue Tide']
  };
  const skills=id=>spells[id];
