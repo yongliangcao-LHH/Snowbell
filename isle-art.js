@@ -31,7 +31,7 @@ window.IsleArt=(()=>{
      if(e.t<0)continue;
      const u=e.t/e.life;
      c.save();c.translate(e.x,e.y);
-     c.globalAlpha=Math.min(1,(1-u)*5)*(soft?.60:1);
+     c.globalAlpha=Math.min(1,(1-u)*5)*(soft ? .60 : 1);
      if(e.kind==='ice'){
        for(let i=0;i<10;i++){
          const a=i*2.4,d=44+u*(70+i*6);

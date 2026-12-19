@@ -6,7 +6,7 @@ window.IslePowers=(()=>{
    elsa:['Blizzard',12],asuka:['Unit-02 Berserk',16],ana:['Rose Storm',15],
    saber:['Excalibur',14],lan:['Moon Dance',12]
  };
- const TAU=Math.PI*2,dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+ const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  const spot=p=>({x:p.x,y:p.y});
  const alive=p=>p.foes.filter(f=>f.hp>0);
@@ -90,8 +90,10 @@ window.IslePowers=(()=>{
    if(!u.landed){u.landed=true;effect(p,'blast',u,.43,{reach:188});sfx('bridge')}
    if(u.t<5){
      if(u.delay>0)return;
+     // Close the final dash on the boss, even if another add just spawned.
+     if(p.boss&&u.t>=3.55)u.lock=p.boss;
      if(!u.lock||u.lock.hp<=0){
-       const group=alive(p);
+       const group=alive(p).filter(m=>!p.boss||m.x>62&&m.x<1538&&m.y>202&&m.y<842);
        // Prefer an edible monster. A large target can be rammed repeatedly.
        const score=m=>dist(m,u)+(m.kind==='guard'&&u.meal<6?400:0);
        u.lock=group.sort((a,b)=>score(a)-score(b))[0]||p.boss;
@@ -110,6 +112,7 @@ window.IslePowers=(()=>{
          hit(q,(q===p.boss?7.2:14)*u.scale);u.delay=.48;
          const a=Math.atan2(u.y-q.y,u.x-q.x)+1.12;
          u.x=q.x+Math.cos(a)*(q.r+105);u.y=q.y+Math.sin(a)*(q.r+105);
+         if(p.boss){u.x=clamp(u.x,81,1519);u.y=clamp(u.y,255,794)}
          effect(p,'blast',q,.27,{reach:96});
        }
        u.lock=null;

@@ -41,7 +41,7 @@ window.SkyDragon=(()=>{
      for(const x of [172,1428])add(1.52,x,p.y>480?266:710,{r:98});
    }else if(kind==='dive')add(1.65,p.x,p.y,{start:{x:b.x,y:b.y},r:164});
    else add(kind==='sweep'?1.38:1.68);
-   p.fire=(r.fury?2.2:2.75)+(r.party.length<3?(r.fury?.48:.6):0);
+   p.fire=(r.fury?2.2:2.75)+(r.party.length<3?(r.fury ? .48 : .6):0);
    if(kind==='sweep')p.fire=Math.max(p.fire,3.22);
    if(p.pattern===2)say('Watch out for fire!');
  }
@@ -49,7 +49,7 @@ window.SkyDragon=(()=>{
  function tick(p,r,dt,{hurt,fireball,ring,spawn}){
    const b=p.boss;
    b.flash-=dt;
-   const d=dt*(p.chill>0?.39:1);
+   const d=dt*(p.chill>0 ? .39 : 1);
    p.flight+=d;
    b.x=1220+126*cos(p.flight*.59);b.y=475+130*sin(p.flight*.85);
    if((p.fire-=d)<=0)queue(p,r);

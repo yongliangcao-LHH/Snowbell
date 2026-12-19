@@ -23,6 +23,9 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await tap('f-pick-'+id);await delay(150);
    await check('sounds.find(a=>a.src.endsWith("/'+id+'.mp3")).currentTime>='+before);
  }
+ await tap('settings');await tap('mute');
+ await check('sounds.filter(a=>a.src.endsWith(".mp3")).every(a=>a.paused)');
+ await tap('mute');await tap('resume');await delay(420);await playing('asuka');
  await tap('f-play');await playing('asuka');await tap('begin');await delay(1450);
  await check('screen==="level"&&sounds.filter(a=>a.src.endsWith(".mp3")).every(a=>a.paused)');
  await E('SnowJourney.act("j-zone3")');await check('screen==="worlds"&&!SnowJourney.unlocked()');
@@ -100,6 +103,21 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await E('document.querySelector(".su-skip").click()');
  await check('readRun().crowns===1&&readRun().party.length===1&&!!keyEl("d-explore")&&!game.inert');
  await tap('d-explore');await advance(4);await check('!!document.querySelector("#di-mini")');
+ for(const hero of ['asuka','saber','lan','ana']){
+   await E('SnowJourney.worlds();data.hero='+JSON.stringify(hero)+';data.buddies=Team.deal(data.hero);save()');
+   const order=[hero,...['elsa','asuka','saber','lan','ana'].filter(id=>id!==hero)];
+   await setSave({order,phase:'play',party:[hero],battle:true,life:1,maxLife:580});
+   await tap('d-burst');
+   const seen=[];
+   for(let i=0;i<5;i++){
+     await advance(1,3);
+     seen.push(await E('document.querySelector(".snow-summon").className.split("su-").pop()'));
+     if(i!==4)await advance(8,840);
+   }
+   assert.equal(new Set(seen).size,5);assert.equal(seen[4],hero);
+   await E('document.querySelector(".su-skip").click()');
+   await check('readRun().crowns===1&&!!keyEl("d-replay")');
+ }
  await open();await check('!parentMode&&Team.leader()==="asuka"&&!SnowJourney.unlocked()');
  console.log('Finale: solo win, all 5 full scenes, hero last, replay, skip, explore and separate saves OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});
