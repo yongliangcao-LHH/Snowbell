@@ -44,7 +44,7 @@ window.Dragon=(()=>{
  const team=()=>run.party;
  const onMap=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=island.box.left&&x<=island.box.right&&y>=island.box.top&&y<=island.box.bottom;
  function fresh(order){
-   return {v:2,order,party:[order[0]],hp:MAX,charge:40,shield:0,help:0,stars:0,total:0,level:1,
+   return {v:3,explored:0,order,party:[order[0]],hp:MAX,charge:40,shield:0,help:0,stars:0,total:0,level:1,
      ranks:Object.fromEntries(order.map(id=>[id,[0,0]])),phase:'play',draft:null,joined:false,
      x:island.spawn.x,y:island.spawn.y,avoid:-1,nav:-1,battle:false,life:0,maxLife:0,crowns:0,gems:[]};
  }
@@ -76,7 +76,9 @@ window.Dragon=(()=>{
         p.stage===4&&p.phase==='meet')return null;
      p=convert(p);
    }
-   if(p.v!==2||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
+   if(p.v===2)island.migrate(p);
+   p.explored=Number.isFinite(p.explored)?clamp(p.explored,0,600):0;
+   if(p.v!==3||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
       !p.party.every(Team.valid)||new Set(p.party).size!==p.party.length||
       !valid(p.stars,1000)||!valid(p.total,Number.MAX_SAFE_INTEGER)||!valid(p.crowns,Number.MAX_SAFE_INTEGER)||
       !onMap(p.x,p.y)||!['play','gate','meet','choice','retry'].includes(p.phase)||
@@ -463,7 +465,8 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     const [base,speed,w]=foes[kind];
     const level=Math.min(30,run.level-1);
     const hp=p.boss?(base+Math.min(3,team().length-1))*2.15:
-       (base+n)*(1.42+.11*(team().length-1)+.09*Math.min(16,level)+.018*level);
+       (base+n)*(1.42+.11*(team().length-1)+.09*Math.min(16,level)+.018*level)*
+        (1.20+.0005*run.explored);
     p.foes.push({...xy,kind,hp,max:hp,r:w*.38,w,speed:speed+5*n+Math.min(28,level*1.5),
       slow:0,flash:0,phase:Math.random()*TAU,fire:2+Math.random()});
  }
@@ -683,7 +686,10 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     p.t+=dt;p.hit-=dt;p.flash-=dt;p.sound-=dt;p.burst-=dt;p.unit-=dt;p.cue-=dt;
     if(pen?.drag)pointPlayer(p,pen.x,pen.y);
     p.moving=approach(p,point(p.tx,p.ty),391*dt)>4;
-    if(!p.boss)island.update(p,run,dt);
+    if(!p.boss){
+      run.explored=Math.min(600,run.explored+dt);
+      island.update(p,run,dt);
+    }
     formation(dt);enemyStep(dt);attack(dt);collect(dt);
     p.fx=p.fx.filter(f=>(f.time-=dt)>0);
     hud();render();

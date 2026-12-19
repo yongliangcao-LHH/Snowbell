@@ -2,13 +2,23 @@
 // All locations are world coordinates. A map pin sets a destination only.
 // Encounter checks in dragon.js always use the hero's actual position.
 window.SnowIsland=(()=>{
- const width=4608,height=3072,gate=4;
- const box={left:415,right:width-415,top:340,bottom:height-326};
- const spawn={x:2304,y:1790};
+ const width=5644,height=3762,gate=4;
+ const project=({x,y})=>({x:x*width/4608,y:y*height/3072});
+ const margins=project({x:415,y:340});
+ const box={left:margins.x,right:width-margins.x,top:margins.y,bottom:height-326*height/3072};
+ const spawn=project({x:2304,y:1790});
  const places=[
    {x:668,y:557},{x:3940,y:533},{x:642,y:2490},{x:3909,y:2505},
    {x:2304,y:637}
- ];
+ ].map(project);
+ // Rescale the overworld only. A saved arena is always in screen coordinates.
+ function migrate(p){
+   Object.assign(p,project(p));
+   if(Array.isArray(p.gems))for(const g of p.gems)if(g)Object.assign(g,project(g));
+   const i=p.battle||p.phase==='gate'?gate:p.phase==='meet'?p.order.indexOf(p.draft)-1:-1;
+   if(i>=0&&places[i]&&near(p,i,54)&&!near(p,i))Object.assign(p,places[i]);
+   p.v=3;
+ }
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const inside=(x,y)=>({x:clamp(x,box.left,box.right),y:clamp(y,box.top,box.bottom)});
  const near=(p,i,extra=0)=>!!places[i]&&Math.hypot(p.x-places[i].x,p.y-places[i].y)<=(i===gate?203:164)+extra;
@@ -34,14 +44,20 @@ window.SnowIsland=(()=>{
  function details(){
    // Small drifting pollen gives the meadow depth, independent of camera motion.
    let motes='';
-   for(let i=1;i<45;i++){
+   for(let i=1;i<68;i++){
      const s=6+(i*11)%15;
-     motes+=at('',170+(i*871)%4250,200+(i*i*83)%2640,s,s,'di-mote','animation-delay:-'+i%7+'.'+i%10+'s');
+     motes+=at('',170+(i*871)%(width-340),200+(i*i*83)%(height-400),s,s,'di-mote','animation-delay:-'+i%7+'.'+i%10+'s');
+   }
+   for(let i=1;i<=112;i++){
+     const x=371+(i*2801)%(width-745),y=375+(i*i*389)%(height-732);
+     const accent=x<width/2?(y<height/2?'#dabaef':'#ffcf79'):(y<height/2?'#deffff':'#ffc6dc');
+     motes+=at('<i></i><i></i><i></i>',x,y,53,29,'di-blooms','--petal:'+accent+';transform:rotate('+(i%55-27)+'deg) scale('+(0.55+i%9*.08)+')');
    }
    return motes;
  }
  function mount(p,r){
    const land=$('#di-land'),markers=$('#di-markers'),mini=$('#di-mini');
+   land.style.width=width+'px';land.style.height=height+'px';
    let spots='',pins='',targets='';
    for(const [i,v] of places.entries()){
       if(!available(r,i))continue;
@@ -111,5 +127,5 @@ window.SnowIsland=(()=>{
       el.firstElementChild.style.transform='rotate('+Math.atan2(dest.y-p.y,dest.x-p.x)+'rad)';
    });
  }
- return {width,height,box,spawn,gate,places,inside,near,name,available,mount,update};
+ return {width,height,box,spawn,gate,places,migrate,inside,near,name,available,mount,update};
 })();

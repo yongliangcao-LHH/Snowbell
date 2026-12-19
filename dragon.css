@@ -36,9 +36,14 @@
 #game .di-burst svg{width:60px;height:60px}
 #world:has(#di-stage) #snow{display:none}
 /* Exploration layer. Every point on the map is in world coordinates. */
-#di-land{position:absolute;left:0;top:0;width:4608px;height:3072px;pointer-events:none;will-change:transform;background:linear-gradient(#91c583,#bddd77)}
+#di-land{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;background:linear-gradient(#91c583,#bddd77)}
 .di-terrain,.di-flecks,#di-towns,#di-markers{position:absolute;inset:0;pointer-events:none}
 .di-terrain{width:100%;height:100%}
+.di-blooms{opacity:.76;filter:drop-shadow(1px 3px 2px #31685160)}
+.di-blooms i{position:absolute;width:6px;height:6px;background:#ffe487;border-radius:50%;left:9px;top:10px;box-shadow:4px 0 var(--petal),-4px 0 var(--petal),0 4px var(--petal),0 -4px var(--petal),-5px 6px 0 2px #70ae66}
+.di-blooms i+i{left:24px;top:19px;scale:.72}
+.di-blooms i:last-child{left:43px;top:6px;scale:.86}
+.reduced .di-mote{animation:none}
 .di-mote{border-radius:50%;background:#fffbd3a6;box-shadow:0 0 13px #fff;animation:di-spark 7s ease-in-out infinite}
 @keyframes di-spark{0%,100%{opacity:.2;translate:0 19px}50%{opacity:.96;translate:15px -16px}}
 .di-portal{pointer-events:none;border-radius:50%;background:radial-gradient(#fffbbb96 25%,#63fff2a9 64%,#fffe9e 71%);box-shadow:0 4px 0 3px #4b89a8,0 0 29px 8px #fff8a9;border:7px solid #fffcdf}
