@@ -71,7 +71,7 @@ window.Dragon=(()=>{
  function decode(p){
    if(!p||!Array.isArray(p.order)||p.order[0]!==Team.leader()||p.order.length!==5||
       new Set(p.order).size!==5||!p.order.every(Team.valid)||!valid(p.hp,MAX)||
-      !valid(p.shield,3)||!valid(p.help,2)||!Number.isFinite(p.charge)||p.charge<0||p.charge>(p.v===4?25:100)||
+      !valid(p.shield,3)||!valid(p.help,2)||!Number.isFinite(p.charge)||p.charge<0||p.charge>(p.v===4?cooldown:100)||
       !p.order.every(id=>Array.isArray(p.ranks?.[id])&&p.ranks[id].length===2&&
         p.ranks[id].every(n=>valid(n,Number.MAX_SAFE_INTEGER))))return null;
    const legacy=[1,2,3].includes(p.v);
@@ -81,7 +81,7 @@ window.Dragon=(()=>{
      p=convert(p);
    }
    if(p.v===2||p.v===3)island.migrate(p);
-   if(legacy){SkyDragon.upgrade(p);p.charge*=.25;p.reborn=false}
+   if(legacy){SkyDragon.upgrade(p);p.charge*=cooldown/100;p.reborn=false}
    p.reborn=!!(p.maxLife&&p.reborn);
    p.fury=p.reborn||!!p.maxLife&&p.life<=p.maxLife/2;
    p.wardenIn=Number.isFinite(p.wardenIn)?clamp(p.wardenIn,0,42):22;
@@ -316,7 +316,7 @@ window.Dragon=(()=>{
    if(id==='ana')run.hp=MAX;
    if(id==='saber')run.shield=Math.min(3,run.shield+2);
    if(id==='lan')p.protect=5;
-   if(id==='elsa'&&!run.shift){p.chill=5;p.spawn=4}
+   if(id==='elsa'&&(!p.boss||!run.shift)){p.chill=5;p.spawn=4}
    hud();save();render();
  }
  function hud(){
@@ -424,7 +424,7 @@ window.Dragon=(()=>{
     const id=run.draft;
     if(i!==0&&i!==1||!team().includes(id))return;
     run.ranks[id][i]++;run.level=levelOf(run);
-    if(id==='saber'&&i===1)run.shield=1;
+    if(id==='saber'&&i===1)run.shield=Math.max(run.shield,1);
     if(id==='ana'&&i===1)run.hp=Math.min(MAX,run.hp+1);
     sfx('upgrade');run.joined=false;run.draft=null;resume();
     say(Team.cheer(id));sparkle(scene.x-scene.cam.x,scene.y-scene.cam.y,16);

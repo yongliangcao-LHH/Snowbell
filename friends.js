@@ -71,6 +71,7 @@ window.SnowFriends = (() => {
   }
 
   function select(id,magic){
+    if(id!==selected)fx.replaceChildren();
     selected=id;
     for(const who of ids)keyEl('f-pick-'+who).setAttribute('aria-pressed',String(who===id));
     updateTalent();
@@ -140,6 +141,7 @@ window.SnowFriends = (() => {
     const casting=k==='f-effect'||k==='f-spell';
     const id=casting||k==='f-replay'?selected:ids.find(who=>k==='f-'+who||k==='f-figure-'+who);
     if(!id)return;
+    if(id!==selected)fx.replaceChildren();
     repeatTap=casting||(id===selected&&!repeatTap);
     selected=id;
     draw();

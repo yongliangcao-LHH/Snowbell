@@ -17,7 +17,27 @@ let source=read('dragon')
  .replace('function render(){','function render(){return;')
  .replace('function hud(){','function hud(){return;')
  .replace('function save(){','function save(){return;')
- .replace('return {start,stop,reset,act,hasSave};',`return {play(order,size,seed,rank){
+ .replace('return {start,stop,reset,act,hasSave};',`return {wild(order,size,seed){
+   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+   run=fresh(order);run.party=order.slice(0,size);
+   setup();
+   const p=scene,dt=1/60;
+   // Count new arrivals away from edges before kills or the population cap.
+   let arrivals=0,fights=0;const wardens=[];
+   for(let f=0;f<7200;f++){
+     p.hit=1;p.foes=[];p.bad=[];
+     enemyStep(dt);
+     const elite=p.foes.find(c=>c.elite);
+     if(elite){wardens.push([elite.kind,Math.round(f/60)]);damage(elite,elite.hp)}
+     const n=p.foes.filter(m=>!m.elite).length;
+     if(n){if(n<2||n>4)throw Error('spawns '+n);arrivals+=n;fights++}
+     collect(dt);
+     if(f===1498&&run.charge>=25)throw Error('too early');
+     if(f===1499&&run.charge!==25)throw Error('not charged');
+   }
+   p.foes=[];for(let f=0;f<90;f++)spawn();
+   return {wardens,arrivals,fights,cap:p.foes.length};
+ },play(order,size,seed,rank){
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
    run=fresh(order);run.party=order.slice(0,size);
    for(const id of run.party)run.ranks[id]=[rank,rank];
@@ -41,6 +61,17 @@ let source=read('dragon')
    return {t:Math.round(elapsed),retries,casts,hp:run.hp,life:Math.ceil(run.life),fury:run.fury,reborn:run.reborn};
  }};`);
 vm.runInContext(source,context);
+for(const n of [1,2,3,4,5]){
+ const trials=Array.from({length:12},(_,i)=>context.Dragon.wild(names,n,i+1));
+ for(const trial of trials){
+   assert.equal(trial.cap,57);
+   assert.deepEqual(JSON.parse(JSON.stringify(trial.wardens)),[['guard',22],['mage',62],['guard',102]]);
+ }
+ const mean=trials.reduce((v,t)=>v+t.arrivals,0)/trials.length;
+ const old=120*(1+(n-1)*.21)/(1.25*.99)*(n>1?1.35:1);
+ console.log(n+' heroes: total in 120s',mean.toFixed(1),'ratio',(mean/old).toFixed(2));
+ assert.ok(mean/old>2.75&&mean/old<3.25);
+}
 for(const rank of [0,2]){
  for(const id of names){
    const trials=Array.from({length:3},(_,i)=>context.Dragon.play([id,...names.filter(n=>n!==id)],1,i+1,rank));

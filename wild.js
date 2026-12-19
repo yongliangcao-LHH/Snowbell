@@ -27,7 +27,7 @@ window.WildHunt=(()=>{
    }else{
      m.fire-=dt;
      if(d<(mage?525:300)&&m.fire<=0)m.mark={x:p.x,y:p.y,t:1.15};
-     else if(d>(mage?390:106))approach(m,p,(d>935?489:m.speed)*(m.slow>0?.35:1)*dt);
+     else if(d>(mage?390:106))approach(m,p,(d>935?489:m.speed)*(m.slow>0 ? .35 : 1)*dt);
    }
  }
  function draw(p,m,{circle,sprite,stroke}){

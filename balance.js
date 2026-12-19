@@ -12,7 +12,7 @@ window.SnowBalance=(()=>{
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  function budget(hero,i,c,wave,waves,scale=1){
    const [base,cap]=powers[hero][i];
-   let damage=base*scale*(c.witch?2:c.king?.8:1);
+   let damage=base*scale*(c.witch?2:c.king ? .8 : 1);
    if(!c.witch&&wave+1>waves/2)damage=Math.min(damage,c.max*cap);
    return Math.floor(damage);
  }

@@ -57,8 +57,9 @@ window.Discovery=(()=>{
    nav('practice');
    if(!state.round[n]){
      const candidates=Array.from({length:8},(_,j)=>n*8+j);
-     const score=i=>(state.review[i]?-2:0)+(state.seen[i]||0)*.15+Math.random();
-     const order=candidates.map(i=>[i,score(i)]).sort((x,y)=>x[1]-y[1]).map(x=>x[0]);
+     const score=i=>(state.seen[i]||0)*.15+Math.random();
+     const order=candidates.map(i=>[i,score(i)]).sort((x,y)=>
+       Number(!!state.review[y[0]])-Number(!!state.review[x[0]])||x[1]-y[1]).map(x=>x[0]);
      state.round[n]={list:order.slice(0,5),at:0,seed:nextSeed(order[0]),solved:0};
    }
    const r=state.round[n];save();show(r.list[r.at],r.seed,null,r);
@@ -184,5 +185,5 @@ window.Discovery=(()=>{
    sparkle(535+j*373,704,19);
  }
  const button=n=>big('ex-start'+n,'Practice',174,n?301:187,270,92,'lamp','alt ex-start');
- return {act,ask,resume,reset,stop,button,hear,isOpen:()=>!!active,refresh:()=>{if(active){draw();hear()}}};
+ return {act,ask,resume,reset,stop,button,isOpen:()=>!!active,refresh:()=>{if(active){draw();hear()}}};
 })();

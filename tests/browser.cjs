@@ -15,11 +15,17 @@ async function run(fn,folder=root){
    const marker=path.join(dir,'DevToolsActivePort');
    for(let i=0;!fs.existsSync(marker)&&i<150&&proc.exitCode===null;i++)await delay(100);
    const port=fs.readFileSync(marker,'utf-8').split('\n')[0].trim();
-   const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
-   const target=tabs.find(t=>t.type==='page');
+   let target;
+   for(let attempt=0;attempt<80&&!target;attempt++){
+     const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+     target=tabs.find(t=>t.type==='page'&&t.url==='about:blank');
+     if(!target)await delay(100);
+   }
+   if(!target)throw Error('The empty test tab did not start');
    ws=new WebSocket(target.webSocketDebuggerUrl);
    await new Promise((ok,err)=>{ws.onopen=ok;ws.onerror=err});
    let serial=0;const pending=new Map(),requests=new Map();
+   ws.onclose=()=>{for(const done of pending.values())done({error:{message:'Test browser closed'}});pending.clear()};
    ws.onmessage=e=>{
      const msg=JSON.parse(e.data);
      if(msg.id){const done=pending.get(msg.id);pending.delete(msg.id);done?.(msg)}

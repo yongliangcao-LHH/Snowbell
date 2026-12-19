@@ -157,7 +157,7 @@ const goal=[204,443];
    bg('field');audio.battle(true);
    paint(trail()+actor('princess',143,794,300,'enter')+
      '<div class="td-land" id="td-range"></div><div class="td-land" id="td-sites"></div><div class="td-land" id="td-clouds"></div>'+
-     '<div id="td-unit" class="td-land"></div><div id="td-effects" class="td-land"></div><div class="td-land" id="td-charms"></div><div class="td-hud td-control" id="td-hud"></div>');
+     '<div id="td-effects" class="td-land"></div><div id="td-unit" class="td-land"></div><div class="td-land" id="td-charms"></div><div class="td-hud td-control" id="td-hud"></div>');
    loadSlot(slot);
    if(z.wave||z.retries||z.mode!=='prep')SnowJourney.taught(level);
    z.lesson=SnowJourney.needsLesson(level);
@@ -469,8 +469,8 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    if(!prey)return drawUnit();
    const d=range(prey)||1,step=Math.min(1,dt*1330/d);
    u.face=prey.x>=u.x?1:-1;
-   u.x+=(prey.x-u.x)*step;u.y+=(prey.y-u.y)*step;
-   if(range(prey)<65){
+   u.x=Math.min(1479,u.x+(prey.x-u.x)*step);u.y+=(prey.y-u.y)*step;
+   if(range(prey)<Math.max(65,prey.size*.5+54)){
      const hit=SnowBalance.unitDamage(prey,z.wave,z.waves.length,u.spent,false);
      if(hit){
        if(!prey.witch&&!prey.king&&prey.hp<=hit&&u.meals<6){

@@ -16,9 +16,17 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
  await open();await check('document.title.includes("v1.4.0")&&screen==="home"');
  await pic('home');await tap('settings');await check('modal.innerText.includes("v1.4.0")');await tap('resume');
- await tap('new-game');
+ await tap('friends');
+ for(const id of ['elsa','ana','saber','lan','asuka']){
+   await tap('f-'+id);await tap('f-voice');await delay(240);
+   const clip=(id==='elsa'?'princess':id+'-common')+'-01.wav';
+   await check('sounds.some(a=>a.src.endsWith("/'+clip+'")&&!a.paused&&a.duration>0)&&Team.leader()==="elsa"');
+ }
+ await pic('voices');await tap('home');await tap('new-game');
  for(const id of ['elsa','ana','saber','lan','asuka']){
    await tap('f-pick-'+id);await delay(1300);await playing(id);
+   const prefix={elsa:'princess',ana:'ana',saber:'saber',lan:'lan',asuka:'nova'}[id];
+   await check('sounds.some(a=>a.src.includes("/voice/'+prefix+'-")&&a.duration>0)');
    const before=await E('sounds.find(a=>a.src.endsWith("/'+id+'.mp3")).currentTime');
    await tap('f-pick-'+id);await delay(150);
    await check('sounds.find(a=>a.src.endsWith("/'+id+'.mp3")).currentTime>='+before);
@@ -95,7 +103,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await check('game.inert&&readRun().charge===0&&readRun().life==='+Math.ceil(13125*(100-pct)/100));
    if(id==='ana')await check('readRun().hp===6');
    if(id==='saber')await check('readRun().shield===2');
-   await E("Dragon.act('d-ult-asuka')");await skip();
+   await E("Dragon.act('d-ult-asuka')");
+   if(id==='lan'){await advance(1);await advance(9,840)}else await skip();
    await check('!game.inert&&keyEl("d-ult-'+id+'").disabled&&readRun().charge===0');
  }
  await setSave({phase:'play',battle:true,life:1060,maxLife:2100});
@@ -107,7 +116,11 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await setSave({phase:'play',party:['elsa'],battle:true,life:1,maxLife:580});
  await tap('d-ult-elsa');await skip();
  await check('readRun().reborn&&readRun().life===3625&&readRun().shift===3&&readRun().crowns===0');
- await advance(20);await pic('phase-3');await advance(58);await pic('rebirth');
+ await advance(20);await pic('phase-3');await tap('d-pause');
+ const shift=await E('readRun().shift');
+ await tap('map');await parent();await tap('d-begin');
+ await check('readRun().reborn&&readRun().life===3625&&readRun().shift==='+shift);
+ await advance(58);await pic('rebirth');
  console.log('Dragon Isle: v2/v3 saves, wardens, team cooldown, 5 ultimates, three phases OK');
  const last={v:4,x:3456,y:955.5,phase:'play',battle:true,life:1,maxLife:3625,reborn:true,charge:25};
  await setSave({...last,party:['elsa']});
