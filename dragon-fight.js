@@ -1,0 +1,142 @@
+'use strict';
+// Coordinates here are in the fixed arena, independent of the overworld scale.
+window.SkyDragon=(()=>{
+ const health=[725,1175,1740,2190,2625],old=[580,940,1390,1750,2100];
+ const sin=Math.sin,cos=Math.cos,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+ const fraction=(x,n)=>clamp(x/n,0,1);
+ function upgrade(r){
+   if(!r.maxLife)return;
+   const tier=old.indexOf(r.maxLife);
+   if(tier>=0){
+     r.life=Math.ceil(r.life*health[tier]/r.maxLife);
+     r.maxLife=health[tier];
+   }
+   r.fury=r.life<=r.maxLife/2;
+ }
+ function strike(p,r,n){
+   if(r.shift>0||!r.life)return;
+   r.life=Math.max(0,r.life-n);p.boss.flash=.09;
+   if(!r.fury&&r.life<=r.maxLife/2){
+     r.life=Math.floor(r.maxLife/2);r.fury=true;r.shift=3;
+     p.pattern=0;p.fire=1.15;p.bad=[];p.warnings=[];p.spawn=2;p.hit=2;
+     p.shots=[];p.call=null;p.burst=0;p.hud='';
+     sfx('roar');
+   }
+ }
+ function queue(p,r){
+   const b=p.boss;
+   const kind=(r.fury?['fan','meteor','sweep','dive','summon']:['fan','meteor','beam','meteor'])[p.pattern++%(r.fury?5:4)];
+   const origin={x:b.x-136,y:b.y+38},a=Math.atan2(p.y-origin.y,p.x-origin.x);
+   const add=(time,x=p.x,y=p.y,extra={})=>p.warnings.push({x,y,origin,a,kind,time,max:time,r:132,...extra});
+   if(kind==='fan'){
+     add(.95,p.x,p.y,{rays:r.fury?7:5});
+     if(r.fury)add(1.51,p.x,p.y,{rays:6});
+   }else if(kind==='meteor'){
+     add(1.62);
+     if(r.fury){
+       const sign=p.x<800?1:-1;
+       for(let i=1;i<=2;i++)add(1.62+.34*i,p.x+sign*i*257,clamp(p.y+((i===1)?109:-89),237,758));
+     }
+   }else if(kind==='summon'){
+     for(const x of [172,1428])add(1.52,x,p.y>480?266:710,{r:98});
+   }else if(kind==='dive')add(1.65,p.x,p.y,{start:{x:b.x,y:b.y},r:164});
+   else add(kind==='sweep'?1.38:1.68);
+   p.fire=(r.fury?2.2:2.75)+(r.party.length<3?(r.fury?.48:.6):0);
+   if(kind==='sweep')p.fire=Math.max(p.fire,3.22);
+   if(p.pattern===2)say('Watch out for fire!');
+ }
+ const sweepAngle=w=>w.a-.49+.98*fraction(-w.time,1.56);
+ function tick(p,r,dt,{hurt,fireball,ring,spawn}){
+   const b=p.boss;
+   b.flash-=dt;
+   const d=dt*(p.chill>0?.39:1);
+   p.flight+=d;
+   b.x=1220+126*cos(p.flight*.59);b.y=475+130*sin(p.flight*.85);
+   if((p.fire-=d)<=0)queue(p,r);
+   for(const w of p.warnings){
+     w.time-=d;
+     if(w.kind==='dive'){
+       const t=fraction(-w.time,.39),back=fraction(-w.time-.54,.58);
+       const x=w.start.x+(w.x-w.start.x)*t,y=w.start.y+(w.y-w.start.y)*t;
+       b.x=x+(b.x-x)*back;b.y=y+(b.y-y)*back-Math.sin(Math.PI*back)*137;
+     }
+     if(w.time>0||w.fired)continue;
+     const once=w.kind!=='sweep';
+     if(!w.began){sfx('cast');w.began=true}
+     if(w.kind==='fan'){
+       for(let i=0;i<w.rays;i++)fireball(w.origin,w.a+(i-(w.rays-1)/2)*.24,r.fury?252:217,29);
+     }else if(w.kind==='summon'){
+       spawn(w);
+     }else if(w.kind==='meteor'||w.kind==='dive'){
+       if(w.kind==='dive'&&w.time>-.39)continue;
+       ring(w,'#ff812c',w.r*1.2,.73);
+       if(Math.hypot(p.x-w.x,p.y-w.y)<w.r+12)hurt();
+     }else{
+       const a=once?w.a:sweepAngle(w);
+       const dx=p.x-w.origin.x,dy=p.y-w.origin.y;
+       if(Math.abs(dx*sin(a)-dy*cos(a))<87&&cos(a)*dx+sin(a)*dy>=0)hurt();
+     }
+     w.fired=once||w.time<=-1.56;
+   }
+   p.warnings=p.warnings.filter(w=>w.time>-(w.kind==='sweep'?1.56:w.kind==='dive'?1.13:.36));
+   if(Math.hypot(p.x-b.x,p.y-b.y)<151&&!p.warnings.some(w=>w.kind==='dive'))hurt();
+ }
+ function draw(p,r,{circle,sprite,stroke,shadow,polar}){
+   const c=p.ctx,b=p.boss,soft=data.reduced;
+   for(const w of p.warnings){
+     const fire=w.time<=0;
+     if(w.kind==='beam'||w.kind==='sweep'){
+       const a=w.kind==='sweep'?sweepAngle(w):w.a;
+       const q=w.origin,to=polar(q,a,1950);
+       if(w.kind==='sweep'&&!fire){
+         c.beginPath();c.moveTo(q.x,q.y);c.arc(q.x,q.y,1920,w.a-.49,w.a+.49);
+         c.closePath();c.fillStyle='#e52a4d33';c.fill();
+         stroke(q.x,q.y,polar(q,w.a+.49,1920),6,'#ffdd9e');
+       }
+       stroke(q.x,q.y,to,142,fire?'#ff5634':'#ce174974');
+       stroke(q.x,q.y,to,fire?93:7,fire?'#ffde71':'#fff6ae');
+       if(fire)stroke(q.x,q.y,to,35,'#fff');
+     }else if(w.kind==='fan'){
+       if(!fire){
+         for(let i=0;i<w.rays;i++)stroke(w.origin.x,w.origin.y,polar(w.origin,w.a+(i-(w.rays-1)/2)*.24,231),7,'#ffeb92');
+         sprite('fire',w.origin.x,w.origin.y,99);
+       }
+     }else if(w.time>-.54){
+       if(w.kind==='dive')stroke(w.start.x,w.start.y,w,70,'#fe375352');
+       circle(w.x,w.y,w.r,fire?'#ff7a2ccc':w.kind==='summon'?'#9d49c992':'#fe37536a','#fff68c',6);
+       circle(w.x,w.y,fraction(w.max-w.time,w.max)*w.r,null,'#912e59',6);
+       sprite(w.kind==='summon'?'guard':w.kind==='dive'?'dragon':'fire',w.x,w.y,fire?149:91);
+     }
+   }
+   const base=444,turn=r.shift>0?sin(r.shift*Math.PI/3):0;
+   const y=b.y-32-turn*(soft?0:121),x=b.x;
+   shadow(b,429,162);
+   if(b.flash>0)circle(x,y,168,'#fff6b583');
+   if(r.fury){
+     const aura=c.createRadialGradient(x,y,93,x,y,322);
+     aura.addColorStop(0,'#fff994e0');aura.addColorStop(.64,'#ff432998');aura.addColorStop(1,'#ff6d2d00');
+     circle(x,y,322,aura);
+   }
+   sprite('dragon',x,y,base);
+   if(r.fury){
+     c.save();c.translate(x,y);
+     c.shadowBlur=soft?4:15;c.shadowColor='#ff2000';c.lineJoin='round';
+     for(const points of [[[-204,-179],[-68,-120],[-105,-32]],[[193,-208],[24,-126],[-30,-23]],[[-78,126],[12,33],[90,107],[184,55]]]){
+       c.beginPath();c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);
+       c.lineWidth=9;c.strokeStyle='#ef203c';c.stroke();c.lineWidth=3;c.strokeStyle='#ffdf8a';c.stroke();
+     }
+     for(const [ex,ey,rad] of [[-129,48,8],[-172,52,5]]){
+       circle(ex,ey,rad,'#ff5a47','#fff09d',3);
+       circle(ex+2,ey-3,2,'white');
+     }
+     for(let i=0;i<(soft?5:19);i++){
+       const a=i*2.4+(soft?0:p.t*.67);
+       const d=turn?173+((i*89+r.shift*205)%383):199+42*sin(i*5+p.t);
+       sprite(i%4?'star':'fire',d*cos(a),d*sin(a),i%4?18:36,a);
+     }
+     c.restore();
+   }
+   if(p.chill>0){circle(x,y,183,'#72deff33','#dbffff',6);sprite('frost',x-127,y-117,72)}
+ }
+ return {health,upgrade,strike,tick,draw};
+})();

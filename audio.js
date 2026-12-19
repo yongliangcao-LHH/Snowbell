@@ -798,6 +798,12 @@
         strength * (1 - i / (notes.length * 2)), i % 2 ? 0.13 : -0.12));
     }
     switch (name) {
+      case 'roar':
+        puff(effects,t,1.37,790,92,.17,.13);
+        tone(effects,t,113,1.62,.21,'horn',0,47);
+        tone(effects,t+.21,156,1.18,.13,'reed',-.12,71);
+        glints([60,55,48],.13,.68,.07,.42);
+        break;
       case 'bolt':
         tone(effects, t, 875, 0.16, 0.054, 'sine', 0, 299);
         break;

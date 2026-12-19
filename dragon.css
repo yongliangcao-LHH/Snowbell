@@ -1,3 +1,7 @@
+#di-vanish{position:absolute;left:490px;top:185px;width:620px;height:620px;filter:drop-shadow(0 0 46px #ffc762)}
+#di-vanish.di-fade{animation:di-vanish 1.5s ease-in forwards}
+@keyframes di-vanish{0%{opacity:1}43%{filter:brightness(4) drop-shadow(0 0 57px #ffe771);opacity:1;scale:1.04}100%{opacity:0;filter:brightness(5);scale:.62}}
+.reduced #di-vanish.di-fade{animation:none;opacity:.35}
 .di-sunset{background:radial-gradient(ellipse at 43% 52%,#54317945 15%,#4620881f 69%,#241d6b77)}
 .di-parent{background:linear-gradient(#fff6ba,#ffc449);color:#5a285b;border:4px solid #fffadc;border-radius:42px;box-shadow:0 4px 0 2px #59336c,0 8px 12px #39256150}
 .di-dragon{filter:drop-shadow(0 12px 15px #29165d66)}
@@ -79,6 +83,9 @@
 .di-danger strong{font-size:33px}
 .di-danger b{width:115px}
 .di-danger .di-bar{width:315px}
+.di-fury{background:linear-gradient(#982e62,#681636);box-shadow:0 0 0 5px #f98741,0 0 25px #ff4141b3}
+.di-fury .di-bar i{background:linear-gradient(#fff799,#ffbb34 48%,#fa401c 80%)}
+.di-phase{pointer-events:none;color:#fff6ce;border-radius:70px;background:linear-gradient(140deg,#551436eb,#a51a3ee8);border:5px solid #ffe992;text-shadow:0 4px 0 #6c1946;box-shadow:0 0 41px #ffc94996}
 .di-roster{gap:11px}
 .di-seat{width:80px;height:80px}
 .di-seat>b{min-width:39px;width:max-content;padding:0 5px;line-height:1}

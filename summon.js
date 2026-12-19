@@ -523,6 +523,9 @@ window.SnowSummon=(()=>{
     }
   }
   function blockKey(e){
+    if(active?.skip&&(e.key==='Escape'||e.key==='Enter'||e.key===' ')){
+      e.preventDefault();e.stopPropagation();active.skip();return;
+    }
     if(['Escape',' ','Enter','Tab'].includes(e.key)){
       e.preventDefault();e.stopPropagation();
     }
@@ -547,7 +550,7 @@ window.SnowSummon=(()=>{
     clean(active);
     audio.stopVoice();
   }
-  function play(id,onImpact,onFinish){
+  function play(id,onImpact,onFinish,onSkip){
     if(active||!Object.hasOwn(scenes,id))return false;
     const scene=scenes[id];
     const layer=document.createElement('div');
@@ -565,6 +568,12 @@ window.SnowSummon=(()=>{
     const o={layer,scene,back,front,hero:layer.querySelector('.su-person'),unit:layer.querySelector('.su-unit'),
       title:layer.querySelector('.su-title'),inert:game.inert,gentle:!!data.reduced,frame:0,
       elapsed:0,last:null,next:0,hit:false};
+    if(onSkip){
+      const button=document.createElement('button');
+      button.type='button';button.className='su-skip';button.textContent='Skip »';
+      o.skip=()=>{if(active===o){stop();onSkip()}};
+      button.addEventListener('click',o.skip);layer.append(button);
+    }
     o.tick=now=>{
       if(o!==active||document.hidden)return;
       if(o.last!==null)o.elapsed+=Math.max(0,now-o.last)*.001;

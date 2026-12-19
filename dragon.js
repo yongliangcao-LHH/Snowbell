@@ -46,7 +46,7 @@ window.Dragon=(()=>{
  function fresh(order){
    return {v:3,explored:0,order,party:[order[0]],hp:MAX,charge:40,shield:0,help:0,stars:0,total:0,level:1,
      ranks:Object.fromEntries(order.map(id=>[id,[0,0]])),phase:'play',draft:null,joined:false,
-     x:island.spawn.x,y:island.spawn.y,avoid:-1,nav:-1,battle:false,life:0,maxLife:0,crowns:0,gems:[]};
+     x:island.spawn.x,y:island.spawn.y,avoid:-1,nav:-1,battle:false,life:0,maxLife:0,shift:0,fury:false,crowns:0,gems:[]};
  }
  // Preserve old wave saves. Only resume an existing dragon fight if combat
  // had already begun. A complete team no longer starts the fight by itself.
@@ -71,18 +71,22 @@ window.Dragon=(()=>{
       !valid(p.shield,3)||!valid(p.help,2)||!valid(p.charge,100)||
       !p.order.every(id=>Array.isArray(p.ranks?.[id])&&p.ranks[id].length===2&&
         p.ranks[id].every(n=>valid(n,Number.MAX_SAFE_INTEGER))))return null;
+   const legacy=p.v===1||p.v===2;
    if(p.v===1){
      if(!valid(p.stage,4)||!valid(p.stars,[9,13,17,21,0][p.stage])||!valid(p.life,BOSS)||
         p.stage===4&&p.phase==='meet')return null;
      p=convert(p);
    }
    if(p.v===2)island.migrate(p);
+   if(legacy)SkyDragon.upgrade(p);
+   p.fury=!!p.maxLife&&p.life<=p.maxLife/2;
+   p.shift=p.fury&&Number.isFinite(p.shift)?clamp(p.shift,0,3):0;
    p.explored=Number.isFinite(p.explored)?clamp(p.explored,0,600):0;
    if(p.v!==3||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
       !p.party.every(Team.valid)||new Set(p.party).size!==p.party.length||
       !valid(p.stars,1000)||!valid(p.total,Number.MAX_SAFE_INTEGER)||!valid(p.crowns,Number.MAX_SAFE_INTEGER)||
       !onMap(p.x,p.y)||!['play','gate','meet','choice','retry'].includes(p.phase)||
-      !valid(p.maxLife,BOSS)||!valid(p.life,p.maxLife)||typeof p.battle!=='boolean'||
+      !valid(p.maxLife,SkyDragon.health.at(-1))||!valid(p.life,p.maxLife)||typeof p.battle!=='boolean'||
       p.battle&&(!p.maxLife||!island.near(p,island.gate))||
       p.phase==='gate'&&(!island.near(p,island.gate)||p.battle)||
       p.phase==='meet'&&(p.battle||p.party.includes(p.draft)||!Team.valid(p.draft)||
@@ -108,10 +112,10 @@ window.Dragon=(()=>{
  function reset(){cache=null;loaded=true;SnowSave.write(KEY)}
  const hasSave=()=>!!read();
  function save(){
-   if(!run||!scene||['menu','won'].includes(scene.mode))return;
+   if(!run||!scene||['menu','won','finale'].includes(scene.mode))return;
    const p=scene;
    if(p.boss){
-      run.arena={x:p.x,y:p.y,t:p.t,fire:p.fire,pattern:p.pattern};
+      run.arena={x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern};
    }else{
       run.x=p.x;run.y=p.y;run.nav=p.nav;
       run.gems=p.gems.map(g=>({x:g.x,y:g.y,t:g.t}));
@@ -120,7 +124,7 @@ window.Dragon=(()=>{
    SnowSave.write(KEY,cache);
  }
  function stop(){
-    save();cancelAnimationFrame(frame);audio.dragon(0);scene=null;run=null;pen=null;
+    save();cancelAnimationFrame(frame);SnowSummon.stop();audio.dragon(0);scene=null;run=null;pen=null;
  }
  function start(){
     if(!SnowJourney.unlocked()||screen!=='dragon')return;
@@ -209,7 +213,8 @@ window.Dragon=(()=>{
      cam:{x:0,y:0},t:Number.isFinite(arena?.t)?arena.t:0,last:0,dtSave:0,foes:[],shots:[],bad:[],
      gems:boss?[]:run.gems.map(g=>({...g})),fx:[],warnings:[],
      moving:false,flash:0,attack:{},spirits:{},spawn:.65,hit:2,heal:8,barrier:11,
-     fire:Number.isFinite(arena?.fire)?clamp(arena.fire,1.5,3):2.3,pattern:valid(arena?.pattern,1e6)?arena.pattern:0,
+     flight:Number.isFinite(arena?.flight)?arena.flight:0,
+     fire:Number.isFinite(arena?.fire)?clamp(arena.fire,1.15,3.22):2.3,pattern:valid(arena?.pattern,1e6)?arena.pattern:0,
      boss:boss?{x:1251,y:460,r:138,kind:'dragon',flash:0}:null,
      cue:boss?3.6:2.7,text:boss?'Watch out for fire!':'Tap to move',parry:0,burst:0,sound:0,teamNodes:[],hud:''};
    IslePowers.init(scene,run);
@@ -266,20 +271,21 @@ window.Dragon=(()=>{
       storm.style.setProperty('--charge',charge+'%');scene.charge=charge;
       storm.classList.toggle('ready',run.charge>=100);storm.disabled=run.charge<100;
     }
-    const sig=[run.hp,run.shield,scene.protect>0,scene.call?.name,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    const sig=[run.hp,run.shield,scene.protect>0,scene.call?.name,run.fury,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
     const items=Array.from({length:5},(_,i)=>{
        if(i>=n)return '<div class="di-seat dim">'+icon('lock')+'</div>';
        const id=team()[i],value=1+run.ranks[id][0]+run.ranks[id][1];
        return '<div class="di-seat">'+Team.face(id)+'<b>'+value+'</b></div>';
     }).join('');
-    const title=enemy?'Sky Dragon':'Lv. '+run.level;
+    const title=enemy?(run.fury?'Dragon Fury':'Sky Dragon'):'Lv. '+run.level;
     const amount=enemy?Math.ceil(progress*100)+'%':run.stars+' / '+needed();
     $('#di-status').innerHTML=
       at(repeat(MAX,i=>'<span class="'+(i>=run.hp?'j-empty':'')+'">'+svg(hearts)+'</span>')+(run.shield||scene.protect>0?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
-      at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy?'di-danger':''))+
+      at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy?'di-danger'+(run.fury?' di-fury':''):''))+
       at('<b>Team '+n+'/5</b>'+items,enemy?49:425,849,enemy?780:690,116,'di-roster di-panel')+
-      (scene.call?txt(scene.call.name,564,133,472,64,35,'di-call enter','--call:'+scene.call.color):
+      (enemy&&run.shift>0?txt('Phase 2 · Dragon Fury',376,248,848,128,63,'di-phase enter'):
+       scene.call?txt(scene.call.name,564,133,472,64,35,'di-call enter','--call:'+scene.call.color):
        scene.cue>0&&(enemy||scene.y-scene.cam.y>480)?txt(scene.text,526,enemy?132:289,548,69,35,'banner di-cue'):'');
  }
  // Every modal suspends movement, attacks and collection. Navigation resumes after a level-up.
@@ -331,7 +337,7 @@ window.Dragon=(()=>{
    // elapsed time, XP or a full party can never trigger it.
    if(scene.mode!=='gate'||run.battle||!island.near(scene,island.gate))return;
    save();run.battle=true;run.phase='play';run.help=0;run.arena=null;
-   if(!run.maxLife){run.maxLife=[580,940,1390,1750,BOSS][team().length-1];run.life=run.maxLife}
+   if(!run.maxLife){run.shift=0;run.fury=false;run.maxLife=SkyDragon.health[team().length-1];run.life=run.maxLife}
    setup();save();
  }
  function backToIsland(){
@@ -391,15 +397,39 @@ window.Dragon=(()=>{
  }
  function victory(){
    cancelAnimationFrame(frame);audio.dragon(0);sfx('win');
-   run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=0;
+   run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=run.shift=0;run.fury=false;
    run.crowns++;run.avoid=island.gate;run.nav=-1;
    scene.x=run.x;scene.y=run.y;scene.nav=-1;scene.gems=run.gems;scene.boss=null;
-   save();scene.mode='won';SnowJourney.victory();
+   // Commit victory once before any animation. Replay and Skip never touch rewards.
+   save();SnowJourney.victory();finale();
+ }
+ function finale(){
+   const current=scene;
+   scene.mode='finale';pen=null;timerClear();
+   const cast=Team.ids.filter(id=>id!==Team.leader()).concat(Team.leader());
+   const active=()=>scene===current&&scene.mode==='finale';
+   const finish=()=>{if(active())won()};
+   const playNext=()=>{
+     if(!active())return;
+     const id=cast.shift();
+     if(!id){
+       $('#di-vanish')?.classList.add('di-fade');
+       sparkle(800,490,68,['#fff','#ffcf58','#91faff','#ffabd6'],536);
+       sfx('win');later(data.reduced?600:1550,finish);return;
+     }
+     if(!SnowSummon.play(id,null,playNext,finish))finish();
+   };
+   paint(at('',0,0,1600,1000,'di-sunset')+
+     '<div id="di-vanish"><img src="art/dragon.png" alt="Sky Dragon"></div>');
+   playNext();
+ }
+ function won(){
+   scene.mode='won';
    let body=at('',0,0,1600,1000,'di-sunset')+txt('We saved the valley!',318,86,964,124,72,'banner')+
      at(icon('star'),705,225,190,190,'shiny bob');
-   const lineup=[...team()];lineup.splice(Math.floor(lineup.length/2),0,lineup.shift());
+   const lineup=Team.ids.filter(id=>id!==Team.leader());lineup.splice(2,0,Team.leader());
    lineup.forEach((id,i)=>{body+=Team.actor(id,800+(i-(lineup.length-1)/2)*282,785,id===Team.leader()?456:369,'enter')});
-   paint(body+big('map','Worlds',395,829,339,106,'map','alt')+big('d-explore','Explore',800,829,361,106,'play')+
+   paint(body+big('d-replay','Replay',169,90,255,96,'replay','alt')+big('map','Worlds',395,829,339,106,'map','alt')+big('d-explore','Explore',800,829,361,106,'play')+
       big('d-fresh','New run',1205,829,352,106,'replay','alt'));
    say('We saved the valley!');sparkle(800,329,54,undefined,363);
    for(let i=0;i<4;i++)later(850+i*270,()=>{if(scene?.mode==='won')audio.chime(i)});
@@ -408,6 +438,7 @@ window.Dragon=(()=>{
    if(!scene||!SnowJourney.unlocked())return;
    const m=scene.mode;
    if(parentMode&&k==='d-hero'&&m==='menu')return SnowFriends.pick('parent-run');
+   if(k==='d-replay'&&m==='won')return finale();
    if(k==='d-begin'&&m==='menu')return begin(false);
    if(k==='d-fresh'&&['menu','retry','won'].includes(m))return parentMode?SnowFriends.pick('parent-run'):begin(true);
    if(k==='d-join'&&m==='meet')return recruit();
@@ -429,10 +460,10 @@ window.Dragon=(()=>{
    if(m!=='active')return;
    if(k==='d-pause')return pause();
    if(k.startsWith('d-guide'))return destination(+k.at(-1));
-   if(k==='d-burst'&&run.charge>=100){
+   if(k==='d-burst'&&run.charge>=100&&!(scene.boss&&run.shift>0)){
       run.charge=0;scene.burst=1;scene.hit=2.5;scene.bad=[];scene.warnings=[];
       for(const foe of scene.foes)damage(foe,foe.hp);
-      if(scene.boss)damage(scene.boss,114);
+      if(scene.boss){damage(scene.boss,114);if(!run.life)return victory()}
       sfx('save');sparkle(scene.x-scene.cam.x,scene.y-scene.cam.y,16);
       hud();save();
    }
@@ -446,13 +477,14 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
    return distLeft;
  }
  const foes={spark:[5,99,76],wing:[4,163,82],guard:[15,78,109],mage:[8,84,96]};
- function spawn(){
+ function spawn(reinforcement){
     const p=scene;
     if(p.foes.length>=19)return;
     const n=p.boss?4:Math.min(3,Math.floor((run.level-1)/3));
-    const kind=pick([['spark','spark','wing'],['spark','wing','guard','spark'],['mage','wing','spark','guard'],['guard','spark','mage','wing','wing'],['spark','wing']][n]);
+    const kind=reinforcement?'guard':pick([['spark','spark','wing'],['spark','wing','guard','spark'],['mage','wing','spark','guard'],['guard','spark','mage','wing','wing'],['spark','wing']][n]);
     let xy;
-    if(p.boss){
+    if(reinforcement)xy=point(reinforcement.x,reinforcement.y);
+    else if(p.boss){
       for(let i=0;i<7;i++){
         xy=roll(2)?point(roll(2)?1630:-30,210+roll(550)):point(70+roll(1460),roll(2)?982:9);
         if(dist(xy,p)>472)break;
@@ -484,7 +516,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     p.hit=1.9+run.help*.6;
  }
  function damage(m,n){
-   if(m===scene.boss){run.life=Math.max(0,run.life-n);m.flash=.09;return}
+   if(m===scene.boss){SkyDragon.strike(scene,run,n);return}
    if(m.hp<=0)return;
    m.hp-=n;m.flash=.10;
    if(m.hp>0)return;
@@ -534,41 +566,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       if(dist(b,p)<b.r+23){b.age=11;hurt()}
    }
    p.bad=p.bad.filter(b=>b.age<10&&dist(b,p)<1700);
-   if(p.boss)dragonStep(dt);
- }
- function dragonStep(dt){
-    const p=scene,b=p.boss;
-    b.flash-=dt;
-    const angry=run.life<run.maxLife/2;
-    b.x=1220+126*Math.cos(p.t*.59);b.y=475+130*Math.sin(p.t*.85);
-    if(dist(b,p)<152)hurt();
-    // Fire is aimed at the player's old position. There is time to move away.
-    if((p.fire-=dt)<=0){
-       const kind=['fan','meteor','beam','meteor'][p.pattern++%4];
-       const origin=point(b.x-105,b.y+41),target=point(p.x,p.y);
-       const a=turn(origin,target),time=kind==='fan' ? .9 : 1.68;
-       p.warnings.push({...target,origin,a,kind,time,max:time,r:angry?152:129});
-       if(angry&&kind==='meteor')p.warnings.push({x:clamp(p.x+(p.x<750?330:-330),120,1480),y:clamp(p.y+roll(238)-119,211,766),kind,time:time+.3,max:time+.3,r:133});
-       p.fire=(angry?2.25:2.75)+(team().length<3 ? .6 : 0);
-       if(p.pattern===2)say('Watch out for fire!');
-    }
-    for(const w of p.warnings){
-       w.time-=dt;
-       if(w.time>0||w.fired)continue;
-       w.fired=true;
-       if(w.kind==='fan'){
-          const rays=angry?7:5;
-          for(let i=0;i<rays;i++)fireball(w.origin,w.a+(i-(rays-1)/2)*.24,angry?270:217,29);
-       }else if(w.kind==='meteor'){
-          ring(w,'#ff812c',w.r*1.2,.73);
-          if(dist(w,p)<w.r+12)hurt();
-       }else{
-          const dx=p.x-w.origin.x,dy=p.y-w.origin.y;
-          if(Math.abs(dx*Math.sin(w.a)-dy*Math.cos(w.a))<87&&Math.cos(w.a)*dx+Math.sin(w.a)*dy>=0)hurt();
-       }
-       sfx('cast');
-    }
-    p.warnings=p.warnings.filter(w=>w.time>-.36);
+   if(p.boss)SkyDragon.tick(p,run,dt,{hurt,fireball,ring,spawn});
  }
  function targets(){
     const live=scene.foes.filter(m=>m.hp>0);
@@ -705,6 +703,12 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     p.last=now;frame=requestAnimationFrame(tick);
     if(p.mode!=='active'||modal.firstChild||document.hidden||!dt)return;
     if(!p.boss&&p.t<5&&p.t+dt>=5&&run.level===1){p.cue=2.5;p.text='Collect the stars!';say(p.text)}
+    if(p.boss&&run.shift>0){
+      run.shift=Math.max(0,run.shift-dt);
+      pen=null;stay();p.moving=false;
+      if(!run.shift){p.hit=1.4;save()}
+      hud();render();return;
+    }
     p.t+=dt;p.hit-=dt;p.flash-=dt;p.sound-=dt;p.burst-=dt;p.cue-=dt;
     if(pen?.drag)pointPlayer(p,pen.x,pen.y);
     p.moving=approach(p,point(p.tx,p.ty),391*dt)>4;
@@ -713,6 +717,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       island.update(p,run,dt);
     }
     formation(dt);enemyStep(dt);attack(dt);collect(dt);
+    if(p.boss&&run.shift>0)save();
     p.fx=p.fx.filter(f=>(f.time-=dt)>0);
     hud();render();
     if(p.boss&&run.life<=0)return victory();
@@ -756,31 +761,10 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       circle(p.tx,p.ty+28,29,'#e6fffe52','#fffeda',6);
       circle(p.tx,p.ty+28,10,'#fff5ad');
     }
-    for(const w of p.warnings){
-       const fire=w.time<=0;
-       if(w.kind==='meteor'){
-          circle(w.x,w.y,w.r,fire?'#ff7a2ccc':'#fe37536a','#fff68c',6);
-          circle(w.x,w.y,clamp(1-w.time/w.max,0,1)*w.r,null,'#912e59',6);
-          sprite('fire',w.x,w.y,fire?150:86);
-       }else if(w.kind==='beam'){
-          const q=w.origin,to=polar(q,w.a,1950);
-          stroke(q.x,q.y,to,142,fire?'#ff5634':'#d21a4870');
-          stroke(q.x,q.y,to,fire?93:7,fire?'#ffe784':'#fff3a3');
-          if(fire)stroke(q.x,q.y,to,40,'#fff');
-       }else if(!fire){
-          for(let i=-2;i<=2;i++)stroke(w.origin.x,w.origin.y,polar(w.origin,w.a+i*.24,213),8,'#ffeb92');
-          sprite('fire',w.origin.x,w.origin.y,99);
-       }
-    }
     for(const g of p.gems){
        circle(g.x,g.y,27,'#ffec815c');sprite('star',g.x,g.y,44,.19*Math.sin(t*6)*sway);
     }
-    if(p.boss){
-       const b=p.boss;
-       shadow(b,429,162);
-       if(b.flash>0)circle(b.x,b.y,168,'#fff6b583');
-       sprite('dragon',b.x,b.y-32,444);
-    }
+    if(p.boss)SkyDragon.draw(p,run,{circle,sprite,stroke,shadow,polar});
     for(const m of p.foes){
        shadow(m,m.w,m.w*.39);
        if(m.slow>0)circle(m.x,m.y,m.r+13,'#b9faff99','#e2ffff',4);
