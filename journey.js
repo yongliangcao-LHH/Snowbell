@@ -5,7 +5,7 @@ window.SnowJourney=(()=>{
  const chapters=['Bellbrook','Pinewood','Mirror Lake','Sky Guard'];
  const scenery=['mill','forest','lake','field'];
  const notesAt=[4,8];
- const state={wins:[0,0,0],entry:-1,slots:{},crown:false};
+ const state={wins:[0,0,0],entry:-1,slots:{},crown:false,taught:0};
  const allCounts=()=>[data.won,...state.wins];
  const lessons=()=>allCounts().slice(0,3);
  const unlocked=()=>parentMode||lessons().every(n=>n===8);
@@ -23,6 +23,7 @@ window.SnowJourney=(()=>{
      // An older save may contain a Sky Guard battle before the new gate opens.
      for(let i=0;i<24;i++)if(reached(i)&&old.slots?.[i]&&typeof old.slots[i]==='object')state.slots[i]=old.slots[i];
      const ready=unlocked();
+     state.taught=(old.taught&7)|((1<<Math.min(3,state.wins[2]))-1);
      if(allowed(old.entry)||old.entry===24&&ready)state.entry=old.entry;
      state.crown=ready&&!!old.crown;
      if(!data.hero&&(state.entry>=0||state.wins.some(Boolean))){
@@ -207,5 +208,7 @@ window.SnowJourney=(()=>{
    if(k==='j-again')return load(here,true);
    if(k==='j-next')return here%8===7?worlds():load(here+1);
  }
- return {main,focus,bookFriend,reset,active,hasProgress,unlocked,victory,partner,map,worlds,worldButton,links,battleLinks,battlePrize,celebrate,load,act,resume:()=>state.entry===24?fifth():load(state.entry),store,win,notes,sound,power};
+ const needsLesson=n=>n<3&&!(state.taught&(1<<n));
+ function taught(n){if(n<3){state.taught|=1<<n;saveAll()}}
+ return {needsLesson,taught,main,focus,bookFriend,reset,active,hasProgress,unlocked,victory,partner,map,worlds,worldButton,links,battleLinks,battlePrize,celebrate,load,act,resume:()=>state.entry===24?fifth():load(state.entry),store,win,notes,sound,power};
 })();

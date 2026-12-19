@@ -104,9 +104,9 @@ const goal=[204,443];
    const live=z.mode==='prep'?null:{
      spawn:z.spawn,timer:z.timer,earned:z.earned,barrier:z.barrier,
      broken:z.broken,strike:z.strike,defeated:z.defeated,
-     clouds:z.clouds.filter(c=>c.hp>0).map(({index,hp,travel,slow})=>({index,hp,travel,slow}))
+     clouds:z.clouds.filter(c=>c.hp>0).map(({index,hp,travel,slow,rose})=>({index,hp,travel,slow,rose}))
    };
-   SnowJourney.store({v:3,level,wave,hearts,coins,used,pending,choice,ice,shield,cool:[...cool],towers,live,retries});
+   SnowJourney.store({v:4,ready:z.ready,level,wave,hearts,coins,used,pending,choice,ice,shield,cool:[...cool],towers,live,retries});
    z.saveIn=.5;
  }
  const bounded=(value,max)=>Number.isFinite(value)?Math.min(max,Math.max(0,value)):0;
@@ -122,6 +122,7 @@ const goal=[204,443];
    z.used=!!slot.used;
    z.cool=[0,1].map(i=>bounded(slot.cool?.[i],cooldown));
    z.retries=bounded(slot.retries,4);
+   z.ready=Number.isFinite(slot.ready)?bounded(slot.ready,8):z.retries||!z.wave?8:5;
    z.choice=Number.isInteger(slot.choice)&&slot.choice>=0&&slot.choice<=Math.min(2,z.level)?slot.choice:0;
    const live=slot.live,len=z.waves[z.wave].length;
    if(!live||!Number.isInteger(live.spawn)||live.spawn<0||live.spawn>len||
@@ -141,7 +142,7 @@ const goal=[204,443];
  }
  function start(level,slot){
    const [title,paths,sites,waves,coins,gap,speed]=courses[level];
-   z={level,title,paths:paths.map(road),sites,waves,coins,gap,speed,wave:0,used:false,pending:false,
+   z={level,title,ready:8,lesson:false,hold:false,paths:paths.map(road),sites,waves,coins,gap,speed,wave:0,used:false,pending:false,
       towers:sites.map(()=>null),choice:0,hearts:3,mode:'prep',timer:0,clouds:[],serial:0,undo:[],cool:[0,0],
       shield:false,ice:0,frame:0,last:0,hero:Team.leader(),friend:Team.buddy(3),spawn:0,sound:0,
       witch:null,barrier:0,broken:false,defeated:false,strike:6,earned:0,retries:0,saveIn:0};
@@ -149,19 +150,24 @@ const goal=[204,443];
    paint(trail()+actor('princess',143,794,300,'enter')+
      '<div class="td-land" id="td-range"></div><div class="td-land" id="td-sites"></div><div class="td-land" id="td-clouds"></div>'+
      '<div id="td-effects" class="td-land"></div><div class="td-land" id="td-charms"></div><div class="td-hud td-control" id="td-hud"></div>');
-   loadSlot(slot);refresh();
+   loadSlot(slot);
+   if(z.wave||z.retries||z.mode!=='prep')SnowJourney.taught(level);
+   z.lesson=SnowJourney.needsLesson(level);
+   if(z.lesson&&!z.towers.some(Boolean))z.choice=level;
+   refresh();
    if(z.pending)impact();
    if(z.mode==='paused')pause();
    else{
      say(showdown()?bossTip:finale()?(z.used?'Ready for more?':finalTip):z.paths.length>1?'Protect both paths!':level===0?prices[0]:'Choose a tower.');
-     if(!level&&!z.towers.some(Boolean))pointTo('td-site1');
+     if(z.lesson)pointTo('td-type'+level);
+     else if(!z.towers.some(Boolean))pointTo('td-site1');
    }
    persist();
    z.frame=requestAnimationFrame(tick);
  }
  function stop(){
    if(z){
-     if(z.mode!=='prep')persist();
+     persist();
      cancelAnimationFrame(z.frame);z=null;
    }
    window.SnowSummon?.stop();audio.battle(false);
@@ -236,14 +242,20 @@ const goal=[204,443];
     }
     html+=at('',998,819,5,139,'td-divider')+
       card('td-spell3',Team.name(z.friend),at(Team.img(z.friend),0,z.friend==='lan'?-30:-6,171,219),1022,181,'td-summon','<span id="td-charge"></span>');
-    if(prep)html+=orb('td-undo','Undo',1240,841,98,'undo',true)+big('td-go','Go!',1452,830,181,111,'play');
-    else html+=btn('td-pause','Pause','<span class="td-icon">'+svg(rect(18,9,24,82,7,'white')+rect(58,9,24,82,7,'white'))+'</span>Pause',1243,830,302,112,'j-link');
+    if(prep)html+=orb('td-undo','Undo',1227,841,98,'undo',true);
+    if(prep&&z.lesson){
+       html+=big('td-go','Go!',1444,830,192,111,'play')+
+         txt('New! '+captions[z.level]+' · '+['Single shot','Slow clouds','Hit a group'][z.level],479,141,642,73,36,'td-tutorial');
+    }else if(prep){
+       html+=btn('td-pause','Pause countdown','<b id="td-ready">'+Math.ceil(z.ready)+'</b>'+svg(rect(21,16,21,68,6,'white')+rect(58,16,21,68,6,'white')),1348,830,194,113,'j-link td-start');
+    }else html+=btn('td-pause','Pause','<span class="td-icon">'+svg(rect(18,9,24,82,7,'white')+rect(58,9,24,82,7,'white'))+'</span>Pause',1243,830,302,112,'j-link');
     return html;
  }
  function refresh(){
     $('#td-sites').innerHTML=sitesHTML();
     $('#td-hud').innerHTML=topBar()+bottomBar();
     updateStats();cooldowns();showCharge();countWave();drawBoss();
+    if(z.lesson)keyEl('td-type'+z.level).classList.add('td-new');
     $('.guide')?.remove();
  }
  function cooldowns(){
@@ -345,7 +357,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    const html=btn('td-cloud'+id,witch?'Tap the Star Witch':Team.talent(z.hero,0),pic,0,0,size,size,'td-foe td-shadow'+(witch?' td-witch':''));
    $('#td-clouds').insertAdjacentHTML('beforeend',html);
    const node=$('#td-clouds').lastElementChild;
-   const c={id,index,witch,bounty,hp:record?Math.min(life,record.hp):life,max:life,speed:witch?speed:speed*z.speed,
+   const c={id,index,witch,king:type==='b',rose:bounded(record?.rose,4),bounty,hp:record?Math.min(life,record.hp):life,max:life,speed:witch?speed:speed*z.speed,
      size,el:node,hpBar:node.querySelector('.td-hp i'),lane,travel:bounded(record?.travel,lane.length),slow:bounded(record?.slow,6)};
    z.clouds.push(c);
    if(witch){z.witch=c;audio.battle('witch')}
@@ -356,11 +368,13 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    }
    position(c);
  }
+ const frozen=c=>z.ice>(c.witch?2.65:c.king?2:0);
  function position(c){
    const p=c.lane.parts.find(part=>part.end>c.travel)||c.lane.parts.at(-1);
    c.x=p.x+p.dx*(c.travel-p.start);
    c.y=p.y+p.dy*(c.travel-p.start);
-   c.el.classList.toggle('slow',c.slow>0||z.ice>0);
+   c.el.classList.toggle('slow',c.slow>0||c.rose>0||frozen(c));
+   c.el.classList.toggle('td-frozen',frozen(c));
    c.el.style.transform='translate3d('+(c.x-c.size/2)+'px,'+(c.y-c.size/2)+'px,0)';
  }
  function hitCrystal(){
@@ -370,13 +384,14 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
  }
  function move(c,dt){
    c.slow=Math.max(0,c.slow-dt);
-   const pace=c.slow>0?(c.witch?.73:.43):1;
-   if(!z.ice&&!z.barrier)c.travel=Math.min(c.lane.length,c.travel+c.speed*dt*pace);
+   c.rose=Math.max(0,c.rose-dt);
+   const pace=c.slow>0?(c.witch?.73:.43):c.rose>0?((c.witch||c.king) ? .8 : .6):1;
+   if(!frozen(c)&&!z.barrier)c.travel=Math.min(c.lane.length,c.travel+c.speed*dt*pace);
    position(c);
    if(c.travel<c.lane.length)return;
    if(c.witch){
      // She cannot slip past the gem. Break the star seal, then win a duel.
-     if(!z.ice&&!z.barrier){
+     if(!frozen(c)&&!z.barrier){
        z.strike-=dt;
        if(z.strike<=0){
          z.strike=6;missile(c.x,c.y,...goal,'moon');hitCrystal();say(witchTip);
@@ -423,7 +438,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
       sfx('save');sparkle(...goal,24);later(showdown()?1550:530,()=>SnowJourney.win());return;
     }
     if(z.witch)audio.battle(true);
-    z.mode='prep';z.shield=false;z.hearts=3;
+    z.mode='prep';z.ready=lost?8:5;z.shield=false;z.hearts=3;
     z.ice=0;z.alert=false;z.witch=null;z.barrier=0;z.broken=false;z.strike=6;z.defeated=false;
     $('#td-charms').innerHTML='';delete $('#td-charms').dataset.mask;
     if(!lost){z.wave++;z.retries=0}
@@ -443,7 +458,18 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    if(!z)return;
    const dt=z.last?Math.max(0,Math.min(.09,(now-z.last)/1000)):0;
    z.last=now;z.frame=requestAnimationFrame(tick);
-   if(z.mode!=='wave'||modal.firstChild||document.hidden){z.last=0;return}
+   if(modal.firstChild||document.hidden||z.hold){z.last=0;return}
+   if(z.mode==='prep'&&!z.lesson){
+     const before=Math.ceil(z.ready);
+     z.ready=Math.max(0,z.ready-dt);
+     if(z.ready<=0)return begin();
+     if(before!==Math.ceil(z.ready)){
+       $('#td-ready').textContent=Math.ceil(z.ready);
+       if(z.ready<=3)sfx('tap');
+     }
+     return;
+   }
+   if(z.mode!=='wave'){z.last=0;return}
    if(z.barrier)return;
    z.timer-=dt;z.sound-=dt;z.ice=Math.max(0,z.ice-dt);
    z.cool=z.cool.map(t=>t-dt<1e-8?0:t-dt);cooldowns();
@@ -469,7 +495,10 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    if(z.saveIn<=0)persist();
  }
  function begin(){
-   if(!z.towers.some(Boolean))return hint();
+   if(z.lesson){
+      if(!z.towers.some(Boolean))return hint();
+      SnowJourney.taught(z.level);z.lesson=false;
+    }
    z.mode='wave';z.timer=0;z.spawn=0;z.sound=0;z.earned=0;z.undo=[];z.last=0;
    z.towers.forEach(t=>{if(t)t.wait=0});
    $('.td-result')?.remove();
@@ -477,7 +506,8 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    say(showdown()?bossTip:finale()&&!z.used?finalTip:z.wave===0?'Tap clouds to earn coins!':'Here they come!');
  }
  function pause(){
-   z.mode='paused';z.last=0;persist();
+   if(z.mode==='prep')z.hold=true;else z.mode='paused';
+   z.last=0;persist();
    $('#td-hud').insertAdjacentHTML('beforeend','<div class="td-pause"></div>'+
     big('td-resume','Resume',800,421,398,139)+orb('map','Map',742,623,114,'map',true));
    say('Get ready!');
@@ -510,7 +540,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
      const index=z.sites.findIndex((site,i)=>!z.towers[i]);
      const upgrade=z.towers.findIndex(t=>t&&t.rank<3&&z.coins>=costs[t.rank]);
      const next=index>=0&&z.coins>=costs[0]?index:upgrade;
-     pointTo(next<0?'td-go':'td-site'+next);
+     pointTo(next<0?(z.lesson?'td-go':'td-pause'):'td-site'+next);
      if(speak)say(next<0?(showdown()?bossTip:finale()&&!z.used?finalTip:"Let's go!"):prices[z.towers[next]?.rank||0]);
     }else{
      if(z.witch){
@@ -548,7 +578,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
     sfx(old?'upgrade':'build');
     $('#td-sites').innerHTML=sitesHTML();updateStats();
     persist();
-    if(z.mode==='prep')hint(false);
+    if(z.mode==='prep'){if(z.lesson)pointTo('td-go');else hint(false)}
     say(rank===2?'This tower is at max level!':prices[rank+1]);
  }
  function boomerang(x,y,lead){
@@ -590,14 +620,14 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
        else flight(rocket,x,y,x+71,77,196);
      }
    }else if(hero==='ana'){
-     if(i)pulse(heart,...goal,245);
+     if(i){pulse(heart,...goal,245);return}
      for(let j=0;j<9;j++){
        const theta=j*Math.PI*2/9;
-       flight(i?heart:rose,817+472*Math.cos(theta),440+206*Math.sin(theta),817,440,j*40);
+       flight(rose,spots[0].x+274*Math.cos(theta),spots[0].y+203*Math.sin(theta),spots[0].x,spots[0].y,j*40);
      }
      for(const {x,y} of spots)pulse(rose,x,y,86);
    }else if(hero==='saber'){
-     if(i)pulse(shield,...goal,258);
+     if(i){pulse(shield,...goal,258);return}
      for(const {x,y} of spots){
        missile(x-141,y+122,x,y,'sword');
        if(!i)missile(x+102,y+143,x,y,'sword');
@@ -611,31 +641,34 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
  }
  function power(i){
    if(z.cool[i]>0){say(coolTip);return}
-   const targets=z.clouds.filter(c=>c.hp>0).sort((a,b)=>a.x-b.x);
-   const casting=z.mode==='wave';
-   if(casting&&!targets.length){say('Wait for more clouds!');return}
+   const casting=z.mode==='wave',hero=z.hero;
    if(z.barrier){say(breakTip);return}
-   const hero=z.hero;
-   powerFX(i,targets);
+   const support=i===1&&(hero==='ana'||hero==='saber');
+   if(casting&&support&&(hero==='ana'?z.hearts===3:z.shield)){
+     ring(...goal,151);sfx('tap');return;
+   }
+   const {hits,center}=SnowBalance.volley(hero,i,z.clouds,z.wave,z.waves.length);
+   if(casting&&!support&&!hits.size){say('Wait for more clouds!');return}
+   const spots=[...hits.keys()];
+   if(center&&hits.has(center))spots.unshift(...spots.splice(spots.indexOf(center),1));
+   powerFX(i,hero==='asuka'&&i?spots.slice(0,1):spots);
    say(Team.skills(hero)[i]+'!');
    sfx(({elsa:'freeze',ana:'heart',asuka:'summon',saber:'save',lan:'cast'})[hero]);
    if(!casting)return;
    z.cool[i]=cooldown;cooldowns();
    if(i===1){
-     if(hero==='elsa')z.ice=4.2;
+     if(hero==='elsa')z.ice=3.5;
      if(hero==='ana')z.hearts=Math.min(3,z.hearts+2);
      if(hero==='saber')z.shield=true;
      updateStats();
    }
-   // First skills focus on the front of the pack. Second skills also protect
-   // the gem, push the wave back or detonate the whole group.
-   const damage={elsa:[16,10],asuka:[19,27],ana:[19,13],saber:[21,14],lan:[18,17]}[hero][i];
-   targets.forEach((c,n)=>{
-     if((hero==='elsa'||hero==='ana')&&!i)c.slow=4;
-     if(hero==='lan'&&i){c.travel=Math.max(0,c.travel-(c.witch?100:205));position(c)}
-     const focused=!i&&n<3?12:0;
-     cleanse(c,c.witch?damage*2+22:damage+focused);
-   });
+   for(const [c,amount] of hits){
+     if(!i&&hero==='elsa')c.slow=Math.max(c.slow,1.6);
+     if(!i&&hero==='ana')c.rose=4;
+     if(hero==='lan'&&i)c.travel=Math.max(0,c.travel-(c.witch?70:c.king?125:250));
+     position(c);
+     if(amount>0)cleanse(c,amount);
+   }
    persist();
  }
  function impact(){
@@ -668,17 +701,17 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
  }
  function act(k,el){
     if(!z||z.mode==='ending'||z.mode==='casting')return;
-    if(z.mode==='paused'){
-       if(k==='td-resume'){z.mode='wave';z.last=0;refresh();persist();sfx('tap')}
+    if(z.mode==='paused'||z.hold){
+       if(k==='td-resume'){if(z.hold)z.hold=false;else z.mode='wave';z.last=0;refresh();persist();sfx('tap')}
        return;
     }
-    if(k==='td-pause'&&z.mode==='wave')return pause();
+    if(k==='td-pause'&&(z.mode==='wave'||z.mode==='prep'&&!z.lesson))return pause();
     if(k==='td-bank')return guide();
     if(k.startsWith('td-price'))return say(prices[+k.at(-1)]);
     if(k==='td-earn')return say('Tap clouds to earn coins!');
     if(k==='td-once')return say(friendTip);
     if(k==='td-clock')return say(coolTip);
-    if(k==='td-go'&&z.mode==='prep')return begin();
+    if(k==='td-go'&&z.mode==='prep'&&z.lesson)return begin();
     if(k==='td-help'||k==='td-hear')return hint();
     $('.guide')?.remove();game.querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'));
     if(k.startsWith('td-charm'))return shatter(+k.at(-1));
