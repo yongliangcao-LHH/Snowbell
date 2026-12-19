@@ -90,6 +90,6 @@
 .di-seat{width:80px;height:80px}
 .di-seat>b{min-width:39px;width:max-content;padding:0 5px;line-height:1}
 .di-cue{pointer-events:none}
-.di-call{background:linear-gradient(100deg,#200e46e8,#43337dee);border:3px solid var(--call);border-radius:46px;color:white;box-shadow:inset 0 0 16px #85caff88,0 4px 0 #2b1e5d99;text-shadow:0 2px 6px #230c50;pointer-events:none}
+.center.di-call{display:flex;align-items:center;justify-content:center;white-space:nowrap;background:linear-gradient(100deg,#200e46e8,#43337dee);border:3px solid var(--call);border-radius:46px;color:white;box-shadow:inset 0 0 16px #85caff88,0 4px 0 #2b1e5d99;text-shadow:0 2px 6px #230c50;pointer-events:none}
 .di-call:before,.di-call:after{content:"✦";color:var(--call);margin:0 20px;font-size:27px}
 #di-mini{pointer-events:auto;cursor:crosshair}

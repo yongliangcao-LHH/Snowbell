@@ -1,6 +1,6 @@
 'use strict';
 window.Dragon=(()=>{
- const KEY=saveKey('snowbell/isle/1'),TAU=2*Math.PI,MAX=6,BOSS=2100;
+ const KEY=saveKey('snowbell/isle/1'),TAU=2*Math.PI,MAX=6,OLD_BOSS=2100;
  const island=SnowIsland;
  const options={
    elsa:[['More ice arrows','arrow'],['Longer freeze','frost']],
@@ -60,8 +60,8 @@ window.Dragon=(()=>{
    if(p.phase==='meet'){
      r.draft=p.order[p.stage+1];Object.assign(r,island.places[p.stage]);
    }
-   if(p.stage===4&&(p.life<BOSS||p.phase==='retry')){
-      r.battle=true;r.maxLife=BOSS;r.life=p.life;Object.assign(r,island.places[island.gate]);
+   if(p.stage===4&&(p.life<OLD_BOSS||p.phase==='retry')){
+      r.battle=true;r.maxLife=OLD_BOSS;r.life=p.life;Object.assign(r,island.places[island.gate]);
    }
    return r;
  }
@@ -73,7 +73,7 @@ window.Dragon=(()=>{
         p.ranks[id].every(n=>valid(n,Number.MAX_SAFE_INTEGER))))return null;
    const legacy=p.v===1||p.v===2;
    if(p.v===1){
-     if(!valid(p.stage,4)||!valid(p.stars,[9,13,17,21,0][p.stage])||!valid(p.life,BOSS)||
+     if(!valid(p.stage,4)||!valid(p.stars,[9,13,17,21,0][p.stage])||!valid(p.life,OLD_BOSS)||
         p.stage===4&&p.phase==='meet')return null;
      p=convert(p);
    }
@@ -267,9 +267,10 @@ window.Dragon=(()=>{
     }
     const storm=keyEl('d-burst');
     const charge=Math.floor(run.charge);
+    storm.disabled=run.charge<100||!!(enemy&&run.shift>0);
     if(scene.charge!==charge){
       storm.style.setProperty('--charge',charge+'%');scene.charge=charge;
-      storm.classList.toggle('ready',run.charge>=100);storm.disabled=run.charge<100;
+      storm.classList.toggle('ready',run.charge>=100);
     }
     const sig=[run.hp,run.shield,scene.protect>0,scene.call?.name,run.fury,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
@@ -593,7 +594,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       const to=p.boss&&j===0?p.boss:all[j%all.length];
       const kind={elsa:'lance',asuka:'rocket',ana:'rose',saber:'sword',lan:'moon'}[id];
       const speed={elsa:685,asuka:579,ana:571,saber:744,lan:784}[id];
-      let damage=({elsa:3.55,asuka:5.15,ana:2.65,saber:7.1,lan:5.15}[id])*(lead?1.27:1)*(1+.065*(l+r)+.12*Math.sqrt(a-l+b-r));
+      let damage=({elsa:3.8,asuka:5.15,ana:2.65,saber:7.1,lan:5.15}[id])*(lead?1.27:1)*(1+.065*(l+r)+.12*Math.sqrt(a-l+b-r));
       const start=point(unit.x,unit.y-14);
       const angle=turn(start,to);
       const bend=j-(n-1)/2;
@@ -601,7 +602,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       if(id==='asuka'){ob.x-=40;ob.y-=50;ob.size=56}
       if(id==='saber')ob.size=73;
       if(id==='lan'){
-         ob.size=73+r*18;ob.reach=clamp(dist(unit,to)+150,448,1610);ob.hits=new Set();ob.time=ob.reach/1150;
+         ob.bossScale=1/(1+.57*l);ob.size=73+r*18;ob.reach=clamp(dist(unit,to)+150,448,1610);ob.hits=new Set();ob.time=ob.reach/1150;
       }
       p.shots.push(ob);
    }
@@ -657,7 +658,9 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
           pos=polar(pos,b.angle+Math.PI/2,arc);
           b.x=pos.x;b.y=pos.y;
           for(const m of foesNow)if(!b.hits.has(m)&&dist(m,b)<m.r+b.size*.61+16*r){
-             b.hits.add(m);damage(m,b.damage+r*1.2);
+             b.hits.add(m);
+             // Multiple blades can cross the same large dragon in both directions.
+             damage(m,(b.damage+r*1.2)*(m===p.boss?b.bossScale:1));
           }
           continue;
        }

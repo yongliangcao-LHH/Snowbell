@@ -51,7 +51,13 @@ window.IslePowers=(()=>{
         m.frozen=2.5+.22*rank;
         hit(m,2.1*scale);
       }
-      if(p.boss){p.chill=.95+.09*rank;hit(p.boss,5*scale)}
+      // Nearby fireballs crystallise once, leaving later volleys dangerous.
+      p.bad=p.bad.filter(b=>{
+        if(dist(b,p)>reach*.75)return true;
+        if(!data.reduced)effect(p,'ice',b,.43);
+        return false;
+      });
+      if(p.boss){p.chill=1.65+.09*rank;hit(p.boss,5*scale)}
       sfx('freeze');break;
     }
     case 'asuka':

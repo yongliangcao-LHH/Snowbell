@@ -540,7 +540,8 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
      const index=z.sites.findIndex((site,i)=>!z.towers[i]);
      const upgrade=z.towers.findIndex(t=>t&&t.rank<3&&z.coins>=costs[t.rank]);
      const next=index>=0&&z.coins>=costs[0]?index:upgrade;
-     pointTo(next<0?(z.lesson?'td-go':'td-pause'):'td-site'+next);
+     if(next>=0)pointTo('td-site'+next);
+     else if(z.lesson)pointTo('td-go');
      if(speak)say(next<0?(showdown()?bossTip:finale()&&!z.used?finalTip:"Let's go!"):prices[z.towers[next]?.rank||0]);
     }else{
      if(z.witch){
@@ -578,7 +579,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
     sfx(old?'upgrade':'build');
     $('#td-sites').innerHTML=sitesHTML();updateStats();
     persist();
-    if(z.mode==='prep'){if(z.lesson)pointTo('td-go');else hint(false)}
+    if(z.mode==='prep'&&z.lesson)pointTo('td-go');
     say(rank===2?'This tower is at max level!':prices[rank+1]);
  }
  function boomerang(x,y,lead){
@@ -616,7 +617,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    }else if(hero==='asuka'){
      if(i)flash(img('mech'),256,260,310,335,[{scale:'.5'},{scale:'1',offset:.31},{opacity:1,offset:.72},{opacity:0}],1200);
      for(const {x,y} of spots){
-       if(i){ring(x,y,168);pulse(icon('star'),x,y,162)}
+       if(i){ring(x,y,205);pulse(icon('star'),x,y,162)}
        else flight(rocket,x,y,x+71,77,196);
      }
    }else if(hero==='ana'){
@@ -725,7 +726,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
        const i=+k.at(-1);
        if(i>z.level){sfx('tap');return}
        z.choice=i;refresh();sfx('tap');
-       if(z.mode==='prep')hint();
+       if(z.mode==='prep'&&z.lesson)hint();
        return;
     }
     if(k==='td-spell3')return summon();

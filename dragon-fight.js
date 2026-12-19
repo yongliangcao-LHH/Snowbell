@@ -121,9 +121,15 @@ window.SkyDragon=(()=>{
    if(r.fury){
      c.save();c.translate(x,y);
      c.shadowBlur=soft?4:15;c.shadowColor='#ff2000';c.lineJoin='round';
-     for(const points of [[[-204,-179],[-68,-120],[-105,-32]],[[193,-208],[24,-126],[-30,-23]],[[-78,126],[12,33],[90,107],[184,55]]]){
-       c.beginPath();c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);
-       c.lineWidth=9;c.strokeStyle='#ef203c';c.stroke();c.lineWidth=3;c.strokeStyle='#ffdf8a';c.stroke();
+     for(const points of [
+       [-204,-181,-141,-213,-102,-169,-67,-121],
+       [193,-207,98,-210,49,-146,24,-126],
+       [24,-126,-5,-113,-14,-63,-30,-23],
+       [-78,126,-81,78,-50,36,12,33],
+       [12,33,57,61,115,180,184,55]
+     ]){
+       c.beginPath();c.moveTo(points[0],points[1]);c.bezierCurveTo(...points.slice(2));
+       c.lineWidth=8;c.strokeStyle='#ed2948b9';c.stroke();c.lineWidth=3;c.strokeStyle='#fff49e';c.stroke();
      }
      for(const [ex,ey,rad] of [[-129,48,8],[-172,52,5]]){
        circle(ex,ey,rad,'#ff5a47','#fff09d',3);

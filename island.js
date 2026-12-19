@@ -28,7 +28,7 @@ window.SnowIsland=(()=>{
  const mapW=348,mapH=232;
  const edge=[];
  for(let x=103;x<=1497;x+=34){
-   edge.push({x,y:214});edge.push({x,y:x<466?606:744});
+   edge.push({x,y:x>480&&x<1120?268:214});edge.push({x,y:x<466?606:744});
  }
  for(let y=248;y<744;y+=34){
    if(y<606)edge.push({x:103,y});
@@ -112,6 +112,7 @@ window.SnowIsland=(()=>{
       const scale=Math.min(697/Math.abs(dx||1),(dy<0?286:244)/Math.abs(dy||1));
       let u=800+dx*scale,v=500+dy*scale;
       if(u<466&&v>606)v=606;
+      if(u>480&&u<1120&&v<268)v=268;
       // Camps can line up as the camera reaches the coast. Keep both handles reachable.
       const free=(x,y)=>!taken.some(q=>(q.x-x)**2+(q.y-y)**2<134**2);
       if(!free(u,v)){
