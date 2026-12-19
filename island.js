@@ -2,7 +2,7 @@
 // All locations are world coordinates. A map pin sets a destination only.
 // Encounter checks in dragon.js always use the hero's actual position.
 window.SnowIsland=(()=>{
- const width=5644,height=3762,gate=4;
+ const width=6912,height=4608,gate=4;
  const project=({x,y})=>({x:x*width/4608,y:y*height/3072});
  const margins=project({x:415,y:340});
  const box={left:margins.x,right:width-margins.x,top:margins.y,bottom:height-326*height/3072};
@@ -13,11 +13,12 @@ window.SnowIsland=(()=>{
  ].map(project);
  // Rescale the overworld only. A saved arena is always in screen coordinates.
  function migrate(p){
-   Object.assign(p,project(p));
-   if(Array.isArray(p.gems))for(const g of p.gems)if(g)Object.assign(g,project(g));
+   const resize=p.v===3?g=>({x:g.x*width/5644,y:g.y*height/3762}):project;
+   Object.assign(p,resize(p));
+   if(Array.isArray(p.gems))for(const g of p.gems)if(g)Object.assign(g,resize(g));
    const i=p.battle||p.phase==='gate'?gate:p.phase==='meet'?p.order.indexOf(p.draft)-1:-1;
-   if(i>=0&&places[i]&&near(p,i,54)&&!near(p,i))Object.assign(p,places[i]);
-   p.v=3;
+   if(i>=0&&places[i]&&near(p,i,105)&&!near(p,i))Object.assign(p,places[i]);
+   p.v=4;
  }
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const inside=(x,y)=>({x:clamp(x,box.left,box.right),y:clamp(y,box.top,box.bottom)});
@@ -44,11 +45,11 @@ window.SnowIsland=(()=>{
  function details(){
    // Small drifting pollen gives the meadow depth, independent of camera motion.
    let motes='';
-   for(let i=1;i<68;i++){
+   for(let i=1;i<98;i++){
      const s=6+(i*11)%15;
      motes+=at('',170+(i*871)%(width-340),200+(i*i*83)%(height-400),s,s,'di-mote','animation-delay:-'+i%7+'.'+i%10+'s');
    }
-   for(let i=1;i<=112;i++){
+   for(let i=1;i<=170;i++){
      const x=371+(i*2801)%(width-745),y=375+(i*i*389)%(height-732);
      const accent=x<width/2?(y<height/2?'#dabaef':'#ffcf79'):(y<height/2?'#deffff':'#ffc6dc');
      motes+=at('<i></i><i></i><i></i>',x,y,53,29,'di-blooms','--petal:'+accent+';transform:rotate('+(i%55-27)+'deg) scale('+(0.55+i%9*.08)+')');

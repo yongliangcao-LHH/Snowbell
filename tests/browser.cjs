@@ -19,12 +19,13 @@ async function run(fn,folder=root){
    const target=tabs.find(t=>t.type==='page');
    ws=new WebSocket(target.webSocketDebuggerUrl);
    await new Promise((ok,err)=>{ws.onopen=ok;ws.onerror=err});
-   let serial=0;const pending=new Map();
+   let serial=0;const pending=new Map(),requests=new Map();
    ws.onmessage=e=>{
      const msg=JSON.parse(e.data);
      if(msg.id){const done=pending.get(msg.id);pending.delete(msg.id);done?.(msg)}
      if(msg.method==='Runtime.exceptionThrown')unhandled.push(msg.params.exceptionDetails.exception?.description);
-     if(msg.method==='Network.loadingFailed'&&!msg.params.canceled)failed.push(msg.params.errorText);
+     if(msg.method==='Network.requestWillBeSent')requests.set(msg.params.requestId,msg.params.request.url);
+     if(msg.method==='Network.loadingFailed'&&!msg.params.canceled)failed.push(msg.params.errorText+' '+requests.get(msg.params.requestId));
    };
    call=(method,params={})=>new Promise((res,rej)=>{
      const id=++serial;

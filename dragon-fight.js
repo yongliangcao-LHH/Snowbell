@@ -1,12 +1,12 @@
 'use strict';
 // Coordinates here are in the fixed arena, independent of the overworld scale.
 window.SkyDragon=(()=>{
- const health=[725,1175,1740,2190,2625],old=[580,940,1390,1750,2100];
+ const previous=[725,1175,1740,2190,2625],health=previous.map(h=>h*5),old=[580,940,1390,1750,2100];
  const sin=Math.sin,cos=Math.cos,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const fraction=(x,n)=>clamp(x/n,0,1);
  function upgrade(r){
    if(!r.maxLife)return;
-   const tier=old.indexOf(r.maxLife);
+   const tier=Math.max(old.indexOf(r.maxLife),previous.indexOf(r.maxLife));
    if(tier>=0){
      r.life=Math.ceil(r.life*health[tier]/r.maxLife);
      r.maxLife=health[tier];
@@ -16,19 +16,29 @@ window.SkyDragon=(()=>{
  function strike(p,r,n){
    if(r.shift>0||!r.life)return;
    r.life=Math.max(0,r.life-n);p.boss.flash=.09;
-   if(!r.fury&&r.life<=r.maxLife/2){
-     r.life=Math.floor(r.maxLife/2);r.fury=true;r.shift=3;
+   const rising=r.fury&&!r.reborn&&r.life===0;
+   if(rising||!r.fury&&r.life<=r.maxLife/2){
+     r.reborn=rising;r.fury=true;r.shift=3;
+     r.life=rising?r.maxLife:Math.floor(r.maxLife/2);
+     if(rising)say('The dragon is back!');
      p.pattern=0;p.fire=1.15;p.bad=[];p.warnings=[];p.spawn=2;p.hit=2;
-     p.shots=[];p.call=null;p.burst=0;p.hud='';
+     p.shots=[];p.call=null;p.chill=0;p.hud='';
      sfx('roar');
    }
  }
  function queue(p,r){
    const b=p.boss;
-   const kind=(r.fury?['fan','meteor','sweep','dive','summon']:['fan','meteor','beam','meteor'])[p.pattern++%(r.fury?5:4)];
+   const moves=r.reborn?['nova','cross','dive','meteor','sweep','summon','fan','lanes']:
+     r.fury?['fan','meteor','sweep','dive','summon','cross']:['fan','meteor','beam','lanes'];
+   const kind=moves[p.pattern++%moves.length];
    const origin={x:b.x-136,y:b.y+38},a=Math.atan2(p.y-origin.y,p.x-origin.x);
    const add=(time,x=p.x,y=p.y,extra={})=>p.warnings.push({x,y,origin,a,kind,time,max:time,r:132,...extra});
-   if(kind==='fan'){
+   if(kind==='cross'||kind==='lanes'){
+     add(1.57,p.x,p.y,{r:54});
+     if(p.pattern===4&&!r.fury)say('Look out for the red lines!');
+   }else if(kind==='nova'){
+     for(let i=0;i<3;i++)add(1.08+i*.48,p.x,p.y,{rays:14,a:a+i*.16});
+   }else if(kind==='fan'){
      add(.95,p.x,p.y,{rays:r.fury?7:5});
      if(r.fury)add(1.51,p.x,p.y,{rays:6});
    }else if(kind==='meteor'){
@@ -41,10 +51,13 @@ window.SkyDragon=(()=>{
      for(const x of [172,1428])add(1.52,x,p.y>480?266:710,{r:98});
    }else if(kind==='dive')add(1.65,p.x,p.y,{start:{x:b.x,y:b.y},r:164});
    else add(kind==='sweep'?1.38:1.68);
-   p.fire=(r.fury?2.2:2.75)+(r.party.length<3?(r.fury ? .48 : .6):0);
-   if(kind==='sweep')p.fire=Math.max(p.fire,3.22);
+   p.fire=(r.reborn?1.96:r.fury?2.2:2.75)+(r.party.length<3?(r.fury ? .48 : .6):0);
+   if(kind==='sweep'||kind==='dive'||kind==='nova')p.fire=Math.max(p.fire,kind==='sweep'?3.22:2.81);
    if(p.pattern===2)say('Watch out for fire!');
  }
+ // Identical center lines for warnings and collision checks.
+ const lanes=w=>w.kind==='cross'?[w.y]:[w.y-257,w.y,w.y+257];
+ const ray=(w,i)=>w.kind==='nova'?w.a+i*Math.PI*2/w.rays:w.a+(i-(w.rays-1)/2)*.24;
  const sweepAngle=w=>w.a-.49+.98*fraction(-w.time,1.56);
  function tick(p,r,dt,{hurt,fireball,ring,spawn}){
    const b=p.boss;
@@ -63,8 +76,10 @@ window.SkyDragon=(()=>{
      if(w.time>0||w.fired)continue;
      const once=w.kind!=='sweep';
      if(!w.began){sfx('cast');w.began=true}
-     if(w.kind==='fan'){
-       for(let i=0;i<w.rays;i++)fireball(w.origin,w.a+(i-(w.rays-1)/2)*.24,r.fury?252:217,29);
+     if(w.kind==='lanes'||w.kind==='cross'){
+       if(lanes(w).some(y=>Math.abs(p.y-y)<w.r+12)||w.kind==='cross'&&Math.abs(p.x-w.x)<w.r+12)hurt();
+     }else if(w.kind==='fan'||w.kind==='nova'){
+       for(let i=0;i<w.rays;i++)fireball(w.origin,ray(w,i),r.reborn?284:r.fury?252:217,w.kind==='nova'?23:29);
      }else if(w.kind==='summon'){
        spawn(w);
      }else if(w.kind==='meteor'||w.kind==='dive'){
@@ -85,7 +100,14 @@ window.SkyDragon=(()=>{
    const c=p.ctx,b=p.boss,soft=data.reduced;
    for(const w of p.warnings){
      const fire=w.time<=0;
-     if(w.kind==='beam'||w.kind==='sweep'){
+     if(w.kind==='lanes'||w.kind==='cross'){
+       const mark=(x,y,to)=>{
+         stroke(x,y,to,2*w.r,fire?'#ed4468':'#bf134766');
+         stroke(x,y,to,fire?43:6,fire?'#fff':'#ffeb91');
+       };
+       for(const y of lanes(w))mark(0,y,{x:1600,y});
+       if(w.kind==='cross')mark(w.x,0,{x:w.x,y:1000});
+     }else if(w.kind==='beam'||w.kind==='sweep'){
        const a=w.kind==='sweep'?sweepAngle(w):w.a;
        const q=w.origin,to=polar(q,a,1950);
        if(w.kind==='sweep'&&!fire){
@@ -96,9 +118,9 @@ window.SkyDragon=(()=>{
        stroke(q.x,q.y,to,142,fire?'#ff5634':'#ce174974');
        stroke(q.x,q.y,to,fire?93:7,fire?'#ffde71':'#fff6ae');
        if(fire)stroke(q.x,q.y,to,35,'#fff');
-     }else if(w.kind==='fan'){
+     }else if(w.kind==='fan'||w.kind==='nova'){
        if(!fire){
-         for(let i=0;i<w.rays;i++)stroke(w.origin.x,w.origin.y,polar(w.origin,w.a+(i-(w.rays-1)/2)*.24,231),7,'#ffeb92');
+         for(let i=0;i<w.rays;i++)stroke(w.origin.x,w.origin.y,polar(w.origin,ray(w,i),231),7,'#ffeb92');
          sprite('fire',w.origin.x,w.origin.y,99);
        }
      }else if(w.time>-.54){
@@ -114,13 +136,20 @@ window.SkyDragon=(()=>{
    if(b.flash>0)circle(x,y,168,'#fff6b583');
    if(r.fury){
      const aura=c.createRadialGradient(x,y,93,x,y,322);
-     aura.addColorStop(0,'#fff994e0');aura.addColorStop(.64,'#ff432998');aura.addColorStop(1,'#ff6d2d00');
+     aura.addColorStop(0,'#fff994e0');aura.addColorStop(.64,r.reborn?'#9616ffdf':'#ff432998');aura.addColorStop(1,'#ff6d2d00');
      circle(x,y,322,aura);
+     if(r.reborn){
+       circle(x,y,224,null,'#ffe9a3',4);
+       for(let i=0;i<7;i++){
+         const a=i*Math.PI*2/7+(soft?0:p.flight*.75);
+         sprite('fire',x+224*cos(a),y+224*sin(a),52,a+Math.PI/2);
+       }
+     }
    }
    sprite('dragon',x,y,base);
    if(r.fury){
      c.save();c.translate(x,y);
-     c.shadowBlur=soft?4:15;c.shadowColor='#ff2000';c.lineJoin='round';
+     c.shadowBlur=soft?4:15;c.shadowColor=r.reborn?'#6700ff':'#ff2000';c.lineJoin='round';
      for(const points of [
        [-204,-181,-141,-213,-102,-169,-67,-121],
        [193,-207,98,-210,49,-146,24,-126],

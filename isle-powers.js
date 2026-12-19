@@ -48,7 +48,7 @@ window.IslePowers=(()=>{
       const reach=602+50*rank;
       effect(p,'snow',p,2.5+.22*rank,{reach});
       for(const m of group)if(dist(m,p)<reach+m.r){
-        m.frozen=2.5+.22*rank;
+        m.frozen=m.elite?1.1:2.5+.22*rank;
         hit(m,2.1*scale);
       }
       // Nearby fireballs crystallise once, leaving later volleys dangerous.
@@ -57,7 +57,7 @@ window.IslePowers=(()=>{
         if(!data.reduced)effect(p,'ice',b,.43);
         return false;
       });
-      if(p.boss){p.chill=1.65+.09*rank;hit(p.boss,5*scale)}
+      if(p.boss){p.chill=Math.max(p.chill,1.65+.09*rank);hit(p.boss,5*scale)}
       sfx('freeze');break;
     }
     case 'asuka':
@@ -65,7 +65,7 @@ window.IslePowers=(()=>{
         lock:null,delay:0,trail:[],side:1,landed:false,alert:false};
       sfx('summon');break;
     case 'ana':
-      if(r.hp<6)r.hp++;else p.protect=3.2;
+      if(r.hp<6)r.hp++;else p.protect=Math.max(p.protect,3.2);
       effect(p,'rain',p,2.6,{reach:475});
       for(const m of group)if(dist(m,p)<475+m.r)m.root=2.6;
       sfx('heart');break;
@@ -119,7 +119,7 @@ window.IslePowers=(()=>{
      u.x+=(q.x-u.x)*step/d;u.y+=(q.y-u.y)*step/d;
      keepInView(p,u);
      if(u.lock&&dist(u,q)<q.r+52){
-       const edible=q!==p.boss&&q.kind!=='guard'&&u.meal<6;
+       const edible=q!==p.boss&&!q.elite&&q.kind!=='guard'&&u.meal<6;
        if(edible){
          u.meal++;effect(p,'catch',q,.34,{target:u,foe:q.kind,width:q.w});
          hit(q,q.hp);u.delay=.1;

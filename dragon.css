@@ -8,7 +8,7 @@
 .di-dragon img,.di-card img{object-fit:contain}
 .di-panel,.di-pause{background:linear-gradient(160deg,#524b9cf7,#292155f5);border:4px solid #ffe4a7;border-radius:51px;box-shadow:0 5px 0 2px #382156,0 12px 16px #27174355,inset 0 4px 0 #ffffff4d;color:#fff}
 .di-text{color:white;text-shadow:0 4px 3px #211345}
-.di-friends,.di-hearts,.di-roster,.di-progress{display:flex;align-items:center;justify-content:center}
+.di-friends,.di-hearts,.di-progress{display:flex;align-items:center;justify-content:center}
 .di-friends{gap:10px}
 .di-friends>span{width:92px;height:92px}
 #di-stage,#di-team,#di-hud,#di-dialog{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -20,11 +20,18 @@
 .di-members.di-lead{filter:drop-shadow(0 0 2px #fffeea) drop-shadow(0 0 5px #fff9bc)}
 .di-hearts>span{width:51px;height:51px}
 .di-hearts{box-shadow:0 4px 0 1px #382156}
-.di-roster{gap:16px;font-size:36px;background:linear-gradient(#484291e8,#322969e8)}
-.di-roster>b{color:#ffeebe;margin-right:15px}
-.di-seat{position:relative;width:85px;height:85px}
-.di-seat.dim{opacity:.57;scale:.78}
-.di-seat>b{position:absolute;font-size:23px;right:-7px;bottom:-4px;color:#563065;display:grid;place-items:center;background:#ffda65;width:39px;height:39px;border-radius:50%;border:3px solid #fffae8}
+#di-dock{position:absolute;bottom:24px;width:1130px;height:145px;display:flex;align-items:center;justify-content:space-evenly;background:linear-gradient(155deg,#453c8cf7,#201939f5)}
+.di-clock{display:grid;gap:14px;text-align:center;color:#fff3bc;font-size:35px}
+.di-clock .di-bar{width:271px;height:26px}
+#di-dock.ready .di-clock{color:#99ffec}
+#di-dock.ready .di-bar i{background:#59efde}
+#di-dock .di-seat{position:relative;width:92px;height:92px;margin:0 16px 28px}
+.di-seat.dim{opacity:.38;scale:.8}
+.di-seat>b{position:absolute;font-size:22px;right:-7px;bottom:-3px;color:#563065;display:grid;place-items:center;background:#ffda65;min-width:34px;height:34px;border-radius:24px;border:3px solid #fffae8}
+.di-seat small{position:absolute;width:158px;bottom:-32px;font-size:23px;color:#fff}
+#di-dock.ready button .team-face{box-shadow:0 0 0 5px #ffdc57,0 0 22px #fff066}
+#di-dock.ready button small{color:#fff78b}
+.di-seat:disabled .team-face{filter:saturate(.74) brightness(.88)}
 .di-progress{gap:20px;font-size:33px}
 .di-progress strong{font-weight:normal;color:#fff}
 .di-progress b{font-size:30px;color:#ffefa4;width:112px;text-align:center}
@@ -32,12 +39,8 @@
 .di-bar i{display:block;height:100%;background:linear-gradient(#fff897,#ffc42c);border-radius:50px}
 .di-danger .di-bar i{background:linear-gradient(#ff8eab,#ed355b)}
 .di-pause{padding:8px;background:linear-gradient(#a790ff,#634bb7)}
-.di-burst{font-size:45px}
-.di-burst:disabled{color:#fff;text-shadow:0 3px #482267;border-color:#ffdb7e;box-shadow:0 5px 0 4px #3e285d,0 13px 13px #21215351;background:linear-gradient(90deg,#a661c7,#cf729b var(--charge),#383259 var(--charge))}
-.di-burst.ready{animation:pulse 1.6s infinite}
 .di-card{background:linear-gradient(var(--tint),#fffdeb 48%,#ffe4b2);border-color:#ffeaac;box-shadow:0 0 0 5px #502871,0 12px #673575,0 25px 34px #2a164f90}
 #game .di-card img{object-fit:contain}
-#game .di-burst svg{width:60px;height:60px}
 #world:has(#di-stage) #snow{display:none}
 /* Exploration layer. Every point on the map is in world coordinates. */
 #di-land{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;background:linear-gradient(#91c583,#bddd77)}
@@ -86,9 +89,6 @@
 .di-fury{background:linear-gradient(#982e62,#681636);box-shadow:0 0 0 5px #f98741,0 0 25px #ff4141b3}
 .di-fury .di-bar i{background:linear-gradient(#fff799,#ffbb34 48%,#fa401c 80%)}
 .di-phase{pointer-events:none;color:#fff6ce;border-radius:70px;background:linear-gradient(140deg,#551436eb,#a51a3ee8);border:5px solid #ffe992;text-shadow:0 4px 0 #6c1946;box-shadow:0 0 41px #ffc94996}
-.di-roster{gap:11px}
-.di-seat{width:80px;height:80px}
-.di-seat>b{min-width:39px;width:max-content;padding:0 5px;line-height:1}
 .di-cue{pointer-events:none}
 .center.di-call{display:flex;align-items:center;justify-content:center;white-space:nowrap;background:linear-gradient(100deg,#200e46e8,#43337dee);border:3px solid var(--call);border-radius:46px;color:white;box-shadow:inset 0 0 16px #85caff88,0 4px 0 #2b1e5d99;text-shadow:0 2px 6px #230c50;pointer-events:none}
 .di-call:before,.di-call:after{content:"✦";color:var(--call);margin:0 20px;font-size:27px}

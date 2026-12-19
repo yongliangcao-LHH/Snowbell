@@ -14,8 +14,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const has=k=>E('!!keyEl('+JSON.stringify(k)+')');
  const check=async expr=>assert.ok(await E('Boolean('+expr+')'),expr);
  const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
- await open();await check('document.title.includes("v1.3.0")&&screen==="home"');
- await pic('home');await tap('settings');await check('modal.innerText.includes("v1.3.0")');await tap('resume');
+ await open();await check('document.title.includes("v1.4.0")&&screen==="home"');
+ await pic('home');await tap('settings');await check('modal.innerText.includes("v1.4.0")');await tap('resume');
  await tap('new-game');
  for(const id of ['elsa','ana','saber','lan','asuka']){
    await tap('f-pick-'+id);await delay(1300);await playing(id);
@@ -69,25 +69,49 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await parent();await tap('d-begin');
  };
  await setSave({x:2304,y:1790,phase:'play',gems:[{x:1940,y:1325,t:0}]});
- await check('readRun().v===3&&readRun().x===2822&&readRun().gems[0].x>1940');
+ await check('readRun().v===4&&readRun().x===3456&&readRun().gems[0].x>1940');
  await advance(40);await pic('blizzard');
  await tap('d-pause');const time=await E('readRun().explored');await advance(80);
  assert.equal(time,await E('readRun().explored'));
  await tap('d-resume');await advance(35);await pic('berserk');
  await advance(59);await pic('overload');
  await check('readRun().explored>0');
+ const skip=()=>E('document.querySelector(".su-skip").click()');
+ await setSave({v:3,x:2822,y:2192,phase:'play',charge:0,party:['elsa'],wardenIn:.5});
+ await advance(24);await pic('warden');await tap('d-pause');
+ await check('readRun().warden.kind==="guard"&&readRun().x===3456&&readRun().charge<2');
+ await tap('d-resume');await advance(10);
+ await check('keyEl("d-ult-elsa").disabled&&!keyEl("d-ult-asuka")&&!keyEl("d-burst")');
+ await setSave({phase:'play',party:['elsa'],x:2304,y:1790,charge:99,wardenIn:.12});
+ await advance(7);await check('!keyEl("d-ult-elsa").disabled');
+ await tap('d-ult-elsa');await skip();
+ await check('readRun().charge===0&&readRun().wardens===1&&readRun().gems.length>=8');
  await setSave();await check('!!keyEl("d-fight")');await tap('d-fight');
- await check('readRun().maxLife===2625&&readRun().battle');
+ await check('readRun().maxLife===13125&&readRun().battle');
  await delay(450);await advance(21);await playing('dragon');await pic('sky-dragon');
+ for(const [id,pct] of Object.entries({ana:5,elsa:10,lan:12,saber:15,asuka:20})){
+   await setSave({phase:'play',battle:true,life:2625,maxLife:2625,hp:3,v:3,x:2822,y:780});
+   await tap('d-ult-'+id);
+   await check('game.inert&&readRun().charge===0&&readRun().life==='+Math.ceil(13125*(100-pct)/100));
+   if(id==='ana')await check('readRun().hp===6');
+   if(id==='saber')await check('readRun().shield===2');
+   await E("Dragon.act('d-ult-asuka')");await skip();
+   await check('!game.inert&&keyEl("d-ult-'+id+'").disabled&&readRun().charge===0');
+ }
  await setSave({phase:'play',battle:true,life:1060,maxLife:2100});
- await tap('d-burst');await advance(7);
- await check('readRun().fury&&readRun().shift>0&&readRun().life===1312');
+ await tap('d-ult-elsa');await skip();await advance(7);
+ await check('readRun().fury&&readRun().shift>0&&readRun().life===6562');
  await pic('phase-2');await advance(55);await check('!document.querySelector(".di-phase")');
  await advance(77);await pic('fury');
- await check('readRun().fury&&readRun().life<=1312');
- console.log('Dragon Isle: v2 migration, map, party, battle theme, health scaling and transition OK');
+ await check('readRun().fury&&readRun().life<=6562');
  await setSave({phase:'play',party:['elsa'],battle:true,life:1,maxLife:580});
- await tap('d-burst');
+ await tap('d-ult-elsa');await skip();
+ await check('readRun().reborn&&readRun().life===3625&&readRun().shift===3&&readRun().crowns===0');
+ await advance(20);await pic('phase-3');await advance(58);await pic('rebirth');
+ console.log('Dragon Isle: v2/v3 saves, wardens, team cooldown, 5 ultimates, three phases OK');
+ const last={v:4,x:3456,y:955.5,phase:'play',battle:true,life:1,maxLife:3625,reborn:true,charge:25};
+ await setSave({...last,party:['elsa']});
+ await tap('d-ult-elsa');await skip();
  await check('readRun().crowns===1&&!readRun().battle&&readWorld().crown');
  const ids=[];
  for(let j=0;j<5;j++){
@@ -107,8 +131,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  for(const hero of ['asuka','saber','lan','ana']){
    await E('SnowJourney.worlds();data.hero='+JSON.stringify(hero)+';data.buddies=Team.deal(data.hero);save()');
    const order=[hero,...['elsa','asuka','saber','lan','ana'].filter(id=>id!==hero)];
-   await setSave({order,phase:'play',party:[hero],battle:true,life:1,maxLife:580});
-   await tap('d-burst');
+   await setSave({...last,order,party:[hero]});
+   await tap('d-ult-'+hero);await skip();
    const seen=[];
    for(let i=0;i<5;i++){
      await advance(1,3);

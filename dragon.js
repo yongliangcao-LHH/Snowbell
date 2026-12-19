@@ -2,6 +2,9 @@
 window.Dragon=(()=>{
  const KEY=saveKey('snowbell/isle/1'),TAU=2*Math.PI,MAX=6,OLD_BOSS=2100;
  const island=SnowIsland;
+ const cooldown=25;
+ // Percentage of one dragon health bar, independent of team size and rank.
+ const ult={elsa:[10,'Chill'],asuka:[20,'Blast'],ana:[5,'Heal'],saber:[15,'Shield'],lan:[12,'Guard']};
  const options={
    elsa:[['More ice arrows','arrow'],['Longer freeze','frost']],
    asuka:[['More rockets','star'],['Bigger blasts','mech']],
@@ -44,9 +47,9 @@ window.Dragon=(()=>{
  const team=()=>run.party;
  const onMap=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=island.box.left&&x<=island.box.right&&y>=island.box.top&&y<=island.box.bottom;
  function fresh(order){
-   return {v:3,explored:0,order,party:[order[0]],hp:MAX,charge:40,shield:0,help:0,stars:0,total:0,level:1,
+   return {v:4,explored:0,wardenIn:22,wardens:0,order,party:[order[0]],hp:MAX,charge:0,shield:0,help:0,stars:0,total:0,level:1,
      ranks:Object.fromEntries(order.map(id=>[id,[0,0]])),phase:'play',draft:null,joined:false,
-     x:island.spawn.x,y:island.spawn.y,avoid:-1,nav:-1,battle:false,life:0,maxLife:0,shift:0,fury:false,crowns:0,gems:[]};
+     x:island.spawn.x,y:island.spawn.y,avoid:-1,nav:-1,battle:false,life:0,maxLife:0,shift:0,fury:false,reborn:false,crowns:0,gems:[]};
  }
  // Preserve old wave saves. Only resume an existing dragon fight if combat
  // had already begun. A complete team no longer starts the fight by itself.
@@ -68,21 +71,27 @@ window.Dragon=(()=>{
  function decode(p){
    if(!p||!Array.isArray(p.order)||p.order[0]!==Team.leader()||p.order.length!==5||
       new Set(p.order).size!==5||!p.order.every(Team.valid)||!valid(p.hp,MAX)||
-      !valid(p.shield,3)||!valid(p.help,2)||!valid(p.charge,100)||
+      !valid(p.shield,3)||!valid(p.help,2)||!Number.isFinite(p.charge)||p.charge<0||p.charge>(p.v===4?25:100)||
       !p.order.every(id=>Array.isArray(p.ranks?.[id])&&p.ranks[id].length===2&&
         p.ranks[id].every(n=>valid(n,Number.MAX_SAFE_INTEGER))))return null;
-   const legacy=p.v===1||p.v===2;
+   const legacy=[1,2,3].includes(p.v);
    if(p.v===1){
      if(!valid(p.stage,4)||!valid(p.stars,[9,13,17,21,0][p.stage])||!valid(p.life,OLD_BOSS)||
         p.stage===4&&p.phase==='meet')return null;
      p=convert(p);
    }
-   if(p.v===2)island.migrate(p);
-   if(legacy)SkyDragon.upgrade(p);
-   p.fury=!!p.maxLife&&p.life<=p.maxLife/2;
+   if(p.v===2||p.v===3)island.migrate(p);
+   if(legacy){SkyDragon.upgrade(p);p.charge*=.25;p.reborn=false}
+   p.reborn=!!(p.maxLife&&p.reborn);
+   p.fury=p.reborn||!!p.maxLife&&p.life<=p.maxLife/2;
+   p.wardenIn=Number.isFinite(p.wardenIn)?clamp(p.wardenIn,0,42):22;
+   p.wardens=valid(p.wardens,1e6)?p.wardens:0;
+   const w=p.warden;
+   if(w&&(!Number.isFinite(w.hp)||!Number.isFinite(w.max)||w.hp<=0||w.hp>w.max||
+      !Number.isFinite(w.x)||!Number.isFinite(w.y)||!['guard','mage'].includes(w.kind)))p.warden=null;
    p.shift=p.fury&&Number.isFinite(p.shift)?clamp(p.shift,0,3):0;
    p.explored=Number.isFinite(p.explored)?clamp(p.explored,0,600):0;
-   if(p.v!==3||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
+   if(p.v!==4||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
       !p.party.every(Team.valid)||new Set(p.party).size!==p.party.length||
       !valid(p.stars,1000)||!valid(p.total,Number.MAX_SAFE_INTEGER)||!valid(p.crowns,Number.MAX_SAFE_INTEGER)||
       !onMap(p.x,p.y)||!['play','gate','meet','choice','retry'].includes(p.phase)||
@@ -97,7 +106,7 @@ window.Dragon=(()=>{
    if(!Number.isSafeInteger(p.level))return null;
    if(!valid(p.nav,4)||!island.available(p,p.nav))p.nav=-1;
    if(!valid(p.avoid,4))p.avoid=-1;
-   if(!Array.isArray(p.gems)||p.gems.length>128||p.gems.some(g=>!g||!Number.isFinite(g.x)||
+   if(!Array.isArray(p.gems)||p.gems.length>512||p.gems.some(g=>!g||!Number.isFinite(g.x)||
       !Number.isFinite(g.y)||!Number.isFinite(g.t)))p.gems=[];
    if(!p.hp)p.phase='retry';
    return p;
@@ -118,9 +127,11 @@ window.Dragon=(()=>{
       run.arena={x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern};
    }else{
       run.x=p.x;run.y=p.y;run.nav=p.nav;
+      const w=p.foes.find(m=>m.elite&&m.hp>0);
+      run.warden=w?{x:w.x,y:w.y,hp:w.hp,max:w.max,kind:w.kind}:null;
       run.gems=p.gems.map(g=>({x:g.x,y:g.y,t:g.t}));
    }
-   cache={...run,life:Math.ceil(run.life),charge:Math.floor(run.charge)};
+   cache={...run,life:Math.ceil(run.life),charge:run.charge};
    SnowSave.write(KEY,cache);
  }
  function stop(){
@@ -216,8 +227,9 @@ window.Dragon=(()=>{
      flight:Number.isFinite(arena?.flight)?arena.flight:0,
      fire:Number.isFinite(arena?.fire)?clamp(arena.fire,1.15,3.22):2.3,pattern:valid(arena?.pattern,1e6)?arena.pattern:0,
      boss:boss?{x:1251,y:460,r:138,kind:'dragon',flash:0}:null,
-     cue:boss?3.6:2.7,text:boss?'Watch out for fire!':'Tap to move',parry:0,burst:0,sound:0,teamNodes:[],hud:''};
+     cue:boss?3.6:2.7,text:boss?'Watch out for fire!':'Tap to move',parry:0,sound:0,teamNodes:[],hud:''};
    IslePowers.init(scene,run);
+   if(!boss&&run.warden)WildHunt.spawn(scene,run,run.warden);
    paint((boss?'':'<div id="di-land"></div>')+
      '<canvas id="di-stage" width="2560" height="1600"></canvas><div id="di-team"></div>'+
      (boss?'':'<div id="di-markers"></div><div id="di-mini"></div>')+
@@ -226,6 +238,7 @@ window.Dragon=(()=>{
    controls(c);
    if(!boss)island.mount(scene,run);
    squad();hud();audio.dragon(boss?2:1);
+   if(boss&&run.life===0)return victory();
    if(run.phase==='choice')showUpgrade();
    else if(run.phase==='retry')lose();
    else if(run.phase==='meet')meet(run.draft);
@@ -258,34 +271,70 @@ window.Dragon=(()=>{
    });
  }
  const meter=n=>'<span class="di-bar"><i style="width:'+clamp(n,0,100)+'%"></i></span>';
+ function canCast(p){
+   return p.mode==='active'&&run.charge>=cooldown&&(!p.boss||!run.shift)&&
+     (p.boss||p.foes.some(m=>m.hp>0)||run.hp<MAX&&team().includes('ana'));
+ }
+ function dock(){
+   const p=scene,wrap=$('#di-dock'),ranks=team().map(id=>1+run.ranks[id][0]+run.ranks[id][1]);
+   const key=team().join()+ranks.join()+!!p.boss;
+   if(key!==p.dockKey){
+     p.dockKey=key;p.dockStatus=null;
+     wrap.innerHTML='<div class="di-clock"><strong></strong><div class="di-bar"><i></i></div></div>'+
+       repeat(5,i=>{
+         const id=team()[i];
+         if(!id)return '<div class="di-seat dim">'+icon('lock')+'</div>';
+         const [portion,label]=ult[id],tip=Team.name(id)+' · '+label+' · '+portion+'%';
+         return '<button data-k="d-ult-'+id+'" aria-label="'+tip+'" class="di-seat">'+Team.face(id)+
+          '<b>'+ranks[i]+'</b><small>'+(p.boss?portion+'% ': '')+label+'</small></button>';
+       });
+     p.dockBar=wrap.querySelector('i');p.dockLabel=wrap.querySelector('strong');
+   }
+   const ready=!!canCast(p),time=Math.ceil(cooldown-run.charge);
+   const status=time+'-'+ready+'-'+p.mode;
+   if(p.dockStatus===status)return;
+   p.dockStatus=status;
+   p.dockBar.style.width=100*(cooldown-time)/cooldown+'%';
+   p.dockLabel.textContent=ready?'Pick one!':time?'Special · '+time+'s':'Charged';
+   wrap.classList.toggle('ready',ready);
+   for(const button of wrap.querySelectorAll('button'))button.disabled=!ready;
+ }
+ function unleash(id){
+   const p=scene;
+   if(!team().includes(id)||!canCast(p))return;
+   const finish=()=>{
+     if(scene!==p||p.mode!=='casting')return;
+     if(p.boss&&!run.life)return victory();
+     p.mode='active';p.last=0;hud();render();
+   };
+   if(!SnowSummon.play(id,null,finish,finish))return;
+   // Commit at selection so a skipped animation or reload cannot repeat the cast.
+   p.mode='casting';pen=null;run.charge=0;p.hit=2.5;p.bad=[];p.warnings=[];p.call=null;
+   for(const foe of p.foes)damage(foe,foe.hp);
+   p.foes=[];p.spawn=1.6;
+   if(p.boss){damage(p.boss,Math.floor(run.maxLife*ult[id][0]/100));p.fire=Math.max(p.fire,1.4)}
+   if(id==='ana')run.hp=MAX;
+   if(id==='saber')run.shield=Math.min(3,run.shield+2);
+   if(id==='lan')p.protect=5;
+   if(id==='elsa'&&!run.shift){p.chill=5;p.spawn=4}
+   hud();save();render();
+ }
  function hud(){
     const n=team().length,enemy=!!scene.boss,progress=enemy?run.life/run.maxLife:run.stars/needed();
     if(!$('#di-status')){
       $('#di-hud').innerHTML=orb('map','Worlds',25,24,92,'map',true)+orb('settings','Settings',1478,24,92,'gear')+
         btn('d-pause','Pause',svg(rect(24,17,19,66,7,'white')+rect(57,17,19,66,7,'white')),1356,24,92,92,'di-pause')+
-        '<div id="di-status"></div>'+btn('d-burst','Star Storm',icon('star')+'Star Storm',1155,855,392,101,'cta di-burst');
+        '<div id="di-status"></div>'+'<div id="di-dock" class="di-panel" style="left:'+(enemy?235:420)+'px"></div>';
     }
-    const storm=keyEl('d-burst');
-    const charge=Math.floor(run.charge);
-    storm.disabled=run.charge<100||!!(enemy&&run.shift>0);
-    if(scene.charge!==charge){
-      storm.style.setProperty('--charge',charge+'%');scene.charge=charge;
-      storm.classList.toggle('ready',run.charge>=100);
-    }
-    const sig=[run.hp,run.shield,scene.protect>0,scene.call?.name,run.fury,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    dock();
+    const sig=[run.hp,run.shield,scene.protect>0,scene.call?.name,run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
-    const items=Array.from({length:5},(_,i)=>{
-       if(i>=n)return '<div class="di-seat dim">'+icon('lock')+'</div>';
-       const id=team()[i],value=1+run.ranks[id][0]+run.ranks[id][1];
-       return '<div class="di-seat">'+Team.face(id)+'<b>'+value+'</b></div>';
-    }).join('');
-    const title=enemy?(run.fury?'Dragon Fury':'Sky Dragon'):'Lv. '+run.level;
+    const title=enemy?(run.reborn?'III · Rebirth':run.fury?'II · Fury':'I · Dragon'):'Lv. '+run.level;
     const amount=enemy?Math.ceil(progress*100)+'%':run.stars+' / '+needed();
     $('#di-status').innerHTML=
       at(repeat(MAX,i=>'<span class="'+(i>=run.hp?'j-empty':'')+'">'+svg(hearts)+'</span>')+(run.shield||scene.protect>0?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
       at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy?'di-danger'+(run.fury?' di-fury':''):''))+
-      at('<b>Team '+n+'/5</b>'+items,enemy?49:425,849,enemy?780:690,116,'di-roster di-panel')+
-      (enemy&&run.shift>0?txt('Phase 2 · Dragon Fury',376,248,848,128,63,'di-phase enter'):
+      (enemy&&run.shift>0?txt(run.reborn?'Phase 3 · Rebirth':'Phase 2 · Dragon Fury',376,248,848,128,63,'di-phase enter'):
        scene.call?txt(scene.call.name,564,133,472,64,35,'di-call enter','--call:'+scene.call.color):
        scene.cue>0&&(enemy||scene.y-scene.cam.y>480)?txt(scene.text,526,enemy?132:289,548,69,35,'banner di-cue'):'');
  }
@@ -338,7 +387,7 @@ window.Dragon=(()=>{
    // elapsed time, XP or a full party can never trigger it.
    if(scene.mode!=='gate'||run.battle||!island.near(scene,island.gate))return;
    save();run.battle=true;run.phase='play';run.help=0;run.arena=null;
-   if(!run.maxLife){run.shift=0;run.fury=false;run.maxLife=SkyDragon.health[team().length-1];run.life=run.maxLife}
+   if(!run.maxLife){run.shift=0;run.fury=false;run.reborn=false;run.maxLife=SkyDragon.health[team().length-1];run.life=run.maxLife}
    setup();save();
  }
  function backToIsland(){
@@ -398,9 +447,9 @@ window.Dragon=(()=>{
  }
  function victory(){
    cancelAnimationFrame(frame);audio.dragon(0);SnowMusic.theme(Team.leader());sfx('win');
-   run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=run.shift=0;run.fury=false;
+   run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=run.shift=0;run.fury=run.reborn=false;
    run.crowns++;run.avoid=island.gate;run.nav=-1;
-   scene.x=run.x;scene.y=run.y;scene.nav=-1;scene.gems=run.gems;scene.boss=null;
+   scene.x=run.x;scene.y=run.y;scene.nav=-1;scene.gems=run.gems;scene.boss=null;scene.foes=run.warden?[{...run.warden,elite:true}]:[];
    // Commit victory once before any animation. Replay and Skip never touch rewards.
    save();SnowJourney.victory();finale();
  }
@@ -454,20 +503,14 @@ window.Dragon=(()=>{
    }
    if(k.startsWith('d-pick')&&m==='choice')return choose(+k.at(-1));
    if(k==='d-retry'&&m==='retry'){
-      run.hp=MAX;run.shield=1;run.charge=100;run.help=Math.min(2,run.help+1);run.phase='play';
+      run.hp=MAX;run.shield=1;run.help=Math.min(2,run.help+1);run.phase='play';
       setup();save();return;
    }
    if(k==='d-resume'&&m==='paused')return resume();
    if(m!=='active')return;
    if(k==='d-pause')return pause();
    if(k.startsWith('d-guide'))return destination(+k.at(-1));
-   if(k==='d-burst'&&run.charge>=100&&!(scene.boss&&run.shift>0)){
-      run.charge=0;scene.burst=1;scene.hit=2.5;scene.bad=[];scene.warnings=[];
-      for(const foe of scene.foes)damage(foe,foe.hp);
-      if(scene.boss){damage(scene.boss,114);if(!run.life)return victory()}
-      sfx('save');sparkle(scene.x-scene.cam.x,scene.y-scene.cam.y,16);
-      hud();save();
-   }
+   if(k.startsWith('d-ult-'))return unleash(k.slice(6));
  }
 const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  const polar=(origin,angle,d)=>point(origin.x+Math.cos(angle)*d,origin.y+Math.sin(angle)*d);
@@ -480,7 +523,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  const foes={spark:[5,99,76],wing:[4,163,82],guard:[15,78,109],mage:[8,84,96]};
  function spawn(reinforcement){
     const p=scene;
-    if(p.foes.length>=19)return;
+    if(p.foes.length>=(p.boss?19:57))return;
     const n=p.boss?4:Math.min(3,Math.floor((run.level-1)/3));
     const kind=reinforcement?'guard':pick([['spark','spark','wing'],['spark','wing','guard','spark'],['mage','wing','spark','guard'],['guard','spark','mage','wing','wing'],['spark','wing']][n]);
     let xy;
@@ -523,8 +566,11 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
    if(m.hp>0)return;
    if(m.frozen>0)IslePowers.thaw(scene,m);
    ring(m,'#fffacd',51);
-   if(!scene.boss)scene.gems.push({x:m.x,y:m.y,t:0});
-   else run.charge=Math.min(100,run.charge+6);
+   if(!scene.boss){
+      const count=m.elite?8:1;
+      if(m.elite){run.wardens++;run.wardenIn=40;run.warden=null;sfx('win');ring(m,'#ffeb66',207)}
+      for(let j=0;j<count;j++)scene.gems.push({...polar(m,TAU*j/count,m.elite?72:0),t:0});
+   }
    if(scene.sound<=0){sfx('pop');scene.sound=.22}
  }
  function fireball(o,angle,speed,r){
@@ -534,10 +580,14 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
    const p=scene,n=team().length-1;
    if((p.spawn-=dt)<=0){
      const rate=p.boss?[5.6,4,3.2,2.9,2.7][n]:Math.max(.43,1.25/(1+n*.21+Math.min(run.level-1,24)*.06));
-     for(let j=0;j<1+(!p.boss&&n>0&&Math.random()<.35?1:0);j++)spawn();
-     p.spawn=rate*(.78+Math.random()*.42);
+     const count=p.boss?1:2+roll(3);
+      for(let j=0;j<count;j++)spawn();
+      p.spawn=rate*(.78+Math.random()*.42)/(!p.boss&&n>0?1.35:1);
    }
-   if(!p.boss)p.foes=p.foes.filter(m=>dist(m,p)<1540);
+   if(!p.boss){
+      p.foes=p.foes.filter(m=>m.elite||dist(m,p)<1540);
+      if(!p.foes.some(m=>m.elite)&&(run.wardenIn-=dt)<=0)WildHunt.spawn(p,run);
+    }
    for(let i=0;i<p.foes.length;i++){
       const m=p.foes[i];
       m.flash-=dt;m.slow-=dt;
@@ -548,7 +598,8 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       }
       if(m.root>0){m.root=Math.max(0,m.root-dt);continue}
       const speed=m.speed*(m.slow>0 ? .20 : 1)*(1-run.help*.14);
-      if(m.kind==='mage'&&dist(m,p)<550){
+      if(m.elite)WildHunt.step(m,p,dt,{hurt,fireball,ring,approach,turn});
+      else if(m.kind==='mage'&&dist(m,p)<550){
         if((m.fire-=dt)<=0){fireball(m,turn(m,p),174,20);m.fire=3.75}
       }else approach(m,p,speed*dt);
       for(let j=0;j<i;j++){
@@ -558,7 +609,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
             m.x+=(m.x-u.x)*radius;m.y+=(m.y-u.y)*radius;
          }
       }
-      if(dist(m,p)<m.r+32){
+      if(!m.elite&&dist(m,p)<m.r+32){
         hurt();const a=turn(p,m);Object.assign(m,polar(p,a,198));m.slow=.44;
       }
    }
@@ -595,6 +646,8 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       const kind={elsa:'lance',asuka:'rocket',ana:'rose',saber:'sword',lan:'moon'}[id];
       const speed={elsa:685,asuka:579,ana:571,saber:744,lan:784}[id];
       let damage=({elsa:3.8,asuka:5.15,ana:2.65,saber:7.1,lan:5.15}[id])*(lead?1.27:1)*(1+.065*(l+r)+.12*Math.sqrt(a-l+b-r));
+      // A lone healer has no damage dealer to support against two full bars.
+      if(id==='ana'&&team().length===1&&to===p.boss)damage*=2.1;
       const start=point(unit.x,unit.y-14);
       const angle=turn(start,to);
       const bend=j-(n-1)/2;
@@ -624,7 +677,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
         }
     }
     if(block&&(p.barrier-=dt)<0){
-       run.shield=1;p.barrier=15-1.45*Math.min(5,block);
+       run.shield=Math.max(1,run.shield);p.barrier=15-1.45*Math.min(5,block);
     }
  }
  function attack(dt){
@@ -686,13 +739,15 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  }
  function collect(dt){
     const p=scene;
-    run.charge=Math.min(100,run.charge+dt*(p.boss?5.7:3.3));
+    if(run.charge<cooldown){
+      run.charge=Math.min(cooldown,run.charge+dt);
+      if(run.charge>=cooldown-1e-8){run.charge=cooldown;say('Pick a hero for a special move!')}
+    }
     if(p.boss)return;
     for(const g of p.gems){
        g.t+=dt;
        if(g.t<.27)continue;
        if((g.t>6||dist(g,p)<295)&&approach(g,p,dt*790)<60){
-          run.charge=Math.min(100,run.charge+6);
           run.stars++;run.total++;
           g.got=true;ring(p,'#fff990',75,.27);sfx('step');
        }
@@ -712,7 +767,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       if(!run.shift){p.hit=1.4;save()}
       hud();render();return;
     }
-    p.t+=dt;p.hit-=dt;p.flash-=dt;p.sound-=dt;p.burst-=dt;p.cue-=dt;
+    p.t+=dt;p.hit-=dt;p.flash-=dt;p.sound-=dt;p.cue-=dt;
     if(pen?.drag)pointPlayer(p,pen.x,pen.y);
     p.moving=approach(p,point(p.tx,p.ty),391*dt)>4;
     if(!p.boss){
@@ -772,9 +827,10 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        shadow(m,m.w,m.w*.39);
        if(m.slow>0)circle(m.x,m.y,m.r+13,'#b9faff99','#e2ffff',4);
        sprite(m.kind,m.x,m.y+(m.frozen?0:sway*4*Math.sin(t*4+m.phase)),m.w,0,m.x>p.x);
+       if(m.elite)WildHunt.draw(p,m,{circle,sprite,stroke});
        if(m.frozen>0||m.root>0)IsleArt.seal(p,m,{circle,sprite,stroke});
        if(m.flash>0)sprite('sparkle',m.x-9,m.y,45);
-       if(m.hp<m.max){
+       if(!m.elite&&m.hp<m.max){
           stroke(m.x-27,m.y-m.r-7,point(m.x+27,m.y-m.r-7),10,'#41274c');
           stroke(m.x-27,m.y-m.r-7,point(m.x-27+54*m.hp/m.max,m.y-m.r-7),6,'#a0ffbd');
        }
@@ -799,13 +855,6 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     for(const b of p.bad){
        circle(b.x,b.y,b.r+2,'#ff315a72','#fff78d',3);
        sprite('fire',b.x,b.y,b.r*2.16,b.angle+Math.PI/2);
-    }
-    if(p.burst>0){
-       const r=80+(1-p.burst)*1330;
-       if(!data.reduced)for(let i=0;i<38;i++){
-         const pos=polar(p,TAU*i/38,r);sprite('star',pos.x,pos.y,67,t);
-       }
-       circle(p.x,p.y,r,null,'#fff9a3',8);
     }
     c.restore();
  }
