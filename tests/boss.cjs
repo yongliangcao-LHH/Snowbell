@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 global.window={};global.sfx=global.say=()=>{};
-require('../dragon-fight.js');
+require('../skill-config.js');require('../dragon-fight.js');
 const dragon=window.SkyDragon;
 for(const [i,maxLife] of dragon.health.entries()){
  const p={x:400,y:472,flight:0,boss:{x:1251,y:460,flash:0},fire:1,warnings:[],bad:[],pattern:0};

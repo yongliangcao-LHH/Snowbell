@@ -1,14 +1,22 @@
 'use strict';
 window.IsleArt=(()=>{
+ const {elsa:E,ana:N,asuka:A}=window.SkillBook.values;
  const TAU=Math.PI*2, {cos,sin}=Math;
  const icons={elsa:['arrow','frost'],asuka:['rocket','mech'],ana:['rose','heart'],saber:['sword','shield'],lan:['moon','full']};
  const hearts=path('M50 90C38 78 3 56 8 29C12 9 37 5 50 23C66 5 89 10 93 30C98 57 67 78 50 90Z','#fc5986','#8e2858',6)+path('M19 34Q20 24 30 23','none','white',7);
+ // Normal and empowered missiles share the same silhouette, including fins.
+ function missile(rage){
+   return path('M50 3Q73 29 62 72H38Q26 29 50 3Z',rage?'#131022':'#fff3bd',rage?'#ff354b':'#902953',5)+
+     path('M34 48L14 72 35 66M66 48L86 72 65 66M44 78L50 97 56 78',rage?'#a70b2c':'#ff6a43',rage?'#ff532c':'#9b375c',4)+
+     circ(50,37,11,rage?'#ff2038':'#f64846')+
+     (rage?path('M38 49L50 60 62 49 50 68Z','#ff2038')+circ(51,37,5,'#fff1aa'):'');
+ }
  const weapon={
   heart:hearts, shield:path('M50 5L90 20Q94 70 50 94Q6 70 10 20Z','#4ba3e9','#fff3c2',8)+g('translate(23,18) scale(.55)',star),
   sword:path('M50 3L63 19 56 72H44L37 19Z','#fffdda','#9d672d',4)+path('M50 9V69','none','#ffe481',5)+path('M50 70V92M25 64Q50 76 75 64','none','#885232',12)+path('M50 70V92M25 64Q50 76 75 64','none','#ffdb51',7)+circ(50,72,9,'#70f0ff','#916132',4),
   rose:repeat(6,i=>g(`rotate(${i*60} 50 50)`,elip(50,27,17,23,'#fff')+elip(50,28,14,20,'#ff6298')))+circ(50,50,16,'#ffe665','#ae5060',3),
   lance:path('M50 4L69 52 50 95 30 52Z','#76eeff','#3f65bc',5)+path('M50 6V89L35 51Z','white'),
-  rocket:path('M50 3Q73 29 62 72H38Q26 29 50 3Z','#fff3bd','#902953',5)+path('M34 48L14 72 35 66M66 48L86 72 65 66M44 78L50 97 56 78','#ff6a43','#9b375c',4)+circ(50,37,11,'#f64846'),
+  rageRocket:missile(true),rocket:missile(false),
   fire:path('M50 4Q40 28 67 45L78 24C126 130 -25 104 17 39L29 51Q22 21 50 4Z','#ff6639','#ac2253',5)+path('M44 39Q43 56 62 62L69 49C91 103 15 99 31 61Z','#ffed76')
  };
  const fullIcon=()=>svg(circ(50,50,45,'#5147ad','#f9f5ff',5)+circ(50,50,32,'#ffe792','#fffde9',4)+
@@ -101,7 +109,7 @@ window.IsleArt=(()=>{
    for(const b of p.swords){
      c.beginPath();c.arc(origin.x,origin.y,b.radius,b.a-.36,b.a);
      c.strokeStyle='#ffe98c91';c.lineWidth=11;c.stroke();
-     sprite('sword',b.x,b.y,82,b.a+Math.PI/2);
+     sprite('sword',b.x,b.y,b.size,b.a+Math.PI/2);
    }
    c.restore();
  }
@@ -109,7 +117,15 @@ window.IsleArt=(()=>{
    for(const b of p.shots){
      const rose=b.kind==='bud'||b.kind==='rose',pierce=b.kind==='pierce';
      const d=data.reduced?15:pierce?105:49;
-     stroke(b.x-d*cos(b.angle),b.y-d*sin(b.angle),b,pierce?18:11,Team.color(b.id)+'a0');
+     if(b.kind==='rocket'){
+       const scale=b.size/56,back={x:b.x-d*scale*cos(b.angle),y:b.y-d*scale*sin(b.angle)};
+       stroke(back.x,back.y,b,11*scale,b.rage?'#1b081dd9':Team.color(b.id)+'a0');
+       if(b.rage)stroke(back.x,back.y,b,6*scale,'#fc173bdc');
+       sprite(b.rage?'rageRocket':'rocket',b.x,b.y,b.size,b.angle+Math.PI/2);
+       continue;
+     }
+     const scale=b.size/(pierce?82:rose?(b.kind==='bud'?46:34):b.kind==='lance'?46:73);
+     stroke(b.x-d*scale*cos(b.angle),b.y-d*scale*sin(b.angle),b,(pierce?18:11)*scale,Team.color(b.id)+'a0');
      sprite(rose?'rose':pierce?'sword':b.kind,b.x,b.y,b.size,rose?b.age*5:b.angle+Math.PI/2);
    }
  }
@@ -127,7 +143,7 @@ window.IsleArt=(()=>{
  }
  function grasp(v,tools){
    const {sprite,circle,stroke}=tools,g=v.grab;
-   const u=Math.min(1,g.t/.72),s=v.side,r=Math.min(1,u/.77);
+   const u=Math.min(1,g.t/(g.life||.72)),s=v.side,r=Math.min(1,u/.77);
    const mouth={x:v.x+21*s,y:v.y-99};
    const x=g.x+(mouth.x-g.x)*r,y=g.y+(mouth.y-g.y)*r-52*sin(Math.PI*r);
    if(g.others?.length&&u<.83){
@@ -169,7 +185,7 @@ window.IsleArt=(()=>{
    const y=m.y-(m.elite?m.w*.57:m.r+12);
    const pulse=data.reduced?0:sin(p.t*5+m.x*.03);
    circle(x,y,r,'#652184','#f9defe',2);
-   c.beginPath();c.arc(x,y,r,-Math.PI/2,TAU*m.poison/5-Math.PI/2);
+   c.beginPath();c.arc(x,y,r,-Math.PI/2,TAU*Math.min(1,m.poison/(N.poison||1))-Math.PI/2);
    c.strokeStyle='#aeff58';c.lineWidth=3;c.stroke();
    circle(x-2,y+2,r*.41,'#c3ff83');
    circle(x+5,y-5-pulse*2,r*.18,'#fffdd5');
@@ -232,7 +248,7 @@ window.IsleArt=(()=>{
    const cx=q.x/snowStep-layer.left-.5,cy=q.y/snowStep-layer.top-.5,r=radius/snowStep;
    const x0=Math.max(0,Math.floor(cx-1.2*r)),x1=Math.min(snowCols-1,Math.ceil(cx+1.2*r));
    const y0=Math.max(0,Math.floor(cy-1.2*r)),y1=Math.min(snowRows-1,Math.ceil(cy+1.2*r));
-   const melt=age<=5?1:ease(6-age),inv=1/(r*r);
+   const melt=age<=E.linger?1:ease(E.linger+1-age),inv=1/(r*r);
    const {mask,rough}=layer;
    for(let y=y0;y<=y1;y++){
      const dy=y-cy,band=1.20-dy*dy*inv;
@@ -257,7 +273,7 @@ window.IsleArt=(()=>{
      for(let j=0,k=0;j<snowRows;j++)for(let i=0;i<snowCols;i++,k++)
        rough[k]=crystalNoise[((j+top)&255)*256+((i+left)&255)];
    }
-   const melting=trail[0].age>5;
+   const melting=trail[0].age>E.linger;
    if(moved||melting||layer.melting||layer.head!==latest||layer.tail!==trail[0]||
       layer.x!==center.x||layer.y!==center.y){
      layer.head=latest;layer.tail=trail[0];layer.melting=melting;
@@ -270,7 +286,7 @@ window.IsleArt=(()=>{
      for(let j=trail.length-1;j>=0;j--){
        const q=trail[j];
        if(q.x===center.x&&q.y===center.y&&q.radius===latest.radius)continue;
-       if(j&&q.age<5&&q.radius===latest.radius&&(q.x-prior.x)**2+(q.y-prior.y)**2<72**2){
+       if(j&&q.age<E.linger&&q.radius===latest.radius&&(q.x-prior.x)**2+(q.y-prior.y)**2<72**2){
          const next=trail[j-1];
          if((q.x-prior.x)*(next.x-q.x)+(q.y-prior.y)*(next.y-q.y)>=0)continue;
        }
@@ -371,13 +387,32 @@ window.IsleArt=(()=>{
    }
    ctx.putImageData(img,0,0);return map;
  }
+ const softPulse=(t,i)=>data.reduced?.5:.5+.5*sin(t*4+i);
  let residue;
  function fallout(c,magic){
+   if(!A.exposure)return;
+   const visible=[];
    for(const e of magic){
-     if(e.kind!=='bomb')continue;
+     if(!BattleSkills.zone(e)||e.t>=A.exposure+1)continue;
+     if(e.kind==='residue'){
+       const r=e.reach;
+       // Retain exact hit areas in the simulation. Merge nearly coincident
+       // paint stamps, so repeated salvos cannot stack dozens of dark rims.
+       if(visible.some(q=>q.reach===r&&q.t<=A.exposure&&(q.x-e.x)**2+(q.y-e.y)**2<(r*.28)**2))continue;
+       visible.push(e);
+       c.save();c.translate(e.x,e.y);c.globalAlpha=.86*unit(A.exposure+1-e.t);
+       const d=r*1.22;
+       c.drawImage(residue??=poolTexture(),-d,-d,2*d,2*d);
+       c.fillStyle='#c4ff6b';
+       for(let i=0;i<12;i++){
+         const a=i*2.4,l=r*(.24+.60*grain(i,21)),f=softPulse(e.t,i);
+         c.beginPath();c.arc(l*cos(a),l*sin(a)-18*f,2+3*f,0,TAU);c.fill();
+       }
+       c.restore();continue;
+     }
      const t=e.t,r=e.reach,soft=data.reduced;
      c.save();c.translate(e.x,e.y);
-     c.globalAlpha=unit(e.life-t)*(soft?1:unit(t*4));
+     c.globalAlpha=unit(A.exposure+1-t)*(soft?1:unit(t*4));
      const d=r*1.22;
      c.drawImage(residue??=poolTexture(),-d,-d,2*d,2*d);
      const opacity=c.globalAlpha;
@@ -409,7 +444,7 @@ window.IsleArt=(()=>{
    const shock=ease(unit(t/.69));
    if(t<.98){
      c.save();c.globalAlpha*=unit((.98-t)/.32);
-     const d=24+e.reach*shock;
+     const d=e.reach*(.06+.94*shock);
      const fire=c.createRadialGradient(0,0,0,0,0,d);
      fire.addColorStop(0,'#fffeca');fire.addColorStop(.53,'#ffba39d9');
      fire.addColorStop(.84,'#ff5d1fac');fire.addColorStop(1,'#ff340000');
@@ -487,7 +522,7 @@ window.IsleArt=(()=>{
  function spires(c,e,u,soft,{circle,sprite}){
    for(const point of e.spikes){
      const {x,y,seed,focus}=point;
-     const start=focus?.35:.055+.11*(.5+.5*sin(seed*1.7));
+     const start=focus?e.delay:(.055+.11*(.5+.5*sin(seed*1.7)))*e.delay/.35;
      const phase=soft?1:ease(Math.min(1,Math.max(0,(e.t-start)/(focus?.13:.23))));
      const size=focus?1.05:.66+.18*sin(seed*2.1);
      c.save();c.translate(x,y);c.scale(size,size);
@@ -565,6 +600,8 @@ window.IsleArt=(()=>{
    }
  }
  function cyclone(c,e,u,soft,{sprite}){
+   const scale=(e.width??N.width)/85;
+   c.scale(scale,Math.sqrt(scale));
    const t=soft?0:e.t*7+e.index;
    for(let i=0;i<8;i++){
      const y=33-i*25,x=(i-3)*3*sin(.5*t+.34*i),r=15+12*i;
@@ -580,7 +617,7 @@ window.IsleArt=(()=>{
    const {circle,sprite,stroke}=tools,c=p.ctx,soft=data.reduced;
    c.save();
    for(const e of p.magic){
-     if(e.t<0||e.kind==='spikes')continue;
+     if(e.t<0||e.kind==='spikes'||e.kind==='residue')continue;
      const u=e.t/e.life;
      c.save();c.translate(e.x,e.y);
      c.globalAlpha=Math.min(1,(1-u)*5)*(soft ? .60 : 1);
@@ -591,7 +628,16 @@ window.IsleArt=(()=>{
      else if(e.kind==='ray')moonlight(c,e,u,soft,tools);
      else if(e.kind==='burst'||e.kind==='chill'||e.kind==='bloom'){
        const bud=e.kind==='bloom',ice=e.kind==='chill',r=(e.reach||53)*(1-(1-u)**3);
-       circle(0,0,r,bud?'#ff87c235':ice?'#6af8ff42':'#ff793424',bud?'#ffcff6':ice?'#efffff':'#ffda83',5);
+       if(e.kind==='burst')circle(0,0,e.reach,null,e.rage?'#ffbc68dc':'#ffdc8acf',Math.min(3,e.reach*.1));
+       if(e.rage){
+         // Outline the actual blast radius even during the impact expansion.
+         circle(0,0,r,'#2609224c','#e81238',Math.min(12,e.reach*.09));
+         circle(0,0,r*.89,'#e412272f','#ffbc68',4);
+         for(let j=0;j<10;j++){
+           const a=j*TAU/10;
+           stroke(r*.46*cos(a),r*.46*sin(a),{x:r*cos(a),y:r*sin(a)},8,'#ff352e');
+         }
+       }else circle(0,0,r,bud?'#ff87c235':ice?'#6af8ff42':'#ff793424',bud?'#ffcff6':ice?'#efffff':'#ffda83',5);
        if(!soft)for(let j=0;j<(bud?3:7);j++){
          const a=j*TAU/(bud?3:7);
          sprite(bud?'rose':ice?'sparkle':'fire',r*.81*cos(a),r*.81*sin(a),(ice?23:41)*(1-u),a);
@@ -643,7 +689,8 @@ window.IsleArt=(()=>{
      }else if(e.kind==='bomb'){
        mushroom(c,e,soft,tools);
      }else if(e.kind==='slash'){
-       for(const [width,color] of [[42,'#4931beac'],[23,'#68bfff'],[8,'#fff']]){
+       for(const [base,color] of [[42,'#4931beac'],[23,'#68bfff'],[8,'#fff']]){
+         const width=base*(e.width??21)/21;
          stroke(e.from.x-e.x,e.from.y-e.y,{x:e.to.x-e.x,y:e.to.y-e.y},width,color);
          c.beginPath();c.arc(0,0,76+62*u,e.a-2.72,e.a+.71);
          c.strokeStyle=color;c.lineWidth=width*.72;c.stroke();
@@ -653,7 +700,7 @@ window.IsleArt=(()=>{
        c.rotate(e.angle);
        const width=e.width||BattleSkills.BEAM;
        if(!e.fired){
-         const t=e.t/.86;
+         const t=e.t/e.delay;
          stroke(0,0,{x:1800,y:0},2*width,'#ffe87730');
          stroke(0,0,{x:1800,y:0},6,'#ffc43d8c');
          circle(0,0,28+58*t,'#fff47366','#fffdbe',5);

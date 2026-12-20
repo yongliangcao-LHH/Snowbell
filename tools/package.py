@@ -13,9 +13,9 @@ LEGACY = {
     'bumble.png', 'lumi-silver.png', 'lumi.png', 'mech.svg', 'nova.png',
     'pilot.svg', 'princess-day.png', 'princess-snow.png', 'princess.svg'
 }
-STATIC = ['index.html', 'Play Snowbell.exe', 'Snowbell Parent.exe', 'VERSION',
-          '家长试玩说明.txt', '技能平衡表.md', 'CHANGELOG.md', 'VOICES.md', 'tools/render_voice.py',
-          'tools/Snowbell.ico', 'tools/Parent.ico', 'tools/Launcher.cs',
+STATIC = ['index.html', 'Play Snowbell.exe', 'Snowbell Parent.exe', 'Snowbell Dragon Lab.exe', 'tools/DragonLab.ico', 'VERSION',
+          '家长试玩说明.txt', '技能平衡表.md', '参数检测报告.md', 'CHANGELOG.md', 'VOICES.md', 'tools/render_voice.py',
+          'tools/Snowbell.ico', 'tools/Parent.ico', 'tools/Launcher.cs', 'tools/SkillBridge.cs',
           'tools/IconArt.cs', 'tools/build-launcher.ps1', 'tools/voice.ps1']
 def collect():
     html = (ROOT / 'index.html').read_text(encoding='utf-8')

@@ -62,8 +62,9 @@ const goal=[204,443];
  const restTip='Your friend needs to rest.';
  const anchor={x:goal[0],y:413};
  const symbol=i=>IsleArt.pic(IsleArt.icons[z.hero][i]);
+ const V=window.SkillBook.values;
  const duration=i=>i?IslePowers.secondary(z.hero,z.b)+(z.hero==='asuka'?IslePowers.PERIOD:0):
-   z.hero==='saber'?BattleSkills.ORBIT+BattleSkills.count('saber',z.a)*BattleSkills.PAIR/2:15;
+   z.hero==='saber'?BattleSkills.ORBIT+Math.ceil(BattleSkills.count('saber',z.a)/2)*BattleSkills.PAIR:V[z.hero].tdTime;
  const coolTip=()=>Team.skills(z.hero).map((name,i)=>name+' '+duration(i)+'s').join(' · ');
  const bossTip='The Star Witch is coming!';
  const breakTip='Tap the stars to break her spell!';
@@ -103,7 +104,7 @@ const goal=[204,443];
  function savePowers(){
    const u=z.unit;
    const wave=z.magic.find(e=>e.kind==='ripple');
-   return {fallout:BattleSkills.fallout(z),ward:z.ward&&{...z.ward},wave:wave&&{t:wave.t,damage:wave.damage,seen:Array.from(wave.seen,c=>c.index)},
+   return {rage:z.rage,fallout:BattleSkills.fallout(z),ward:z.ward&&{...z.ward},wave:wave&&{t:wave.t,damage:wave.damage,seen:Array.from(wave.seen,c=>c.index)},
      hero:z.hero,spent:{...z.spent},released:{...z.released},orbit:z.orbit&&{...z.orbit},
      unit:u&&{t:u.t,x:u.x,y:u.y,side:u.side,delay:u.delay,reach:u.reach,alert:u.alert,
         grab:u.grab?{...u.grab}:null,spent:{...u.spent},lock:u.lock?.index},
@@ -114,10 +115,13 @@ const goal=[204,443];
    if(!v||v.hero&&v.hero!==z.hero)return;
    const find=i=>z.clouds.find(c=>c.index===i);
    const ledger=src=>Object.fromEntries(z.clouds.filter(c=>src?.[c.index]>0).map(c=>[c.index,bounded(src[c.index],500)]));
-   if(z.hero==='asuka')BattleSkills.restoreFallout(z,v.fallout);
+   if(z.hero==='asuka'){
+     BattleSkills.restoreFallout(z,v.fallout);
+     z.rage=bounded(v.rage,BattleSkills.rageTime(1+z.a+z.b));
+   }
    if(v.wave&&z.hero==='saber'&&Number.isFinite(v.wave.t)&&v.wave.t>=0&&v.wave.t<BattleSkills.WAVE_TIME){
      const seen=new Set(Array.isArray(v.wave.seen)?v.wave.seen.map(find).filter(Boolean):[]);
-     BattleSkills.shockwave(z,anchor,bounded(v.wave.damage,8),v.wave.t,z.cam,seen);
+     BattleSkills.shockwave(z,anchor,bounded(v.wave.damage,BattleSkills.reflected(BattleSkills.wardLimit(z.b,BattleSkills.TOWER_HIT,1+z.a+z.b))),v.wave.t,z.cam,seen);
    }
    z.spent=ledger(v.spent);z.released=ledger(v.released);
    const u=v.unit;
@@ -126,19 +130,19 @@ const goal=[204,443];
      if(grab?.others)grab.others=Array.isArray(grab.others)?grab.others.slice(0,40).filter(q=>q&&
         [q.x,q.y,q.width].every(Number.isFinite)&&typeof q.foe==='string'):[];
      z.unit={x:bounded(u.x,1600),y:bounded(u.y,800),t:u.t,side:u.side===-1?-1:1,
-       delay:bounded(u.delay,3.5),spent:ledger(u.spent),trail:[],reach:bounded(u.reach,409),
+       delay:bounded(u.delay,30),spent:ledger(u.spent),trail:[],reach:bounded(u.reach,1500),
        alert:!!u.alert,lock:find(u.lock),grab:grab&&[grab.x,grab.y,grab.t,grab.width].every(Number.isFinite)?{...grab}:null};
      z.cool[1]=duration(1)-u.t;
    }
    if(Number.isFinite(v.orbit?.left)&&z.hero==='saber'&&z.cool[0]){
-     z.orbit={left:Math.max(-3,Math.min(BattleSkills.ORBIT,v.orbit.left)),angle:bounded(v.orbit.angle,Math.PI*2),shot:bounded(v.orbit.shot,1)};
+     z.orbit={left:Math.max(-duration(0),Math.min(BattleSkills.ORBIT,v.orbit.left)),angle:bounded(v.orbit.angle,Math.PI*2),shot:bounded(v.orbit.shot,1)};
      BattleSkills.orbit(z,z.orbit,0,anchor,z.a,[],0,()=>{});
    }
    if(v.moon&&z.hero==='lan'&&Array.isArray(v.moon.targets)){
      const group=v.moon.targets.map(find).filter(Boolean);
      if(group.length)startMoon(group,bounded(v.moon.t,BattleSkills.moonTime(z.b)));
    }
-   if(Array.isArray(v.shots))for(const b of v.shots.slice(0,40)){
+   if(Array.isArray(v.shots))for(const b of v.shots.slice(0,256)){
      if(b?.id!==z.hero||!['pierce','sword','rocket','lance','rose','bud'].includes(b.kind)||
         ![b.x,b.y,b.age,b.angle,b.size,b.damage,b.side??0,b.travel??0].every(Number.isFinite))continue;
      z.shots.push({...b,to:find(b.to),hits:b.kind==='pierce'?new Set(Array.isArray(b.hits)?b.hits.map(find).filter(Boolean):[]):undefined});
@@ -171,7 +175,7 @@ const goal=[204,443];
    z.used=!!slot.used;
    z.cool=[0,1].map(i=>bounded(slot.cool?.[i],duration(i)));
    if(z.hero==='saber'&&slot.shield){
-     z.ward=BattleSkills.ward(z.b,BattleSkills.TOWER_HIT,slot.powers?.ward?.absorbed);
+     z.ward=BattleSkills.ward(z.b,BattleSkills.TOWER_HIT,slot.powers?.ward?.absorbed,1+z.a+z.b);
      z.cool[1]=0;
    }
    z.retries=bounded(slot.retries,4);
@@ -203,7 +207,7 @@ const goal=[204,443];
    const [title,paths,sites,waves,coins,gap,speed]=courses[level];
    z={level,title,ready:8,lesson:false,hold:false,paths:paths.map(road),sites,waves,coins,gap,speed,wave:0,used:false,pending:false,
       towers:sites.map(()=>null),choice:0,hearts:3,mode:'prep',timer:0,clouds:[],serial:0,undo:[],cool:[0,0],
-      ward:null,get shield(){return !!this.ward},ice:0,frame:0,last:0,hero:Team.leader(),friend:Team.buddy(3),spawn:0,sound:0,
+      rage:0,ward:null,get shield(){return !!this.ward},ice:0,frame:0,last:0,hero:Team.leader(),friend:Team.buddy(3),spawn:0,sound:0,
       a:level,b:level,cam:{x:0,y:0},t:0,x:312,y:462,magic:[],shots:[],swords:[],bad:[],
       get foes(){return this.clouds},get machine(){return this.unit},orbit:null,spent:{},released:{},moon:null,
       unit:null,witch:null,barrier:0,broken:false,defeated:false,strike:2.4,earned:0,retries:0,saveIn:0};
@@ -213,7 +217,11 @@ const goal=[204,443];
      '<canvas class="td-land" id="td-magic" width="2400" height="1500" aria-hidden="true"></canvas><div id="td-effects" class="td-land"></div><div class="td-land" id="td-charms"></div><div class="td-hud td-control" id="td-hud"></div>');
    z.ctx=SnowDisplay.canvas($('#td-magic'));
    z.tools=IsleArt.tools(z.ctx);z.soil=$('#td-soil')&&SnowDisplay.canvas($('#td-soil'));
-   loadSlot(slot);drawMagic();
+   if(z.hero==='asuka'){
+     z.pilot=$('.princess.person-asuka');
+     game.insertAdjacentHTML('beforeend',at('',30,713,217,58,'rage-clock td-rage').replace('<div ','<div id="td-rage" hidden '));
+   }
+   loadSlot(slot);rageHUD();drawMagic();
    if(z.wave||z.retries||z.mode!=='prep')SnowJourney.taught(level);
    z.lesson=SnowJourney.needsLesson(level);
    if(z.lesson&&!z.towers.some(Boolean))z.choice=level;
@@ -261,7 +269,7 @@ const goal=[204,443];
  function updateStats(){
     $('#td-health').innerHTML=repeat(3,i=>BattleSkills.heartIcon(z.hearts,i,heart));
     updateBank();
-    const remaining=z.ward?(z.ward.limit-z.ward.absorbed)/BattleSkills.TOWER_HIT:0;
+    const remaining=z.ward?Math.ceil((z.ward.limit-z.ward.absorbed)/BattleSkills.TOWER_HIT):0;
     $('#td-shield').innerHTML=z.ward?at(shield,83,281,241,241,'ice')+txt('×'+remaining,252,280,91,60,38,'td-ward'):'';
  }
  function countWave(){
@@ -326,10 +334,10 @@ const goal=[204,443];
    z.cool.forEach((n,i)=>{
     const el=$('#cool'+i);
     if(i&&z.ward){
-      const hits=(z.ward.limit-z.ward.absorbed)/BattleSkills.TOWER_HIT;
+      const hits=Math.ceil((z.ward.limit-z.ward.absorbed)/BattleSkills.TOWER_HIT);
       if(el.textContent!=='×'+hits)el.textContent='×'+hits;
       el.classList.add('active');
-      el.style.setProperty('--angle',Math.ceil(hits/(z.b+1)*360)+'deg');return;
+      el.style.setProperty('--angle',Math.ceil((1-z.ward.absorbed/z.ward.limit)*360)+'deg');return;
     }
     const active=i?z.unit?Math.max(0,IslePowers.PERIOD-z.unit.t):0:Math.max(0,z.orbit?.left||0);
     const t=n>0?String(Math.ceil(active||n)):'';
@@ -465,7 +473,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    c.y=p.y+p.dy*(c.travel-p.start);
    if(caught(c)){
      const m=z.moon,i=m.group.indexOf(c),a=i*2.4;
-     const w=Math.min(1,m.t*1.65,(m.life-m.t)*3)*(c.witch?.3:c.king?.65:1);
+     const w=Math.min(1,m.t*1.65*V.lan.speed/720,(m.life-m.t)*3)*(c.witch?.3:c.king?.65:1);
      const r=Math.min(188,38*Math.sqrt(i));
      c.x+=(m.x+r*Math.cos(a)-c.x)*w;c.y+=(m.y+r*.59*Math.sin(a)-c.y)*w;
    }
@@ -544,9 +552,9 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    IsleArt.shots(z,z.tools);
  }
  function startBlizzard(left,restored=false){
-   // In tower defense the party stays at the crystal. Cover every lane.
+   // The tower spell is centered on the board and covers all lanes by default.
    const e=z.storm=BattleSkills.blizzard(z,{x:800,y:500},z.b,1+z.a+z.b,left);
-   e.reach=Math.hypot(800,500);z.ice=left;
+   e.reach=V.elsa.tdReach;z.ice=left;
    for(const c of z.clouds){
      if(restored)e.inside.add(c);
      else BattleSkills.frostContact(e,c,0);
@@ -555,7 +563,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
  }
  function coldDamage(c,seconds){
    const limit=SnowBalance.budget('elsa',1,c,z.wave,z.waves.length);
-   cleanse(c,limit*seconds/5,false,true);
+   cleanse(c,limit*seconds/Math.max(...V.elsa.duration),false,true);
  }
  const poisonDamage=(c,n)=>cleanse(c,n,false,true);
  function startMoon(group,t=0){
@@ -570,6 +578,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
      if(hit)cleanse(c,hit);
    }
    BattleSkills.detonate(z,u,u.reach);
+   z.rage=BattleSkills.rageTime(1+z.a+z.b);
    sfx('detonate');z.unit=null;
  }
  function hunt(dt){
@@ -588,8 +597,15 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
  }
  const front=()=>z.clouds.filter(c=>c.hp>0).sort((a,b)=>(a.lane.length-a.travel)-(b.lane.length-b.travel));
  function hitFirst(c,n,kind,shot){
-   const amount=SnowBalance.first(z,c,n,shot?.released?z.released:z.spent);
+   const amount=SnowBalance.first(z,c,n,shot?.released?z.released:z.spent,shot?.rage);
    if(amount)cleanse(c,amount);
+ }
+ function rageHUD(){
+   if(!z.pilot||z.shownRage===Math.ceil(z.rage))return;
+   z.shownRage=Math.ceil(z.rage);
+   z.pilot.classList.toggle('berserk',z.rage>0);
+   const badge=$('#td-rage');badge.hidden=!z.rage;
+   badge.textContent='RAGE · '+z.shownRage+'s';
  }
  function skills(dt){
    z.t+=dt;
@@ -621,6 +637,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    }
    z.magic=z.magic.filter(e=>e.t<e.life);
    if(z.unit)hunt(dt);
+   rageHUD();
    if(!z.orbit&&!z.shots.length)return;
    const group=front();
    if(z.orbit){
@@ -640,11 +657,11 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
     if(lost){
       if(z.unit)z.cool[1]=IslePowers.REBUILD;
       if(z.orbit)z.cool[0]=Math.min(z.cool[0],duration(0)-BattleSkills.ORBIT);
-      z.unit=null;z.orbit=null;z.ward=null;z.swords=[];
+      z.unit=null;z.orbit=null;z.ward=null;z.swords=[];z.rage=0;rageHUD();
     }
     else if(z.unit){z.unit.spent={};z.unit.lock=null;z.unit.grab=null}
     z.shots=[];z.spent={};z.released={};z.moon=null;z.storm=null;z.ice=0;
-    z.magic=lost?[]:z.magic.filter(e=>e.kind==='bomb'||e.kind==='ripple');
+    z.magic=lost?[]:z.magic.filter(e=>BattleSkills.zone(e)||e.kind==='ripple');
     drawMagic();
     z.clouds=[];$('#td-clouds').innerHTML='';
     if(!lost&&finale()){
@@ -700,7 +717,12 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    if(z.mode!=='wave'){z.last=0;return}
    if(z.barrier)return;
    z.timer-=dt;z.sound-=dt;
-   z.cool=z.cool.map(t=>t-dt<1e-8?0:t-dt);
+   const attackTime=BattleSkills.rageRate(z.rage,dt);
+   z.cool[0]=Math.max(0,z.cool[0]-attackTime);
+   z.cool[1]=Math.max(0,z.cool[1]-dt);
+   if(z.cool[0]<1e-8)z.cool[0]=0;
+   if(z.cool[1]<1e-8)z.cool[1]=0;
+   z.rage=z.rage>dt+1e-8?z.rage-dt:0;
    const length=z.waves[z.wave].length;
    if(z.timer<=0&&z.spawn<length)addCloud(z.spawn++);
    for(const c of z.clouds){
@@ -855,16 +877,16 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
        skills(0);
      }else{
        const [x,y]=palmPoint(143,794,300);
-       BattleSkills.cast(z,hero,z.a,{x,y},group,SnowBalance.strength(hero,z.a),hitFirst);
+       BattleSkills.cast(z,hero,z.a,{x,y},group,SnowBalance.strength(hero,z.a),hitFirst,z.rage>0);
      }
    }else{
      if(hero==='asuka')z.unit={t:0,x:z.x,y:z.y,spent:{},trail:[],delay:.25,side:1};
      if(hero==='elsa')startBlizzard(BattleSkills.frostTime(z.b));
      if(hero==='ana'){
-       z.hearts=Math.min(3,z.hearts+1);
-       BattleSkills.heartSong(z,anchor,group,1+z.a+z.b);
+       z.hearts=Math.min(3,z.hearts+V.ana.heal);
+       BattleSkills.heartSong(z,anchor,group,1+z.a+z.b,z.b);
      }
-     if(hero==='saber'){z.ward=BattleSkills.ward(z.b,BattleSkills.TOWER_HIT);z.cool[1]=0}
+     if(hero==='saber'){z.ward=BattleSkills.ward(z.b,BattleSkills.TOWER_HIT,0,1+z.a+z.b);z.cool[1]=0}
      if(hero==='lan')startMoon(group);
      updateStats();
    }
@@ -875,7 +897,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    z.pending=false;
    for(const c of z.clouds){
      if(z.friend==='ana'&&c.hp>0)BattleSkills.poison(c,1+z.a+z.b);
-     if(c.hp>0)cleanse(c,c.witch?Math.min(145,Math.floor(c.hp*.7)):c.hp,true);
+     if(c.hp>0)cleanse(c,c.witch?Math.min(V.common.summonCap,Math.floor(c.hp*V.common.summon/100)):c.hp,true);
    }
    persist();
  }
@@ -942,9 +964,22 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
       const lead=z.hero;
       if(lead==='lan')z.magic.push({kind:'ray',x:c.x,y:c.y,tilt:.1,depth:0,t:0,life:.42});
       else missile(...palmPoint(143,794,300),c.x,c.y,lead==='elsa'?'arrow':lead==='saber'?'sword':Team.glyph(lead));
-      sfx('cast');cleanse(c,c.witch?10:5);
+      sfx('cast');cleanse(c,c.witch?V.common.tapBoss:V.common.tap);
       if(c.witch)persist();
     }
  }
- return {names,start,act,stop};
+ function retune(){
+   if(!z||!$('#td-hud'))return;
+   z.cool=z.cool.map((v,i)=>Math.min(v,duration(i)));
+   if(z.ward){
+     const taken=z.ward.absorbed;
+     z.ward=taken<BattleSkills.wardLimit(z.b,BattleSkills.TOWER_HIT,1+z.a+z.b)?
+       BattleSkills.ward(z.b,BattleSkills.TOWER_HIT,taken,1+z.a+z.b):null;
+     if(!z.ward)z.cool[1]=BattleSkills.WARD_CD;
+   }
+   if(z.unit)z.cool[1]=Math.max(0,duration(1)-z.unit.t);
+   z.rage=Math.min(z.rage,BattleSkills.rageTime(1+z.a+z.b));
+   updateStats();rageHUD();
+ }
+ return {names,start,act,stop,retune};
 })();

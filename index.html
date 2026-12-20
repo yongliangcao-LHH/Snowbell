@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#302f8a">
-<meta name="snowbell-version" content="1.9.0">
+<meta name="snowbell-version" content="1.10.0">
 <title>Snowbell Valley · The Lost Song</title>
 <link rel="icon" href="tools/Snowbell.ico">
 <link rel="preload" as="image" href="art/aurora.png">
@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="friends.css">
 <link rel="stylesheet" href="pipes.css">
 <link rel="stylesheet" href="dragon.css">
+<link rel="stylesheet" href="lab.css">
+<link rel="stylesheet" href="skill-editor.css">
 <link rel="stylesheet" href="palace.css">
 <link rel="stylesheet" href="defense.css">
 <link rel="stylesheet" href="summon.css">
@@ -37,20 +39,23 @@
 <div id="game"></div><div id="overlay"></div><div id="fx"></div>
 </main></div>
 <script>
-// The parent launcher uses a separate browser profile. Keep save keys separate
-// too, so opening both URLs in one browser never mixes the two adventures.
+// Isolate all three launchers even when opened manually in one browser.
 const releaseVersion = 'v'+document.querySelector('meta[name="snowbell-version"]').content;
 const parentMode = location.protocol === 'file:' && location.search === '?mode=parent';
-const saveKey = key => parentMode ? 'parent/' + key : key;
-if (parentMode) {
+window.dragonLab = location.protocol === 'file:' && location.search === '?mode=lab';
+const saveKey = key => window.dragonLab ? 'lab/' + key : parentMode ? 'parent/' + key : key;
+if (window.dragonLab) {
+  document.title = '雪铃谷 · 龙岛测试版';
+  document.querySelector('link[rel="icon"]').href = 'tools/DragonLab.ico';
+} else if (parentMode) {
   document.title = 'Snowbell Valley · Parent Mode';
   document.querySelector('link[rel="icon"]').href = 'tools/Parent.ico';
 }
 document.title += ' · '+releaseVersion;
 </script>
-<script src="battle-skills.js"></script><script src="balance.js"></script><script src="storage.js"></script><script src="music.js"></script><script src="audio.js"></script><script src="art.js"></script><script src="exit.js"></script>
+<script src="skill-config.js"></script><script src="skill-sync.js"></script><script src="battle-skills.js"></script><script src="balance.js"></script><script src="storage.js"></script><script src="music.js"></script><script src="audio.js"></script><script src="art.js"></script><script src="exit.js"></script>
 <script src="numbers.js"></script><script src="team.js"></script><script src="display.js"></script><script src="game.js"></script><script src="friends.js"></script>
 <script src="learn-deck.js"></script><script src="discovery.js"></script>
 <script src="foes.js"></script><script src="quests.js"></script><script src="summon.js"></script><script src="defense.js"></script><script src="journey.js"></script>
-<script src="pipes.js"></script><script src="drakes.js"></script><script src="palace.js"></script><script src="island.js"></script><script src="isle-art.js"></script><script src="isle-powers.js"></script><script src="wild.js"></script><script src="dragon-fight.js"></script><script src="dragon.js"></script>
+<script src="pipes.js"></script><script src="drakes.js"></script><script src="palace.js"></script><script src="island.js"></script><script src="isle-art.js"></script><script src="isle-powers.js"></script><script src="wild.js"></script><script src="dragon-fight.js"></script><script src="lab.js"></script><script src="skill-editor.js"></script><script src="dragon.js"></script>
 </body></html>

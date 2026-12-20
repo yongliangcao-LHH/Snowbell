@@ -59,7 +59,7 @@ run(async({open,call,evaluate:E,delay})=>{
    await parent();await tap('d-begin');
  };
  const skip=async()=>{await step(5);await tap('.su-skip')};
- // One carried star plus the eight drops meet the new nine-star threshold at level 2.
+ // One carried star and eight drops clear level 2 with three stars to spare.
  await load({stars:1,rooms:{asuka:{elites:[{x:1185,y:495,hp:10,max:145,type:'nova'}]}},phase:'meet',draft:'asuka',x:1002,y:835.5});
  assert.equal(await E('readIsle().charge'),120);
  await tap('d-enter');await tap('d-ult-elsa');await skip();

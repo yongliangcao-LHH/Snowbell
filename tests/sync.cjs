@@ -112,11 +112,11 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await E(`select('asuka');Guard.stop();
    Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,towers:Array(6).fill(null),
      powers:{hero:'asuka',unit:{t:2,x:955,y:403,reach:409,delay:0}},
-     live:{spawn:6,timer:3,clouds:[650,665,691,798,798,350].map((travel,index)=>({index,travel,hp:200}))}});
+     live:{spawn:6,timer:3,clouds:[650,665,691,798,798,130].map((travel,index)=>({index,travel,hp:200}))}});
    tap('resume');step();step(4);tap('pause')`);
  const gather=await E('slot()');
  assert.equal(gather.coins,26);
- assert.equal(gather.powers.unit.grab.radius,151);
+ assert.equal(gather.powers.unit.grab.radius,302);
  assert.equal(gather.powers.unit.grab.others.length,3);
  assert.deepEqual(gather.live.clouds.map(m=>m.index),[2,5]);
  await E('tap("resume");step()');await pic('td-feast');await E('resumeSave();step(7);tap("pause")');

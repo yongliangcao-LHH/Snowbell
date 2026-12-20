@@ -219,7 +219,32 @@ static class IconArt
         }
     }
 
-    static byte[] Draw(int size, bool parent)
+    static void DrawLab(Graphics g, GraphicsPath tile)
+    {
+        using (var sky = new LinearGradientBrush(new Rectangle(0,0,256,256), Color.FromArgb(53,31,98), Color.FromArgb(37,130,160), 70f))
+            g.FillPath(sky, tile);
+        using (var glass = new GraphicsPath())
+        using (var line = new Pen(Color.FromArgb(255,246,208), 13))
+        using (var liquid = new LinearGradientBrush(new Rectangle(0,128,256,100), Color.Cyan, Color.MediumSeaGreen, 90f))
+        {
+            glass.AddLines(new PointF[] {new PointF(102,46),new PointF(102,98),new PointF(47,186)});
+            glass.AddBezier(47,186,36,206,52,216,76,216);
+            glass.AddLine(76,216,180,216);
+            glass.AddBezier(180,216,204,216,220,206,209,186);
+            glass.AddLines(new PointF[]{new PointF(209,186),new PointF(154,98),new PointF(154,46)});
+            glass.CloseFigure();
+            g.SetClip(glass);
+            g.FillEllipse(liquid, 0, 132, 290, 150);
+            g.ResetClip();
+            line.LineJoin=LineJoin.Round;
+            g.DrawPath(line,glass);
+            line.StartCap=line.EndCap=LineCap.Round;
+            g.DrawLine(line,85,46,171,46);
+            Glint(g,194,84,34); Glint(g,110,164,25);
+        }
+    }
+
+    static byte[] Draw(int size, bool parent, bool lab)
     {
         int scale = size < 64 ? 8 : 4;
         using (var high = new Bitmap(size * scale, size * scale, PixelFormat.Format32bppArgb))
@@ -228,7 +253,8 @@ static class IconArt
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.ScaleTransform(high.Width/256f, high.Height/256f);
-            if (parent) DrawParent(g, tile, size);
+            if (lab) DrawLab(g, tile);
+            else if (parent) DrawParent(g, tile, size);
             else DrawGame(g, tile, size);
             using (var small = new Bitmap(size, size, PixelFormat.Format32bppArgb))
             using (var s = Graphics.FromImage(small))
@@ -247,7 +273,7 @@ static class IconArt
     {
         int[] sizes = {16, 24, 32, 48, 64, 128, 256};
         bool parent = args.Length > 1 && args[1] == "--parent";
-        byte[][] frames = Array.ConvertAll(sizes, size => Draw(size, parent));
+        byte[][] frames = Array.ConvertAll(sizes, size => Draw(size, parent, args.Length > 1 && args[1] == "--lab"));
         using (var output = new BinaryWriter(File.Create(args[0])))
         {
             output.Write((short)0);

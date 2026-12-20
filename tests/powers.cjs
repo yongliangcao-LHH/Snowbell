@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 global.window={};global.sfx=global.say=()=>{};global.data={};global.Team={color:()=>''};
 require('../island.js');global.SnowIsland=window.SnowIsland;
-require('../battle-skills.js');global.BattleSkills=window.BattleSkills;
+require('../skill-config.js');require('../battle-skills.js');global.BattleSkills=window.BattleSkills;
 require('../isle-powers.js');const powers=window.IslePowers;
 require('../wild.js');const wild=window.WildHunt;
 const eps=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b);
@@ -28,7 +28,7 @@ for(const id of names){
 }
 for(const b of [0,1,2,3,4,5,12]){
  const {tick,foes}=scenario('elsa',0,b,25,0);
- tick();assert.equal(foes[0].frozen,[1,1.5,2,2.5,3,3.5,4,5][Math.min(b,7)]);
+ tick();assert.equal(foes[0].frozen,[1,2,3,4,5,6,7,8][Math.min(b,7)]);
  for(const fps of [15,60,141]){
    const {tick,foes,p}=scenario('lan',0,b,25,0,[unit(1000),unit(1920)]);
    tick(1/fps);const added=unit();p.foes.push(added);

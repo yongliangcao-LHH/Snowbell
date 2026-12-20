@@ -521,9 +521,11 @@ function act(k,el){
  if(k==='new-game')return askNewGame();
  if(k==='new-back'){closeOptions();sfx('tap');keyEl('new-game')?.focus({preventScroll:true});return}
  if(k==='new-start')return startOver();
+ if(window.dragonLab&&k==='d-lab-settings')return SkillEditor.open();
  if(k==='settings')return options();
  if(k==='resume'){closeOptions();if(screen==='level'&&!Discovery.isOpen())say(line);return}
  if(k==='reduce'){data.reduced=!data.reduced;preferences();closeOptions();options();return}
+ if(window.dragonLab&&screen==='dragon'&&['map','home'].includes(k)){closeOptions();return Dragon.act('d-lab')}
  if(k==='home')return home();
  if(k==='book')return book();
  if(k==='map')return SnowJourney.map();
@@ -668,7 +670,7 @@ let activePointer=null;
 document.addEventListener('pointerdown',e=>{
  if(e.button!==0||!e.isPrimary||activePointer!==null)return;
  if(e.pointerType==='mouse')audio.unlock();
- if(e.target.closest('input,select,label'))return;
+ if(e.target.closest('input,select,label,#skill-editor'))return;
  activePointer=e.pointerId;
  if(busy)return;
  let el=pick(e);
@@ -709,12 +711,13 @@ function release(e,cancel){
 document.addEventListener('pointerup',e=>{audio.unlock();release(e,false)});
 document.addEventListener('pointercancel',e=>release(e,true));
 window.addEventListener('blur',()=>{if(activePointer!==null)release({pointerId:activePointer},true)});
-document.addEventListener('click',e=>{const b=pick(e);if(b&&e.detail===0){audio.unlock();act(b.dataset.k,b)}});
+document.addEventListener('click',e=>{if(e.target.closest('#skill-editor'))return;const b=pick(e);if(b&&e.detail===0){audio.unlock();act(b.dataset.k,b)}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&(document.fullscreenElement||e.target.closest('select')))return;
+ if(window.SkillEditor?.isOpen())return SkillEditor.key(e);
  if(e.key==='Escape'&&!busy&&screen!=='switched'){
-  if(modal.firstElementChild)closeOptions();else if(screen!=='home')home();else options();
+  if(modal.firstElementChild)closeOptions();else if(window.dragonLab&&screen==='dragon')Dragon.act('d-lab');else if(screen!=='home')home();else options();
  }
 });
 const ctx=$('#snow').getContext('2d');
@@ -731,8 +734,9 @@ function snow(t){
  }
 }
 requestAnimationFrame(snow);
-window.addEventListener('DOMContentLoaded',()=>{
-  if(!parentMode)return home();
+window.addEventListener('DOMContentLoaded',async()=>{
+  await SkillSync.start();
+  if(!parentMode&&!window.dragonLab)return home();
   if(!data.hero){data.hero='elsa';data.buddies=Team.deal(data.hero);save()}
   SnowJourney.act('j-zone4');
 },{once:true});

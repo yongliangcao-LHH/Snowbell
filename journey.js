@@ -8,7 +8,7 @@ window.SnowJourney=(()=>{
  const state={wins:[0,0,0],entry:-1,slots:{},crown:false,taught:0};
  const allCounts=()=>[data.won,...state.wins];
  const lessons=()=>allCounts().slice(0,3);
- const unlocked=()=>parentMode||lessons().every(n=>n===8);
+ const unlocked=()=>parentMode||window.dragonLab||lessons().every(n=>n===8);
  let here=-1;
  const valid=i=>Number.isInteger(i)&&i>=0&&i<24;
  const group=i=>Math.floor(i/8);

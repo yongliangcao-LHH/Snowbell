@@ -10,14 +10,14 @@ const context={window:null,parentMode:false,SnowJourney:{unlocked:()=>true},save
  cancelAnimationFrame:empty,requestAnimationFrame:empty};
 context.window=context;context.IsleArt={};
 vm.createContext(context);
-for(const f of ['battle-skills','island','wild','isle-powers','dragon-fight'])vm.runInContext(read(f),context);
+for(const f of ['skill-config','battle-skills','island','wild','isle-powers','dragon-fight'])vm.runInContext(read(f),context);
 let source=read('dragon')
  .replace('paint((room?Palace.hall(room)', 'squad();return;paint((room?Palace.hall(room)')
  .replace('function victory(){','function victory(){return;')
  .replace('function render(){','function render(){return;')
  .replace('function hud(){','function hud(){return;')
  .replace('function save(){','function save(){return;')
- .replace('return {start,stop,reset,act,hasSave};',`return {drops(order,zone,elite){
+ .replace('return {start,stop,reset,act,hasSave,retune};',`return {drops(order,zone,elite){
    run=fresh(order);run.battle=zone==='dragon';run.room=zone==='palace'?'lan':null;
    setup();const p=scene;
    // All percentile boundaries, including exactly .05 and .20.

@@ -7,7 +7,7 @@ run(async({open,evaluate:E,call,delay})=>{
  await call('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:dpr,mobile:false});
  await open('?mode=parent');
  await E(`
-   data.hero='elsa';data.buddies=Team.deal(data.hero);save();
+   data.hero='elsa';data.buddies=['asuka','ana','saber','lan'];save();
    const order=['elsa',...data.buddies];
    const ranks=Object.fromEntries(order.map(id=>[id,[7,7]]));
    const demo={v:7,order,party:order,hp:6,shield:0,help:0,charge:0,stars:0,total:0,crowns:0,
@@ -21,7 +21,7 @@ run(async({open,evaluate:E,call,delay})=>{
    let seed=729;
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
    const times=[],intervals=[],raf=requestAnimationFrame.bind(window),paint=IsleArt.terrain;
-   let world,clock=0,previous,frames=0,done,active=false;
+   let world,clock=0,previous,frames=0,done,active=false,peakZones=0;
    const finish=new Promise(resolve=>done=resolve);
    IsleArt.terrain=p=>{
      world=p;active=true;
@@ -32,6 +32,7 @@ run(async({open,evaluate:E,call,delay})=>{
          hp:100000,max:100000,r:30,w:80,speed:70,flash:0,fire:1,phase:i,root:0,frozen:0,slow:0
        }));
      }
+     peakZones=Math.max(peakZones,p.magic.filter(e=>e.kind==='residue').length);
      paint(p);
    };
    window.requestAnimationFrame=cb=>raf(stamp=>{
@@ -53,7 +54,7 @@ run(async({open,evaluate:E,call,delay})=>{
      return {median:at(.5),p95:at(.95),mean:+(a.reduce((s,n)=>s+n,0)/a.length).toFixed(2)};
    };
    return {canvas:document.querySelector('#di-stage').width,frames:times.length,heroes:world.teamNodes.length,
-     enemies:world.foes.length,time:world.t,trail:world.iceTrail.length,fx:world.magic.length,
+     enemies:world.foes.length,time:world.t,trail:world.iceTrail.length,peakZones,fx:world.magic.length,
      callbacksMs:summarize(times),intervalsMs:summarize(intervals)};
  })()`);
  console.log('Dense battle '+dpr+'x '+JSON.stringify(result));

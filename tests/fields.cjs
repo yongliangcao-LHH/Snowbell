@@ -4,12 +4,12 @@ const assert=require('node:assert/strict');
 global.window=global;
 global.sfx=global.say=()=>{};
 global.Team={color:()=>''};global.data={reduced:false};
-for(const name of ['island','battle-skills','isle-powers','wild','dragon-fight'])require('../'+name+'.js');
+for(const name of ['island','skill-config','battle-skills','isle-powers','wild','dragon-fight'])require('../'+name+'.js');
 const s=BattleSkills,powers=IslePowers;
 const close=(a,b,eps=.000001)=>assert.ok(Math.abs(a-b)<eps,a+' vs '+b);
 const monster=(x,y=450,extra={})=>({x,y,hp:10000,max:10000,r:10,...extra});
-assert.deepEqual(Array.from({length:11},(_,i)=>s.xpCost(i+1)),[6,9,12,17,20,24,28,34,38,45,48]);
-assert.equal(s.xpCost(99),75);
+assert.deepEqual(Array.from({length:11},(_,i)=>s.xpCost(i+1)),[5,6,9,14,21,30,41,54,69,86,105]);
+assert.equal(s.xpCost(99),9609);
 for(let a=0;a<=7;a++){
  for(const id of Object.keys(s.names)){
    assert.ok(s.count(id,a)<=s.count(id,a+1));

@@ -1,4 +1,4 @@
-# 雪铃谷英文配音 · v1.9.0
+# 雪铃谷英文配音 · v1.10.0
 
 游戏共 986 段英文语音。其中 984 段沿用 Kokoro v1.0 的五种合成声线。蓝兔新增的 Moonlight! 和 Full Moon! 分别是 lan-08.wav、lan-09.wav，使用 Windows 本机的 Microsoft Zira Desktop 美式英语音色。所有语音都在本地生成，台词来自游戏的 audio.js。这些声线没有使用影视原声或演员录音。游戏运行只需要 voice 目录里的 WAV 文件。
 

@@ -30,7 +30,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
    await parent();await E('press("d-begin")');
  };
  const check=async s=>assert.ok(await E('Boolean('+s+')'),s);
- await load('saber',[10,6],{v:6,stars:75,phase:'choice',draft:'saber'});
+ await load('saber',[10,6],{v:6,stars:296,phase:'choice',draft:'saber'});
  await check('state().v===7&&state().level===18&&state().bonus.saber===3&&!keyEl("d-pick0")&&!keyEl("d-pick1")');
  await check('document.querySelector(".di-promotion").textContent.includes("Sun Shield · Lv. 8 MAX")');
  await pic('cap');
@@ -43,7 +43,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await check('!keyEl("d-pick1")&&!keyEl("d-pick0")&&state().ranks.ana.join()==="2,7"&&state().phase==="play"');
  await check('document.querySelector(".di-promotion").textContent.includes("Rose Ring")');
  await load('saber',[7,3],{ward:{absorbed:150},phase:'choice',draft:'saber'});
- await check('state().ward.absorbed===150&&state().ward.limit===250&&state().ranks.saber.join()==="7,4"');
+ await check('state().ward.absorbed===150&&state().ward.limit===360&&state().ranks.saber.join()==="7,4"');
  await load('asuka',[7,0],{phase:'choice',draft:'asuka'});
  await check('state().ranks.asuka.join()==="7,1"&&document.querySelector(".di-promotion img").offsetWidth===58');
  await load('saber',[7,7],{phase:'choice',draft:'saber'});
@@ -104,8 +104,8 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.ok(surface.a.filter(n=>n>10&&n<140).length>55);
  assert.ok(surface.full>surface.half&&surface.half>20&&surface.melted<4);
  console.log('Map pan, stationary spire roots, feathered ice, overlap and gradual melt passed');
- await load('saber',[0,7],{ward:{absorbed:350},elites:[{x:3711,y:2675,hp:2500,max:2500,fire:1.4,type:'eclipse',scale:1}]});
- await E('frame(15)');await check('state().ward.absorbed===350&&document.querySelector(".di-ward b").textContent==="1"');
+ await load('saber',[0,7],{ward:{absorbed:450},elites:[{x:3711,y:2675,hp:2500,max:2500,fire:1.4,type:'eclipse',scale:1}]});
+ await E('frame(15)');await check('state().ward.absorbed===450&&document.querySelector(".di-ward b").textContent==="1"');
  await E('frame(44)');await pic('ripple');
  await E('frame(6)');await pic('ripple-edge');
  await E('press("d-pause")');
@@ -126,7 +126,11 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  const after=await E('state()');
  assert.equal(after.fallout[0].x,pool.x);assert.equal(after.fallout[0].y,pool.y);
  assert.ok(Math.abs(after.hp-(6-after.fallout[0].t*.06))<1e-5);
- await E('press("d-resume");press("d-guide0");frame(28);press("d-pause")');
+ // Isolate the old pool from new rocket impacts on the escape path.
+ assert.ok(after.rage>0&&after.fallout.some(q=>q.minor));
+ await load('asuka',[0,7],{...after,rage:0,elites:[],fallout:[after.fallout[0]]});
+ await E('press("d-guide0");frame(28);press("d-pause")');
+ await check('state().fallout.every(q=>Math.hypot(q.x-state().x,q.y-state().y)>q.reach)');
  const away=await E('state().hp');await E('press("d-resume");frame(12);press("d-pause")');
  assert.equal(await E('state().hp'),away);
  console.log('Isle detonation, fractional hearts, ground exposure after reload, moving out of the area passed');
@@ -135,14 +139,14 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await E('press("d-pause");press("map")');await parent();await E('press("d-begin")');
  await check('state().maxLife===10875&&state().life===5438');
  await E(`SnowJourney.worlds();data.hero='saber';data.buddies=Team.deal(data.hero);save();SnowJourney.load(23,true);
-   Guard.stop();Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,shield:true,powers:{hero:'saber',ward:{absorbed:35}},
+   Guard.stop();Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,shield:true,powers:{hero:'saber',ward:{absorbed:50}},
      towers:Array(6).fill(null),live:{spawn:39,timer:2,clouds:[{index:-1,hp:310,travel:1800}],strike:.4,broken:true}});
    press('td-resume');frame(13);press('td-pause')`);
- await check('!td().shield&&td().hearts===3&&td().powers.wave.damage===8&&td().live.clouds[0].hp===302');
+ await check('!td().shield&&td().hearts===3&&td().powers.wave.damage===10.8&&td().live.clouds[0].hp===299.2');
  await E('press("map");SnowJourney.load(23);press("td-resume");frame(4)');
  await pic('td-ripple');
  await E('frame(26);press("td-pause")');
- await check('td().live.clouds[0].hp===302&&!td().powers.wave&&td().cool[1]>16');
+ await check('td().live.clouds[0].hp===299.2&&!td().powers.wave&&td().cool[1]>16');
  console.log('Reborn save migration and tower ripple across reload passed');
  await E(`Guard.stop();data.hero='asuka';data.buddies=Team.deal('asuka');save();
    Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,
@@ -150,6 +154,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
     towers:Array(6).fill(null),live:{spawn:39,timer:2,clouds:[{index:-1,hp:380,travel:1800}],strike:1.6,broken:true}});
     press('td-resume');frame(22)`);
  await pic('td-plume');
+ await check('document.querySelector(".person-asuka.berserk")&&document.querySelector("#td-rage").textContent.includes("RAGE")');
  await E('press("td-pause")');
  const td1=await E('td()');
  const t=td1.powers.fallout[0].t;
@@ -161,6 +166,11 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  const delta=td2.powers.fallout[0].t-t;
  assert.ok(delta>.1&&Math.abs(td2.hearts-td1.hearts+.03*delta)<1e-6);
  assert.ok(Math.abs(td1.live.clouds[0].hp-td2.live.clouds[0].hp-760*.05*delta)<1e-6);
+ await E('press("td-resume");press("td-spell0")');
+ await check('td().powers.shots.every(b=>b.rage&&b.size===84&&b.damage===18.75)');
+ await E('frame(5)');await pic('td-rage');
+ await E('frame(14);press("td-pause")');
+ await check('td().powers.fallout.some(q=>q.minor)&&td().cool[0]<14&&td().powers.rage>0');
  console.log('Tower detonation, independent fallout on the witch and crystal, and partial hearts on reload passed');
  // Pin a moving storm to Elsa's actual formation position. Ice Spires were
  // checked above against the camera, so the two rules cannot be interchanged.
@@ -181,7 +191,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await pic('blizzard');
  await E('press("d-pause")');
  const snow=await E('state().snow');
- assert.ok(snow.left>3&&snow.left<4);
+ assert.ok(snow.left>6&&snow.left<7);
  await E('press("map")');await parent();await E('press("d-begin")');
  assert.deepEqual(await E('state().snow'),snow);
  await E('frame(8);press("d-pause")');

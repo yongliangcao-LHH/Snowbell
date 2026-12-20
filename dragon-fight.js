@@ -81,7 +81,7 @@ window.SkyDragon=(()=>{
    b.flash-=dt;
    for(const status of ['root','frozen','slow'])b[status]=Math.max(0,(b[status]||0)-dt);
    if(b.frozen||b.root)return;
-   const d=dt*(p.chill>0 ? .39 : b.slow>0 ? .82 : 1);
+   const d=dt*(p.chill>0 ? window.SkillBook.values.elsa.pace/100 : b.slow>0 ? .82 : 1);
    p.flight+=d*(1-(b.iceSlow||0));
    b.x=1220+126*cos(p.flight*.59);b.y=475+130*sin(p.flight*.85);
    if(b.gravity){
