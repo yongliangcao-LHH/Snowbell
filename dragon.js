@@ -377,7 +377,7 @@ window.Dragon=(()=>{
     }
     dock();
     const gain=scene.potionTime>0?scene.potionGain:0;
-    const sig=[run.hp,run.shield,scene.protect>0,gain,scene.call?.name,run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    const sig=[run.hp,run.shield,scene.protect>0,gain,scene.call?.map(c=>c.name).join('|'),run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
     const title=guardian?'Guardian':enemy?(run.reborn?'III · Rebirth':run.fury?'II · Fury':'I · Dragon'):'Lv. '+run.level;
     const amount=enemy||guardian?Math.ceil(progress*100)+'%':run.stars+' / '+needed();
@@ -386,7 +386,8 @@ window.Dragon=(()=>{
       at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy||guardian?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy||guardian?'di-danger'+(enemy&&run.fury?' di-fury':''):''))+
       (gain?txt(gain===true?'Full!':'+'+gain+'s',724,723,152,60,36,'di-potion-gain'):'')+
       (enemy&&run.shift>0?txt(run.reborn?'Phase 3 · Rebirth':'Phase 2 · Dragon Fury',376,248,848,128,63,'di-phase enter'):
-       scene.call?txt(scene.call.name,564,133,472,64,35,'di-call enter','--call:'+scene.call.color):
+       scene.call?at(scene.call.map(({color,name})=>'<span class="center di-call enter" style="--call:'+color+'">'+name+'</span>').join(''),
+         64,133,1472,64,'di-casts'+(scene.call.length>3?' many':'')):
        scene.cue>0&&(guardian||enemy||scene.y-scene.cam.y>480)?txt(scene.text,526,guardian?265:enemy?132:289,548,69,35,'banner di-cue'):'');
  }
  // Every modal suspends movement, attacks and collection. Navigation resumes after a level-up.

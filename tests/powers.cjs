@@ -71,6 +71,26 @@ for(const a of [0,2,7,15,42]){
    assert.ok(id==='saber'?total>powers.blast(a+1):total>0&&total<powers.blast(a+1),id+' '+total);
  }
 }
+{
+ const {p,tick,r,sim}=scenario('asuka',0,0,0,0,[]);
+ tick();assert.ok(p.machine);
+ const far=unit(1530);p.foes.push(far);
+ tick();assert.ok(p.machine);assert.equal(r.clocks.asuka,0);
+ sim(.55);assert.equal(p.machine,null);eps(5000-far.hp,powers.blast(1));
+}
+let lastStrike=0;
+for(let a=0;a<75;a++){
+ const {p,tick,foes}=scenario('lan',a,0,0);
+ const strikes=[];
+ for(let j=0;j<200;j++){
+   const old=foes[0].hp;
+   tick();
+   if(old>foes[0].hp)strikes.push(old-foes[0].hp);
+ }
+ assert.equal(strikes.length,Math.ceil((1.54+Math.min(a,14)*.11)/.21-1e-7));
+ assert.ok(strikes[0]>lastStrike);lastStrike=strikes[0];
+ assert.ok(5000-foes[0].hp<powers.blast(a+1));assert.equal(p.dancer,null);
+}
 for(const [id,t] of Object.entries(wild.types)){
  const p={x:800,y:500,foes:[],room:'elsa'},r={level:1,elapsed:0,party:['ana'],help:0};
  const m=wild.spawn(p,r,null,id),base=m.max;

@@ -37,7 +37,8 @@ window.IslePowers=(()=>{
    p.magic.push(v);return v;
  }
  function announce(p,id,name){
-   p.call={name,color:Team.color(id),time:1.75};
+   // Recruitment and older saves can line several casts up on the same frame.
+   (p.call??=[]).push({name,color:Team.color(id),time:1.75});
  }
  function thaw(p,m){
    if(!data.reduced)effect(p,'ice',m,.46);
@@ -68,6 +69,7 @@ window.IslePowers=(()=>{
    u.t+=dt;u.delay-=dt;u.alert=remaining<=1.2;u.reach=313+Math.min(8,level(r,'asuka')-1)*12;
    const group=targets(p);
    const edible=m=>!m.elite&&m!==p.boss&&m.kind!=='guard';
+   if(!group.length)u.alert=false;
    if(u.alert){
      if(p.boss)u.lock=p.boss;
      else if(!u.lock||!group.includes(u.lock)||!u.aimed){
@@ -125,7 +127,10 @@ window.IslePowers=(()=>{
    const lv=level(r,id),k=scale(lv),u=p.spirits[id]||p;
    const group=targets(p);
    if(!group.length)return false;
-   if(id==='asuka'&&!p.machine)return false;
+   if(id==='asuka'){
+     const u=p.machine;
+     if(!u||!group.some(m=>dist(u,m)<=u.reach+m.r))return false;
+   }
    announce(p,id,names[id]);
    if(id==='elsa'){
      const reach=488+Math.min(10,lv-1)*20;
@@ -162,7 +167,7 @@ window.IslePowers=(()=>{
      effect(p,'sword',u,1.6,{angle,k});sfx('note');
    }else{
      const life=1.54+Math.min(14,lv-1)*.11;
-     p.dancer=effect(p,'dance',u,life,{k,next:0,index:0,spent:new Map()});
+     p.dancer=effect(p,'dance',u,life,{k,next:0,index:0});
      p.protect=Math.max(p.protect,life);sfx('cast');
    }
    return true;
@@ -197,7 +202,9 @@ window.IslePowers=(()=>{
    e.x=clamp(x,p.cam.x+52,p.cam.x+1548);e.y=clamp(y,p.cam.y+204,p.cam.y+758);
    effect(p,'slash',m,.32,{from,to:spot(e),a});
    e.last=m;e.index++;
-   boundedHit(e,m,7.2*e.k,57*e.k,hit);
+   // Damage and strike count both grow. A full combo stays below a same-level
+   // detonation without truncating the damage of its last strikes.
+   hit(m,6.25*Math.sqrt(e.k));
    if(e.index%3===1)sfx('bolt');
  }
  function advance(p,e,dt,hit){
@@ -241,7 +248,11 @@ window.IslePowers=(()=>{
    // cooldowns without raising the damage of automatic projectiles.
    const impact=(m,n)=>hit(m,n*(m===p.boss?[4,3.5,3,2.5,2][r.party.length-1]:1));
    p.protect-=dt;p.shatter-=dt;p.chill-=dt;
-   if(p.call&&(p.call.time-=dt)<=0)p.call=null;
+   if(p.call){
+     for(const label of p.call)label.time-=dt;
+     while(p.call.length&&p.call[0].time<=0)p.call.shift();
+     if(!p.call.length)p.call=null;
+   }
    const ready=p.boss||p.foes.some(m=>m.hp>0);
    for(const id of r.party){
      join(r,id);

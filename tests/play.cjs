@@ -132,6 +132,9 @@ run(async({open,evaluate:E,call,delay,shot})=>{
       await check('!!keyEl("d-ult-asuka").querySelector(".rebuilding")');
     }
  }
+ await setSave({...battle,clocks:{elsa:1.5,ana:1.5,asuka:1.5,lan:1.5,saber:1.5}});
+ await advance(24);await check('document.querySelectorAll(".di-casts .di-call").length===5');
+ await check('document.querySelector(".di-casts").scrollWidth<=1472');
  await setSave({...battle,second:{lan:.1}});await advance(18);await pic('full-moon');
  await setSave({...battle,arena:{gems:[{x:395,y:505,t:.5,potion:true}],wardenIn:.3}});
  await advance(19);await tap('d-pause');await check('readRun().charge>6&&readRun().charge<7&&readRun().arena.elites.length===1');
