@@ -2,7 +2,7 @@
 window.Dragon=(()=>{
  const KEY=saveKey('snowbell/isle/1'),TAU=2*Math.PI,MAX=6,OLD_BOSS=2100;
  const island=SnowIsland;
- const cooldown=IslePowers.ULTIMATE;
+ const cooldown=IslePowers.ULTIMATE,potionSeconds=5,potionLife=60;
  // Percentage of one dragon health bar, independent of team size and rank.
  const ult={elsa:[10,'Chill'],asuka:[20,'Blast'],ana:[5,'Heal'],saber:[15,'Shield'],lan:[12,'Guard']};
  const options={
@@ -376,14 +376,15 @@ window.Dragon=(()=>{
         '<div id="di-status"></div>'+'<div id="di-dock" class="di-panel" style="left:'+(enemy||guardian?235:420)+'px"></div>';
     }
     dock();
-    const sig=[run.hp,run.shield,scene.protect>0,scene.potionTime>0,scene.call?.name,run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    const gain=scene.potionTime>0?scene.potionGain:0;
+    const sig=[run.hp,run.shield,scene.protect>0,gain,scene.call?.name,run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
     const title=guardian?'Guardian':enemy?(run.reborn?'III · Rebirth':run.fury?'II · Fury':'I · Dragon'):'Lv. '+run.level;
     const amount=enemy||guardian?Math.ceil(progress*100)+'%':run.stars+' / '+needed();
     $('#di-status').innerHTML=
       at(repeat(MAX,i=>'<span class="'+(i>=run.hp?'j-empty':'')+'">'+svg(hearts)+'</span>')+(run.shield||scene.protect>0?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
       at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy||guardian?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy||guardian?'di-danger'+(enemy&&run.fury?' di-fury':''):''))+
-      (scene.potionTime>0?txt('+5s',724,723,152,60,36,'di-potion-gain'):'')+
+      (gain?txt(gain===true?'Full!':'+'+gain+'s',724,723,152,60,36,'di-potion-gain'):'')+
       (enemy&&run.shift>0?txt(run.reborn?'Phase 3 · Rebirth':'Phase 2 · Dragon Fury',376,248,848,128,63,'di-phase enter'):
        scene.call?txt(scene.call.name,564,133,472,64,35,'di-call enter','--call:'+scene.call.color):
        scene.cue>0&&(guardian||enemy||scene.y-scene.cam.y>480)?txt(scene.text,526,guardian?265:enemy?132:289,548,69,35,'banner di-cue'):'');
@@ -418,12 +419,19 @@ window.Dragon=(()=>{
    save();run.room=id;run.phase='play';run.help=0;run.nav=-1;run.draft=null;
    setup();save();
  }
+ // Arena coordinates are local. Leave unclaimed rewards around the world exit
+ // before discarding the room, without restarting the lifetime of a potion.
+ function returnDrops(){
+   for(const [j,g] of scene.gems.entries()){
+     const q=polar(run,TAU*j/9,96);
+     run.gems.push({...island.inside(q.x,q.y),potion:!!g.potion,t:g.t});
+   }
+ }
  function clearRoom(){
    const id=run.room;
    if(!id||run.rescued.includes(id))return;
    run.rescued.push(id);
-   // Carry uncollected drops to the exit. Clearing and unlocking are one save.
-   for(const [j,g] of scene.gems.entries())run.gems.push({...polar(run,TAU*j/9,96),potion:!!g.potion,t:0});
+   returnDrops();
    delete run.rooms[id];run.room=null;run.draft=id;run.phase='meet';run.nav=-1;run.hp=Math.max(1,run.hp);
    setup();save();
  }
@@ -542,6 +550,7 @@ window.Dragon=(()=>{
  }
  function victory(){
    cancelAnimationFrame(frame);audio.dragon(0);SnowMusic.theme(Team.leader());sfx('win');
+   returnDrops();
    run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=run.shift=0;run.fury=run.reborn=false;
    run.crowns++;run.avoid=island.gate;run.nav=-1;
    scene.x=run.x;scene.y=run.y;scene.nav=-1;scene.gems=run.gems;scene.boss=null;scene.wardenIn=run.wardenIn;scene.foes=[];
@@ -833,27 +842,30 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     const p=scene;
     const before=run.charge;
     p.potionTime=(p.potionTime||0)-dt;
-    run.charge=Math.min(cooldown,run.charge+dt);
+    // Snap natural charge first so a rounding error cannot spend a potion.
+    const add=t=>{run.charge=run.charge+t>=cooldown-1e-8?cooldown:run.charge+t};
+    add(dt);
+    let bottles=0;
     for(const g of p.gems){
        g.t+=dt;
-       if(g.t<.27)continue;
-       if(g.potion&&run.charge>=cooldown)continue;
+       if(g.t<.27||g.potion&&(g.t>=potionLife||run.charge>=cooldown))continue;
        const near=g.potion?dist(g,p)<234:g.t>6||dist(g,p)<295;
        if(near&&approach(g,p,dt*790)<60){
           g.got=true;
           if(g.potion){
-             run.charge=Math.min(cooldown,run.charge+5);
-             p.potionTime=1.25;ring(p,'#7dffea',152);sfx('sparkle');
+             add(potionSeconds);bottles++;
           }else{
              run.stars++;run.total++;
              ring(p,'#fff990',75,.27);sfx('step');
           }
        }
     }
-    if(before<cooldown&&run.charge>=cooldown-1e-8){
-       run.charge=cooldown;say('Pick a hero for a special move!');
+    if(bottles){
+       p.potionGain=run.charge===cooldown||bottles*potionSeconds;
+       p.potionTime=1.25;ring(p,'#7dffea',152);sfx('sparkle');
     }
-    p.gems=p.gems.filter(g=>!g.got&&(!g.potion||g.t<60));
+    if(before<cooldown&&run.charge===cooldown)say('Pick a hero for a special move!');
+    p.gems=p.gems.filter(g=>!g.got&&(!g.potion||g.t<potionLife));
  }
  function tick(now){
     const p=scene;

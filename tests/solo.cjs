@@ -32,7 +32,17 @@ let source=read('dragon')
    p.gems=[{x:p.x,y:p.y,t:.3,potion:true}];run.charge=120;
    collect(.05);const held=p.gems.length;
    run.charge=119;collect(.05);
-   return [count,Math.round(after*100),held,run.charge,p.gems.length];
+   const capped=[run.charge,p.gems.length];
+   const flask=t=>({x:p.x,y:p.y,t,potion:true});
+   run.charge=120-.05-1e-12;p.gems=[flask(1)];collect(.05);
+   const rounded=[run.charge,p.gems.length];
+   run.charge=25;p.gems=[flask(59.98),flask(1),flask(1)];collect(.05);
+   const batch=[p.potionGain,p.gems.length,Math.round(run.charge*100)];
+   if(zone!=='field'){
+     p.gems=[flask(37)];returnDrops();
+     if(run.gems.length!==1||run.gems[0].t!==37||!run.gems[0].potion)throw Error('Reward lost at exit');
+   }
+   return [count,Math.round(after*100),held,...capped,...rounded,...batch];
  },wild(order,size,seed){
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
    run=fresh(order);run.party=order.slice(0,size);
@@ -81,7 +91,7 @@ vm.runInContext(source,context);
 for(const zone of ['field','palace','dragon']){
  for(const elite of [false,true]){
    const results=Array.from(context.Dragon.drops(names,zone,elite));
-   assert.deepEqual(results,[elite?100:zone==='dragon'?20:5,4605,1,120,0]);
+   assert.deepEqual(results,[elite?100:zone==='dragon'?20:5,4605,1,120,0,120,1,10,0,3505]);
  }
 }
 console.log('Potion thresholds, single drop per elite, pickup +5 and full charge passed');
