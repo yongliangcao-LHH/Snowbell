@@ -15,11 +15,14 @@ async function run(fn,folder=root){
    const marker=path.join(dir,'DevToolsActivePort');
    for(let i=0;!fs.existsSync(marker)&&i<150&&proc.exitCode===null;i++)await delay(100);
    const port=fs.readFileSync(marker,'utf-8').split('\n')[0].trim();
-   let target;
+   // On Windows the initial about:blank can be replaced just after the
+   // debug port is published. Connect only to a tab that survives startup.
+   let target,previous;
    for(let attempt=0;attempt<80&&!target;attempt++){
      const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
-     target=tabs.find(t=>t.type==='page'&&t.url==='about:blank');
-     if(!target)await delay(100);
+     const blank=tabs.find(t=>t.type==='page'&&t.url==='about:blank');
+     if(blank&&blank.id===previous)target=blank;
+     else{previous=blank?.id;await delay(blank?600:100)}
    }
    if(!target)throw Error('The empty test tab did not start');
    ws=new WebSocket(target.webSocketDebuggerUrl);

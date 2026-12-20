@@ -10,10 +10,13 @@ run(async({open,evaluate:E,call,delay})=>{
    'window.step=()=>{clock+=89;for(const [id,cb] of [...queue])if(queue.delete(id))cb(clock)};',
    'window.worldsSave=()=>JSON.parse(localStorage.getItem("parent/snowbell/worlds/2"));'
  ].join('\n')});
+ const pace=process.env.SNOWBELL_FAST==='1'?2:1;
  await open('?mode=parent');
  await E("data.mute=true;data.reduced=true;preferences();keyEl('map').click();keyEl('j-zone3').click()");
  for(let n=0;n<8;n++){
    await E('keyEl("j-stage'+(n+16)+'").click()');
+   if(n===0&&pace===2)await E('keyEl("td-pace").click()');
+   assert.equal(await E('keyEl("td-pace").textContent'),pace+'×');
    assert.equal(await E('!!keyEl("td-go")'),n<3);
    const results=await E('('+function play(){
      const waves=new Set();let seal=0,go=0,f=0;
@@ -53,18 +56,23 @@ run(async({open,evaluate:E,call,delay})=>{
    assert.equal(results.waves,[4,4,5,5,6,6,7,8][n]);
    assert.equal(results.go,n<3?1:0);
    if(n===7)assert.equal(results.seal,3);
-   await delay(n===7?1790:770);
-   const won=await E('worldsSave().wins[2]');
+   // The victory sparkle and save run on real timers even with our fixed frame clock.
+   let won;
+   for(let i=0;i<60;i++){
+     await delay(80);
+     won=await E('worldsSave().wins[2]');
+     if(won===n+1&&await E('screen==="cleared"&&!!keyEl("map")'))break;
+   }
    if(won!==n+1)console.log(await E('[screen,document.getElementById("game").innerText,worldsSave().wins]'));
    assert.equal(won,n+1);
    await E('keyEl("map").click()');
  }
  assert.equal(await E('worldsSave().taught'),7);
- await E("keyEl('j-stage16').click();for(let i=0;i<410;i++)step()");
+ await E("keyEl('j-stage16').click();for(let i=0;i<"+410/pace+";i++)step()");
  const retry=await E('worldsSave().slots[16]');
  assert.ok(retry.retries>0);
  assert.equal(await E('!!keyEl("td-go")'),false);
- await E('for(let i=0;i<122;i++)step()');
+ await E('for(let i=0;i<'+122/pace+';i++)step()');
  assert.equal(await E('!!document.querySelector(".td-foe")'),true);
- console.log('All 45 waves, boss, no-tower loss and automatic retry OK');
+ console.log('All 45 waves, boss, no-tower loss and automatic retry OK at '+pace+'x');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});
