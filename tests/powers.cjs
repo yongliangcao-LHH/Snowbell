@@ -14,7 +14,7 @@ function scenario(id,a=0,b=0,clock=25,other=10,foes=[unit()]){
  const r={hp:5,shield:0,party:[id],ranks:{[id]:[a,b]},clocks:{[id]:clock},second:{[id]:other}};
  const p={x:734,y:465,cam:{x:0,y:0},foes,bad:[],spirits:{[id]:{x:734,y:465}}};
  powers.init(p,r);
- const hit=(m,n)=>{m.hp=Math.max(0,m.hp-n)};
+ const hit=(m,n,quiet)=>{m.hp=Math.max(0,m.hp-n);if(!quiet)m.direct=(m.direct||0)+n};
  const tick=(dt=1/60)=>powers.step(p,r,dt,hit);
  const sim=t=>{for(let j=0;j<Math.round(t*60);j++)tick()};
  return {p,r,tick,sim,foes};
@@ -63,12 +63,12 @@ for(const b of [0,1,2,3,4,5,12]){
 }
 for(const a of [0,2,7,15,42]){
  const {p,sim,foes}=scenario('ana',a,0,0);sim(.4);
- assert.equal(p.magic.filter(e=>e.kind==='roseWind').length,Math.min(8,a+1));
+ assert.equal(p.magic.filter(e=>e.kind==='roseWind').length,1+Math.floor(Math.min(a,14)/2));
  assert.ok(foes[0].root>0);
  for(const id of ['ana','saber','elsa','lan']){
    const {sim,foes}=scenario(id,a,0,0);
    sim(5);
-   const total=5000-foes[0].hp-(id==='elsa'?5000*.03*5:0);
+   const total=foes[0].direct;
    assert.ok(id==='saber'?total>powers.blast(a+1):total>0&&total<powers.blast(a+1),id+' '+total);
  }
 }
@@ -90,7 +90,7 @@ for(let a=0;a<75;a++){
    tick();
    if(old>foes[0].hp)strikes.push(old-foes[0].hp);
  }
- assert.equal(strikes.length,Math.ceil((4+6*Math.min(a,7)/7)/.21-1e-7));
+ assert.equal(strikes.length,Math.ceil((4+6*Math.min(a,14)/14)/.21-1e-7));
  assert.ok(strikes[0]>lastStrike);lastStrike=strikes[0];
  assert.ok(5000-foes[0].hp<powers.blast(a+1));assert.equal(p.dancer,null);
 }
@@ -136,7 +136,7 @@ for(let a=0;a<=20;a++){
  assert.equal(tick(1/60),false);assert.equal(p.shots.length,12);assert.equal(p.swords.length,0);
  const a=p.shots[0].angle;
  const group=[300,550,810].map(r=>({...unit(),x:r*Math.cos(a),y:r*Math.sin(a),r:15}));
- for(let j=0;j<11;j++)BattleSkills.advance(p,.075,group,(m,n)=>m.hp-=n,()=>{});
+ for(let j=0;j<11;j++)BattleSkills.advance(p,.075,group,(m,n)=>m.hp-=n);
  group.forEach(m=>eps(m.hp,4982));
  for(let i=0;i<6;i++){
    assert.equal(tick(.49),false);assert.equal(p.swords.length,i*2);
@@ -147,7 +147,7 @@ for(let a=0;a<=20;a++){
 {
  const p={magic:[],shots:[]},m=unit(900);
  BattleSkills.cast(p,'ana',10,{x:0,y:465},[m],10,()=>{});
- const move=dt=>BattleSkills.advance(p,dt,[m],(target,n)=>target.hp-=n,()=>{});
+ const move=dt=>BattleSkills.advance(p,dt,[m],(target,n)=>target.hp-=n);
  move(.27);assert.equal(p.shots.length,8);assert.ok(p.shots.every(b=>b.kind==='bud'));
  move(.02);assert.equal(p.shots.length,24);
  assert.ok(p.shots.every(b=>b.kind==='rose'&&b.damage===9));
@@ -159,7 +159,7 @@ for(let a=0;a<=20;a++){
  const group=[810,980,1100].map(x=>unit(x)),p={shots:[],magic:[]};
  BattleSkills.cast(p,'asuka',10,group[0],group,10,()=>{});
  assert.equal(p.shots.length,10);p.shots.length=1;
- BattleSkills.advance(p,.03,group,(m,n)=>m.hp-=n,()=>{});
+ BattleSkills.advance(p,.03,group,(m,n)=>m.hp-=n);
  assert.deepEqual(group.map(m=>5000-m.hp),[10,6.5,0]);
  BattleSkills.cast(p,'elsa',10,group[0],group,10,()=>{});
  assert.equal(p.shots.length,10);
@@ -177,7 +177,7 @@ for(let a=0;a<=20;a++){
  tick();assert.ok(p.protect>0);assert.ok(foes[0].hp<5000&&foes[0].hp===foes[1].hp);
  eps(foes[2].hp,5000);
  const rose=scenario('ana',0,0,0,15,[unit(830)]);rose.sim(.3);
- assert.ok(rose.foes[0].x>960&&rose.foes[0].root>0);
+ assert.ok(rose.foes[0].x===936&&rose.foes[0].root>0);
 }
 for(const type of Object.values(wild.guardFor)){
  const r={party:['elsa'],rescued:[],level:1,elapsed:0,help:0};

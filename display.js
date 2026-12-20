@@ -56,7 +56,7 @@ const SnowDisplay=(()=>{
    stage.style.transform='translate(-50%,-50%) scale('+scale+')';
    const surround=document.getElementById('display-backdrop');
    surround.style.width=width+'px';surround.style.height=height+'px';
-   bufferScale=preset?Math.min(a/1600,b/1000):Math.min(2.4,Math.max(1.6,Math.ceil(scale*dpr*8)/8));
+   bufferScale=preset?Math.min(a/1600,b/1000):Math.min(2.4,Math.max(1,Math.ceil(scale*dpr*8)/8));
    for(const item of document.querySelectorAll('#snow,#di-stage,#td-magic,#td-soil'))canvas(item);
    const readout=document.getElementById('display-size');
    if(readout){

@@ -17,7 +17,18 @@ window.IsleArt=(()=>{
  const art={};
  function preload(){
    if(art.dragon)return;
-   const load=(key,src)=>{const i=art[key]=new Image();i.src=src};
+   const load=(key,src)=>{
+     const i=art[key]=new Image();
+     // Each vector sprite is used many times per frame with different
+     // rotations. Rasterize once at combat resolution instead of per draw.
+     if(src.startsWith('data:image/svg'))i.onload=()=>{
+       const tile=document.createElement('canvas');
+       tile.width=tile.height=['spark','wing','guard','mage'].includes(key)?512:256;
+       tile.getContext('2d').drawImage(i,0,0,tile.width,tile.height);
+       art[key]=tile;
+     };
+     i.src=src;
+   };
    const defs='<defs>'+Object.entries(gradients).map(p=>grad(...p)).join('')+'</defs>';
    for(const kind of [...Object.keys(weapon),'moon','star','sparkle','frost','spark','wing','guard','mage']){
       const mob=['spark','wing','guard','mage'].includes(kind);
@@ -36,7 +47,7 @@ window.IsleArt=(()=>{
    }
    function sprite(kind,x,y,w,a=0,mirror=false){
       const img=art[kind];
-      if(!img?.naturalWidth)return;
+      if(!img?.width||img.complete===false)return;
       c.save();c.translate(x,y);if(mirror)c.scale(-1,1);
       if(a)c.rotate(a);
       c.drawImage(img,-w/2,-w/2,w,w);c.restore();
@@ -119,6 +130,16 @@ window.IsleArt=(()=>{
    const u=Math.min(1,g.t/.72),s=v.side,r=Math.min(1,u/.77);
    const mouth={x:v.x+21*s,y:v.y-99};
    const x=g.x+(mouth.x-g.x)*r,y=g.y+(mouth.y-g.y)*r-52*sin(Math.PI*r);
+   if(g.others?.length&&u<.83){
+     for(const [i,q] of g.others.entries()){
+       if(!q.foe)continue;
+       const arc=sin(Math.PI*r);
+       const xx=q.x+(mouth.x-q.x)*r+arc*(i%2?46:-46);
+       const yy=q.y+(mouth.y-q.y)*r-arc*(60+i%4*27);
+       if(!data.reduced)stroke(q.x,q.y,{x:xx,y:yy},5,'#ffde8994');
+       sprite(q.foe,xx,yy,Math.min(88,q.width)*(1-r**3*.87),s*r*(i%2?-1:1));
+     }
+   }
    const palm={x,y:y+16};
    stroke(v.x+49*s,v.y-58,palm,26,'#672345');
    stroke(v.x+49*s,v.y-58,palm,16,'#ff4b28');
@@ -140,6 +161,18 @@ window.IsleArt=(()=>{
        stroke(a,b,{x:a,y:b-13*j},12,'#952642');stroke(a,b,{x:a,y:b-13*j},7,'#fffce8');
      }
    }
+ }
+ // A plum-coloured drop stays visible on ice. Its green arc shows time left.
+ function poison(p,m,{circle}){
+   const c=p.ctx,r=m.elite||m===p.boss?19:14;
+   const x=m.x-(m.elite?109:m===p.boss?155:44);
+   const y=m.y-(m.elite?m.w*.57:m.r+12);
+   const pulse=data.reduced?0:sin(p.t*5+m.x*.03);
+   circle(x,y,r,'#652184','#f9defe',2);
+   c.beginPath();c.arc(x,y,r,-Math.PI/2,TAU*m.poison/5-Math.PI/2);
+   c.strokeStyle='#aeff58';c.lineWidth=3;c.stroke();
+   circle(x-2,y+2,r*.41,'#c3ff83');
+   circle(x+5,y-5-pulse*2,r*.18,'#fffdd5');
  }
  function seal(p,m,{sprite,stroke}){
    const c=p.ctx,r=m.r+22;
@@ -231,9 +264,17 @@ window.IsleArt=(()=>{
      layer.x=center.x;layer.y=center.y;
      mask.fill(0);
      cover(layer,center,0,latest.radius);
+     // Adjacent footprints are close enough to share almost all pixels.
+     // Keep both ends, every bend and the whole fading section.
+     let prior=center;
      for(let j=trail.length-1;j>=0;j--){
        const q=trail[j];
-       if(q.x!==center.x||q.y!==center.y||q.radius!==latest.radius)cover(layer,q,q.age,q.radius);
+       if(q.x===center.x&&q.y===center.y&&q.radius===latest.radius)continue;
+       if(j&&q.age<5&&q.radius===latest.radius&&(q.x-prior.x)**2+(q.y-prior.y)**2<72**2){
+         const next=trail[j-1];
+         if((q.x-prior.x)*(next.x-q.x)+(q.y-prior.y)*(next.y-q.y)>=0)continue;
+       }
+       cover(layer,q,q.age,q.radius);prior=q;
      }
      const rgba=pixels.data;
      for(let k=0;k<mask.length;k++){
@@ -590,7 +631,14 @@ window.IsleArt=(()=>{
      }else if(e.kind==='moon')lunar(c,e,u,soft,tools);
      else if(e.kind==='roseWind')cyclone(c,e,u,soft,tools);
      else if(e.kind==='ward'){
-       circle(0,0,94+49*u,null,e.color,8);
+       if(e.reach){
+         const d=e.reach*(1-(1-u)**3);
+         circle(0,0,d,'#ff97ce19',e.color,5);
+         for(let i=0;i<12;i++){
+           const a=i*TAU/12+(soft?0:u*.82);
+           sprite('rose',d*cos(a),d*sin(a),35*(1-.5*u),a);
+         }
+       }else circle(0,0,94+49*u,null,e.color,8);
        sprite(e.color==='#ffdb68'?'shield':'heart',0,-110-43*u,75);
      }else if(e.kind==='bomb'){
        mushroom(c,e,soft,tools);
@@ -603,9 +651,10 @@ window.IsleArt=(()=>{
        sprite('sword',12,-11,128,e.a);
      }else if(e.kind==='sword'){
        c.rotate(e.angle);
+       const width=e.width||BattleSkills.BEAM;
        if(!e.fired){
          const t=e.t/.86;
-         stroke(0,0,{x:1800,y:0},2*BattleSkills.BEAM,'#ffe87730');
+         stroke(0,0,{x:1800,y:0},2*width,'#ffe87730');
          stroke(0,0,{x:1800,y:0},6,'#ffc43d8c');
          circle(0,0,28+58*t,'#fff47366','#fffdbe',5);
          for(let i=0;i<10;i++){
@@ -614,7 +663,7 @@ window.IsleArt=(()=>{
          }
          sprite('sword',12,-67,151,Math.PI/4);
        }else{
-         for(const [w,col] of [[2*BattleSkills.BEAM,'#ff8a2059'],[209,'#ffc92ec0'],[131,'#fff29a'],[62,'#fff']])
+         for(const [w,col] of [[2*width,'#ff8a2059'],[1.45*width,'#ffc92ec0'],[.91*width,'#fff29a'],[.43*width,'#fff']])
             stroke(0,0,{x:1940,y:0},w,col);
          if(!soft)for(let j=0;j<17;j++)sprite('sparkle',(e.t*1370+j*431)%1730,j%2?66:-68,40);
        }
@@ -629,6 +678,11 @@ window.IsleArt=(()=>{
       circle(x,y,65,'#7133534f','#ffdf8f',3);
       if(alert){
         circle(x,y,r,'#ff3b382b','#ff6153',8);circle(x,y,r*(.81+.15*sin(t*12)),null,'#fff7a6',6);
+      }
+      if(v.grab?.radius&&v.grab.t<.53){
+        const f=v.grab.t/.53,rr=v.grab.radius;
+        circle(x,y,rr,'#ff6c211f','#ffe08596',3);
+        if(!soft)circle(x,y,rr*(1-f*f),null,'#fff0a8b0',7*(1-f)+1);
       }
       const wobble=soft?0:sin(t*(alert?31:14));
       sprite('unit',x+(alert?5*wobble:0),y-65-landing-Math.abs(wobble)*12,191,wobble*.09,side>0);
@@ -654,5 +708,5 @@ window.IsleArt=(()=>{
    c.beginPath();c.moveTo(4,-11);c.lineTo(-9,8);c.lineTo(0,8);c.lineTo(-4,21);c.lineTo(12,1);c.lineTo(3,1);
    c.fillStyle='#163780';c.fill();c.restore();
  }
- return {icons,hearts,pic,preload,tools,seal,effects,potion,fallout,terrain,night,blades,shots};
+ return {icons,hearts,pic,preload,tools,seal,poison,effects,potion,fallout,terrain,night,blades,shots};
 })();

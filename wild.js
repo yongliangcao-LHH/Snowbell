@@ -23,7 +23,7 @@ window.WildHunt=(()=>{
  const range=(m,p)=>Math.hypot(m.x-p.x,m.y-p.y);
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function record(m){
-   const {x,y,hp,max,type,fire,scale,tier}=m;return {x,y,hp,max,type,fire,scale,tier};
+   const {x,y,hp,max,type,fire,scale,tier}=m;return {x,y,hp,max,type,fire,scale,tier,...BattleSkills.ailments(m)};
  }
  function valid(m){
    return m&&order.includes(m.type)&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&
@@ -43,6 +43,7 @@ window.WildHunt=(()=>{
    const m={x,y,kind,name,resist:tier?[0,.2,.35,.5,.6][tier]:resist,color,type:id,elite:true,guardian:!!p.room,tier,hp,max:hp,
      r:p.room?88:57,w:p.room?237:154,fire:1.1/frequency(tier),flash:0,phase:0,root:0,slow:0,frozen:0,scale};
    if(saved){
+     BattleSkills.restoreAilments(m,saved);
      Object.assign(m,{x:saved.x,y:saved.y,hp:saved.hp,max:saved.max});
      // Leaving every palace before winning must never lock four tier-one guards.
      if(p.room&&saved.tier!==tier){

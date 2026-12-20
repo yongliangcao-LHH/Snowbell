@@ -16,6 +16,10 @@ window.BattleSkills=(()=>{
  // Internal ranks count upgrades (0..7). Every displayed skill starts at Lv. 1.
  const MAX_RANK=7;
  const rank=a=>Math.min(MAX_RANK,Math.max(0,a));
+ const TALENT_MAX=15;
+ const progress=lv=>Math.max(0,Math.min(1,(lv-1)/(TALENT_MAX-1)));
+ const resist=m=>m.kind==='dragon'?.7:m.elite?Math.min(.6,Math.max(.2,m.resist??.2)):0;
+ const control=(m,key,seconds)=>{m[key]=Math.max(m[key]||0,seconds*(1-resist(m)))};
  const volleys=[2,3,4,5,6,7,8,10];
  const counts={elsa:volleys,asuka:volleys,saber:[2,4,4,6,8,8,10,12],
                ana:[2,3,4,4,5,6,7,8],lan:[1,2,3,4,5,6,8,10]};
@@ -23,7 +27,54 @@ window.BattleSkills=(()=>{
  const bounces=a=>1+Math.floor(rank(a)/3);
  const frostTime=b=>[1,1.5,2,2.5,3,3.5,4,5][rank(b)];
  const frostReach=b=>590+24*rank(b);
- const frostSlow=b=>[.1,.15,.2,.25,.3,.35,.425,.5][rank(b)];
+ const frostSlow=lv=>(20+40*progress(lv))/100;
+ const arrowTime=a=>rank(a)===MAX_RANK?2:1;
+ const poisonRate=lv=>(5+5*progress(lv))/100;
+ // Refresh one timer regardless of how many petals cross the same target.
+ function poison(m,lv){
+   if(m.hp<=0)return;
+   m.poison=5;m.venom=poisonRate(lv);
+ }
+ function tickPoison(m,dt,hit,dragonHP){
+   if(!(m.poison>0)||dt<=0||m.hp<=0)return;
+   const active=Math.min(dt,m.poison);
+   m.poison-=active;
+   if(m.poison<1e-8)m.poison=0;
+   const rate=dragonHP?dragonHP/30:m.elite?m.max/3:m.max;
+   hit(m,rate*m.venom*active,true);
+ }
+ function ailments(m){
+   return {frozen:m.frozen||0,poison:m.poison||0,venom:m.poison>0?m.venom:0};
+ }
+ function restoreAilments(m,saved){
+   const time=t=>Number.isFinite(t)?Math.max(0,Math.min(5,t)):0;
+   m.frozen=time(saved?.frozen);
+   m.poison=Number.isFinite(saved?.venom)?time(saved.poison):0;
+   m.venom=m.poison?Math.max(.05,Math.min(.1,saved.venom)):0;
+ }
+ // The healing petals reach enemies next to the protected hero or crystal.
+ function heartSong(p,origin,group,lv){
+   const reach=143+84*progress(lv);
+   p.magic.push({...point(origin),kind:'ward',color:'#ff739b',life:1.1,t:0,reach});
+   for(const m of group)if(range(origin,m)<=reach+m.r)poison(m,lv);
+ }
+ // Freeze once on entry. Reapplying every frame would cancel boss resistance.
+ // Use the exact overlap with the last frame of the cast for continuous damage.
+ function blizzard(p,origin,b,lv,left=frostTime(b)){
+   const life=frostTime(b);
+   const e={...point(origin),kind:'snow',life,t:life-left,reach:frostReach(b),lv,inside:new WeakSet()};
+   p.magic.push(e);return e;
+ }
+ function frostContact(e,m,dt,hit){
+   if(m.hp<=0)return;
+   const left=e.life-e.t;
+   if(left<=0)return;
+   if((e.x-m.x)**2+(e.y-m.y)**2>(e.reach+m.r)**2){e.inside.delete(m);return}
+   if(!e.inside.has(m)){
+     e.inside.add(m);control(m,'frozen',left);
+   }
+   if(dt>0)hit(m,Math.min(dt,left));
+ }
  const moonTime=b=>[3,3.25,3.5,3.75,4,4.25,4.5,5][rank(b)];
  const orbitRadius=a=>151+7*rank(a);
  const spin=a=>2.39+.18*rank(a);
@@ -111,7 +162,7 @@ window.BattleSkills=(()=>{
  function crosses(a,b,m,width){
    const dx=b.x-a.x,dy=b.y-a.y;
    const u=Math.max(0,Math.min(1,((m.x-a.x)*dx+(m.y-a.y)*dy)/(dx*dx+dy*dy||1)));
-   return Math.hypot(m.x-a.x-u*dx,m.y-a.y-u*dy)<=width+m.r;
+   return (m.x-a.x-u*dx)**2+(m.y-a.y-u*dy)**2<=(width+m.r)**2;
  }
  function light(p,group,a,damage,hit,random=Math.random){
    const n=1+Math.floor(random()*count('lan',a));
@@ -190,7 +241,10 @@ window.BattleSkills=(()=>{
      p.shots.push(shot);
    }
  }
- function advance(p,dt,group,hit,slow){
+ function advance(p,dt,group,hit,anaLv=1){
+   const touch=(b,end)=>{
+     for(const m of group)if(!(m.hp<=0)&&crosses(b,end,m,b.size*.4))poison(m,anaLv);
+   };
    const next=[],old=p.shots;
    for(const b of old){
      if(p.shots!==old)break; // dragon phase change
@@ -210,7 +264,8 @@ window.BattleSkills=(()=>{
      if(!b.to)continue;
      if(b.kind==='bud'){
        const d=Math.min(SPLIT-b.travel,400*dt*speedUp);
-       b.travel+=d;Object.assign(b,polar(b,b.angle,d));
+       const end=polar(b,b.angle,d);
+       touch(b,end);b.travel+=d;Object.assign(b,end);
        if(b.travel<SPLIT-1e-6){next.push(b);continue}
        const pool=p.focusRoses&&b.to===p.boss?[b.to]:[b.to,...group.filter(m=>m!==b.to&&!(m.hp<=0))];
        for(let j=0;j<3;j++){
@@ -225,20 +280,24 @@ window.BattleSkills=(()=>{
      const speed={rocket:579,lance:685,sword:800,rose:606}[b.kind]*speedUp;
      b.angle=direction(b,b.to)+b.side*(b.kind==='rose'?1.13:.36)*Math.max(0,1-3*b.age);
      if(range(b,b.to)>speed*dt+b.to.r+5){
-       Object.assign(b,polar(b,b.angle,speed*dt));next.push(b);continue;
+       const end=polar(b,b.angle,speed*dt);
+       if(b.kind==='rose')touch(b,end);
+       Object.assign(b,end);next.push(b);continue;
      }
      const direct=b.to;
+     if(b.kind==='rose')touch(b,direct);
+     if(b.kind==='lance')control(direct,'frozen',arrowTime(b.rank));
      hit(direct,b.damage,b.kind,b);
      const radius=b.kind==='rocket'?ROCKET+4*(b.rank||0):b.kind==='lance'?71+2*(b.rank||0):0;
-     if(b.kind==='lance')slow(direct);
      if(!radius)continue;
      p.magic.push({kind:b.kind==='rocket'?'burst':'chill',...point(direct),reach:radius,life:.42,t:0});
      for(const m of group)if(m!==direct&&!(m.hp<=0)&&range(m,direct)<=radius+m.r){
-       if(b.kind==='lance')slow(m);
+       if(b.kind==='lance')control(m,'frozen',arrowTime(b.rank));
        hit(m,b.damage*(b.kind==='rocket'?.65:.5),'splash');
      }
    }
    if(p.shots===old)p.shots=next;
  }
- return {WAVE_TIME,EXPOSURE,shockwave,detonate,fallout,restoreFallout,irradiate,heartIcon,names,MAX_RANK,rank,xpCost,frostReach,frostSlow,orbitRadius,spin,ward,absorb,waveRadius,ripple,ISLE_HIT,TOWER_HIT,WARD_CD,ORBIT,PAIR,BEAM,ROCKET,SPLIT,base,interval,count,bounces,frostTime,moonTime,power,crosses,light,orbit,cast,advance};
+ return {TALENT_MAX,progress,resist,control,arrowTime,blizzard,frostContact,poisonRate,poison,tickPoison,ailments,restoreAilments,heartSong,
+   WAVE_TIME,EXPOSURE,shockwave,detonate,fallout,restoreFallout,irradiate,heartIcon,names,MAX_RANK,rank,xpCost,frostReach,frostSlow,orbitRadius,spin,ward,absorb,waveRadius,ripple,ISLE_HIT,TOWER_HIT,WARD_CD,ORBIT,PAIR,BEAM,ROCKET,SPLIT,base,interval,count,bounces,frostTime,moonTime,power,crosses,light,orbit,cast,advance};
 })();

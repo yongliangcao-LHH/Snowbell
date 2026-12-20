@@ -37,7 +37,7 @@ window.SkyDragon=(()=>{
      if(rising){rebirth(r);r.life=r.maxLife;say('The dragon is back!')}
      p.pattern=0;p.fire=1.15/frequency(r);p.bad=[];p.warnings=[];p.spawn=2;p.hit=2;
      p.shots=[];p.call=null;p.chill=0;p.hud='';
-     Object.assign(p.boss,{frozen:0,root:0,slow:0,iceSlow:0,gravity:null,drift:null});
+     Object.assign(p.boss,{frozen:0,poison:0,venom:0,root:0,slow:0,iceSlow:0,gravity:null,drift:null});
      sfx('roar');
    }
  }

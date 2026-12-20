@@ -95,4 +95,32 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await E('select("asuka",true);tap("spell1");step(24);tap("pause")');
  await check('slot().live.clouds[0].hp===748.5&&slot().powers.unit.spent[-1]===11.5');
  console.log('Unit-02: grab normal cloud, bite witch for a quarter of the explosion OK');
+ // An enemy that did not exist yet when Deep Frost was cast.
+ await E('select("elsa");tap("spell1");step(34);tap("pause")');
+ const spawn=await E('slot().live.clouds.find(c=>c.index===7)');
+ assert.ok(spawn&&spawn.frozen>3&&spawn.travel===0);
+ await E('tap("resume");step();step(7)');await pic('td-storm');
+ await E('tap("pause")');
+ const next=await E('slot().live.clouds.find(c=>c.index===7)');
+ assert.ok(next.hp<spawn.hp&&next.frozen<spawn.frozen&&next.travel===0);
+ await E('tap("resume");resumeSave();step(40);tap("pause")');
+ await check('slot().live.clouds.find(c=>c.index===7).travel===0&&slot().ice>0');
+ await E('select("ana");tap("spell0");step(33)');
+ await check('document.querySelectorAll(".td-poison").length>0');
+ await pic('td-poison');await E('resumeSave();step(9);tap("pause")');
+ await check('slot().live.clouds.some(c=>c.poison>0&&c.venom===.1)');
+ await E(`select('asuka');Guard.stop();
+   Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,towers:Array(6).fill(null),
+     powers:{hero:'asuka',unit:{t:2,x:955,y:403,reach:409,delay:0}},
+     live:{spawn:6,timer:3,clouds:[650,665,691,798,798,350].map((travel,index)=>({index,travel,hp:200}))}});
+   tap('resume');step();step(4);tap('pause')`);
+ const gather=await E('slot()');
+ assert.equal(gather.coins,26);
+ assert.equal(gather.powers.unit.grab.radius,151);
+ assert.equal(gather.powers.unit.grab.others.length,3);
+ assert.deepEqual(gather.live.clouds.map(m=>m.index),[2,5]);
+ await E('tap("resume");step()');await pic('td-feast');await E('resumeSave();step(7);tap("pause")');
+ assert.deepEqual(await E('slot().live.clouds.map(m=>m.index)'),[2,5]);
+ assert.equal(await E('slot().coins'),26);
+ console.log('Tower storm, frozen arrivals, poisoned flowers, simultaneous bites and reloads OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

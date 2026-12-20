@@ -53,19 +53,19 @@ assert.equal(s.orbitRadius(8),s.orbitRadius(7));
  }
  assert.equal(far.hp,9920);assert.equal(outside.hp,10000);
 }
-assert.equal(powers.danceTime(1),4);assert.equal(powers.danceTime(8),10);assert.equal(powers.danceTime(99),10);
+assert.equal(powers.danceTime(1),4);assert.equal(powers.danceTime(8),7);assert.equal(powers.danceTime(15),10);assert.equal(powers.danceTime(99),10);
 for(const fps of [15,60,120]){
  const mob=monster(400),boss=monster(420,450,{elite:true,resist:.4}),dragon=monster(430,450,{kind:'dragon'});
  const elsa={x:400,y:450},p={spirits:{elsa},foes:[mob,boss],boss:dragon,iceTrail:[]};
- const r={maxLife:10000,ranks:{elsa:[0,7]}};
+ const r={maxLife:10000,ranks:{elsa:[7,7]}};
  const tick=()=>powers.iceField(p,r,1/fps,(m,n)=>m.hp-=n);
  for(let i=0;i<fps;i++){elsa.x=i%2?400:500;tick()}
  assert.deepEqual([mob,boss,dragon].map(m=>Math.round(10000-m.hp)),[300,100,10]);
- close(mob.iceSlow,.5);close(boss.iceSlow,.3);close(dragon.iceSlow,.15);
+ close(mob.iceSlow,.6);close(boss.iceSlow,.36);close(dragon.iceSlow,.18);
  assert.equal(p.iceTrail[0].radius,s.frostReach(7)/2);
  elsa.x=1350;
  for(let j=0;j<5*fps-1;j++)tick();
- close(mob.iceSlow,.5);
+ close(mob.iceSlow,.6);
  tick();tick();assert.equal(mob.iceSlow,0);
  const hp=mob.hp;
  for(let j=0;j<fps;j++)tick();

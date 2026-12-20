@@ -3,6 +3,7 @@
 window.IslePowers=(()=>{
  const names={elsa:'Ice Spires',asuka:'Self-Destruct',ana:'Rose Storm',saber:'Excalibur',lan:'Sword Dance'};
  const PERIOD=25,REBUILD=15,ULTIMATE=120;
+ const distance2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
  const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const spot=p=>({x:p.x,y:p.y});
@@ -11,14 +12,18 @@ window.IslePowers=(()=>{
  const visible=(p,m)=>inArea(p.cam,m);
  const targets=(p,area=p.cam)=>[...alive(p),...(p.boss?[p.boss]:[])].filter(m=>inArea(area,m));
  const level=(r,id)=>1+r.ranks[id][0]+r.ranks[id][1]+(r.bonus?.[id]||0);
- const talentRank=lv=>BattleSkills.rank(lv-1);
- const danceTime=lv=>4+6*talentRank(lv)/7;
+ const {progress,resist,control,count,frostTime,moonTime}=BattleSkills;
+ const danceTime=lv=>4+6*progress(lv);
+ const windCount=lv=>1+Math.floor(7*progress(lv));
+ const windRoot=lv=>1.65+.7*progress(lv);
+ const windPush=lv=>106+40*progress(lv);
+ const beamWidth=lv=>BattleSkills.BEAM+36*progress(lv);
+ const blastRange=lv=>313+96*progress(lv);
+ const spikeFreeze=lv=>1.6+1.68*progress(lv);
+ const biteRadius=BattleSkills.orbitRadius(0);
  // Single-target budgets. Every source uses the same personal level curve.
  const scale=lv=>1+.085*Math.min(15,lv-1)+.12*Math.sqrt(Math.max(0,lv-16));
  const blast=lv=>68*scale(lv);
- const resist=m=>m.kind==='dragon' ? .7 : m.elite?clamp(m.resist??.2,.2,.6):0;
- const control=(m,key,seconds)=>{m[key]=Math.max(m[key]||0,seconds*(1-resist(m)))};
- const {count,frostTime,moonTime}=BattleSkills;
  function secondary(id,b){
    const v=BattleSkills.rank(b);
    return ({elsa:[14,13.75,13.5,13.25,13,12.75,12.5,12][v],
@@ -55,14 +60,19 @@ window.IslePowers=(()=>{
      p.iceTrail.push({...spot(elsa),age:0,radius});
    }else if(moved<=.01)latest.age=0;
    // The exact footprint at the moving hero's feet covers sub-sample movement.
-   const all=alive(p);
-   if(p.boss)all.push(p.boss);
-   for(const m of all){
+   const slow=BattleSkills.frostSlow(level(r,'elsa'));
+   for(let i=p.foes.length-1;i>=-1;i--){
+     const m=i<0?p.boss:p.foes[i];
+     if(!m||m.hp<=0)continue;
      m.iceSlow=0;
-     const onIce=dist(m,elsa)<=radius+m.r||p.iceTrail.some(q=>
-       q.age<=5&&(m.x-q.x)**2+(m.y-q.y)**2<=(q.radius+m.r)**2);
+     let onIce=distance2(m,elsa)<=(radius+m.r)**2;
+     for(let j=p.iceTrail.length-1;!onIce&&j>=0;j--){
+       const q=p.iceTrail[j];
+       if(q.age>5)break;
+       onIce=distance2(m,q)<=(q.radius+m.r)**2;
+     }
      if(!onIce)continue;
-     m.iceSlow=BattleSkills.frostSlow(b)*(1-resist(m));
+     m.iceSlow=slow*(1-resist(m));
      const perSecond=m===p.boss?r.maxLife*.001:m.max*(m.elite?.01:.03);
      if(perSecond>0&&dt>0)hit(m,perSecond*dt,true);
    }
@@ -83,9 +93,9 @@ window.IslePowers=(()=>{
    m.x=clamp(m.x+Math.cos(a)*d,box.left,box.right);
    m.y=clamp(m.y+Math.sin(a)*d,box.top,box.bottom);
  }
- function beamHits(a,o,m){
+ function beamHits(a,o,m,width){
    const x=m.x-o.x,y=m.y-o.y;
-   return x*Math.cos(a)+y*Math.sin(a)>=-m.r&&Math.abs(x*Math.sin(a)-y*Math.cos(a))<=m.r+BattleSkills.BEAM;
+   return x*Math.cos(a)+y*Math.sin(a)>=-m.r&&Math.abs(x*Math.sin(a)-y*Math.cos(a))<=m.r+width;
  }
  function build(p){
    p.machine={...spot(p),lock:null,delay:.25,trail:[],side:1,t:0,alert:false};
@@ -101,37 +111,57 @@ window.IslePowers=(()=>{
  }
  function pursue(p,b,remaining,lv,dt,hit,canBite=()=>true){
    const u=p.machine;
-   u.t+=dt;u.delay-=dt;u.alert=remaining<=1.2;u.reach=313+96*talentRank(lv)/7;
-   const group=targets(p).filter(m=>u.alert||canBite(m));
+   u.t+=dt;u.delay-=dt;u.alert=remaining<=1.2;u.reach=blastRange(lv);
    const edible=m=>!m.elite&&m!==p.boss;
    if(u.grab){
      u.grab.t+=dt;
      if(u.grab.t<.72&&!u.alert){keepInView(p,u);return}
      u.grab=null;
    }
+   const feast=BattleSkills.rank(b)===BattleSkills.MAX_RANK;
+   const group=targets(p).filter(m=>u.alert||canBite(m));
    if(!group.length)u.alert=false;
    if(u.alert){
      if(p.boss)u.lock=p.boss;
      else if(!u.lock||!group.includes(u.lock)||!u.aimed){
        u.aimed=true;
-       const score=m=>group.reduce((s,n)=>s+(dist(m,n)<u.reach?(n.elite?4:1):0),0);
-       u.lock=group.sort((a,b)=>score(b)-score(a))[0];
+       let best=-1;
+       for(const m of group){
+         let score=0;
+         for(const n of group)if(distance2(m,n)<u.reach**2)score+=n.elite?4:1;
+         if(score>best){best=score;u.lock=m}
+       }
      }
-   }else if(!u.lock||!group.includes(u.lock)){
-     const score=m=>dist(m,u)+(edible(m)?0:310);
-     u.lock=group.sort((a,b)=>score(a)-score(b))[0];
+   }else if(!u.lock||!group.includes(u.lock)||feast){
+     let best=Infinity;u.lock=null;
+     for(const m of group){
+       const score=dist(m,u)+(edible(m)?0:310);
+       if(score<best){best=score;u.lock=m}
+     }
    }
    const q=u.lock||{x:p.x+144,y:p.y-87},d=dist(u,q)||1;
-   const move=Math.min(Math.max(0,1-(u.lock&&!u.alert?q.r+42:0)/d),dt*(u.alert?1570:893+55*b)/d);
+   const sweeping=feast&&u.lock&&edible(q)&&!u.alert;
+   const stop=sweeping&&d<=biteRadius&&u.delay<=0?d:u.lock&&!u.alert?q.r+42:0;
+   const move=Math.min(Math.max(0,1-stop/d),dt*(u.alert?1570:893+55*b)/d);
    if(d>8)u.side=q.x>u.x?1:-1;
    if(!data.reduced){u.trail.unshift(spot(u));u.trail.length=Math.min(6,u.trail.length)}
    u.x+=(q.x-u.x)*move;u.y+=(q.y-u.y)*move;
    keepInView(p,u);
-   if(u.lock&&u.delay<=0&&!u.alert&&dist(u,q)<q.r+63){
+   if(u.lock&&u.delay<=0&&!u.alert&&dist(u,q)<=(sweeping?biteRadius+1e-6:q.r+63)){
      const food=edible(q);
-     u.grab={...spot(q),t:0,foe:food?q.kind:null,width:q.w||82};
-     if(food)hit(q,q.hp);
-     else hit(q,blast(lv)/4);
+     const grab=m=>({...spot(m),foe:edible(m)?m.kind:null,width:m.w||82});
+     const g=u.grab={...grab(q),t:0};
+     hit(q,food?q.hp:blast(lv)/4,g);
+     if(sweeping){
+       // Use the unit's position at the bite. Every victim contributes a
+       // separate lift animation, but the whole group shares one recovery.
+       g.radius=biteRadius;g.others=[];
+       for(const m of p.foes){
+         if(m===q||m.hp<=0||!edible(m)||distance2(u,m)>(biteRadius+1e-6)**2||!canBite(m))continue;
+         const item=grab(m);
+         hit(m,m.hp,item);g.others.push(item);
+       }
+     }
      sfx('pop');
      u.delay=food?1.55-b*.11:3.5-b*.14;u.lock=null;
    }
@@ -144,13 +174,13 @@ window.IslePowers=(()=>{
      r.ward=BattleSkills.ward(b,BattleSkills.ISLE_HIT);effect(p,'ward',p,1.1,{color:'#ffdb68'});sfx('save');
    }else if(id==='ana'){
      if(r.hp>=6)return false;
-     r.hp=Math.min(6,r.hp+1);effect(p,'ward',p,1.1,{color:'#ff739b'});sfx('heart');
+     r.hp=Math.min(6,r.hp+1);
+     BattleSkills.heartSong(p,p,[...p.foes,...(p.boss?[p.boss]:[])],level(r,id));sfx('heart');
    }else if(id==='elsa'){
-     const origin=p.spirits.elsa||p,reach=BattleSkills.frostReach(b),group=targets(p).filter(m=>dist(origin,m)<=reach+m.r);
-     if(!group.length)return false;
-     const life=frostTime(b);
-     for(const m of group)control(m,'frozen',life);
-     effect(p,'snow',origin,life,{reach});sfx('freeze');
+     const origin=p.spirits.elsa||p,reach=BattleSkills.frostReach(b);
+     const inside=m=>distance2(origin,m)<=(reach+m.r)**2;
+     if(!(p.boss&&inside(p.boss))&&!p.foes.some(m=>m.hp>0&&inside(m)))return false;
+     BattleSkills.blizzard(p,origin,b,level(r,id));sfx('freeze');
      announce(p,id,'Deep Frost');
    }else{
      // Snapshot once. New spawns never join an existing moon.
@@ -178,7 +208,7 @@ window.IslePowers=(()=>{
        spikes.push({x:88+200*i+52*Math.sin(seed),y:204+159*j+51*Math.sin(seed*1.73),seed});
      }
      // effect copies the cast viewport. Both the roots and the hit area stay there.
-     effect(p,'spikes',p.cam,1.72,{spikes,k,freeze:1.6+.24*talentRank(lv)});
+     effect(p,'spikes',p.cam,1.72,{spikes,k,freeze:spikeFreeze(lv)});
      sfx('freeze');
    }else if(id==='asuka'){
      const unit=p.machine;
@@ -187,21 +217,22 @@ window.IslePowers=(()=>{
      for(const m of [...alive(p),...(p.boss?[p.boss]:[])])if(dist(unit,m)<=unit.reach+m.r)hit(m,blast(lv));
      sfx('detonate');
    }else if(id==='ana'){
-     const number=Math.min(8,lv),spent=new Map(),bounds=spot(p.cam);
+     const number=windCount(lv),spent=new Map(),bounds=spot(p.cam);
      const sorted=group.sort((a,b)=>a===p.boss?-1:b===p.boss?1:dist(u,a)-dist(u,b));
      for(let i=0;i<number;i++){
        const q=sorted[i%sorted.length],a=Math.atan2(q.y-u.y,q.x-u.x)+.32*Math.floor(i/sorted.length);
-       effect(p,'roseWind',u,4.6,{a,spent,k,bounds,index:i,direction:i%2?1:-1,seen:new Set()});
+       effect(p,'roseWind',u,4.6,{a,spent,k,lv,bounds,index:i,direction:i%2?1:-1,seen:new Set()});
      }
      sfx('heart');
    }else if(id==='saber'){
+     const width=beamWidth(lv);
      let best=-1,angle=0;
      for(const m of group){
        const a=Math.atan2(m.y-u.y,m.x-u.x);
-       const count=group.reduce((n,f)=>n+(beamHits(a,u,f)?f===p.boss?100:f.elite?3:1:0),0);
+       const count=group.reduce((n,f)=>n+(beamHits(a,u,f,width)?f===p.boss?100:f.elite?3:1:0),0);
        if(count>best){best=count;angle=a}
      }
-     effect(p,'sword',u,1.6,{angle,k});sfx('note');
+     effect(p,'sword',u,1.6,{angle,k,width});sfx('note');
    }else{
      const life=danceTime(lv);
      p.dancer=effect(p,'dance',u,life,{lv,next:0,index:0,sky:spot(p.cam)});
@@ -241,17 +272,26 @@ window.IslePowers=(()=>{
    effect(p,'slash',m,.32,{from,to:spot(e),a});
    e.last=m;e.index++;
    // Preserve the damage order of complete single-target talent casts.
-   const perStrike=(2+.03*talentRank(e.lv))*scale(e.lv)/scale(Math.min(8,e.lv));
+   const perStrike=(2+.9*progress(e.lv))*scale(e.lv)/scale(Math.min(BattleSkills.TALENT_MAX,e.lv));
    for(const foe of pool)if(foe===m||BattleSkills.crosses(from,e,foe,21))hit(foe,perStrike);
    if(e.index%3===1)sfx('bolt');
  }
+ function snow(p,e,dt,hit){
+   const origin=p.spirits.elsa||p;
+   e.x=origin.x;e.y=origin.y;
+   const dps=5*scale(e.lv);
+   const chill=(m,time)=>hit(m,dps*time,true);
+   for(const m of p.foes)BattleSkills.frostContact(e,m,dt,chill);
+   if(p.boss)BattleSkills.frostContact(e,p.boss,dt,chill);
+ }
  function advance(p,e,dt,hit){
+   if(e.kind==='snow')snow(p,e,dt,hit);
    const prev=e.t;
    e.t+=dt;
    const active=Math.min(e.life,e.t)-prev;
    if(e.kind==='sword'&&!e.fired&&e.t>=.86){
      e.fired=true;sfx('cast');
-     for(const m of [...alive(p),...(p.boss?[p.boss]:[])])if(beamHits(e.angle,e,m))hit(m,94*e.k);
+     for(const m of [...alive(p),...(p.boss?[p.boss]:[])])if(beamHits(e.angle,e,m,e.width))hit(m,94*e.k);
    }else if(e.kind==='spikes'&&!e.fired&&e.t>=.35){
      e.fired=true;
      for(const m of targets(p,e)){
@@ -260,10 +300,15 @@ window.IslePowers=(()=>{
      }
      p.bad=p.bad.filter(b=>!inArea(e,b));
    }else if(e.kind==='roseWind'){
+     const from=spot(e);
      moveWind(p,e,active);
-     for(const m of targets(p,e.bounds))if(!e.seen.has(m)&&dist(e,m)<85+m.r){
-       e.seen.add(m);control(m,'root',2.35);
-       if(!e.spent.has(m))push(p,m,146);
+     for(let i=p.foes.length-1;i>=-1;i--){
+       const m=i<0?p.boss:p.foes[i];
+       if(!m||m.hp<=0||!inArea(e.bounds,m)||!BattleSkills.crosses(from,e,m,85))continue;
+       BattleSkills.poison(m,e.lv);
+       if(e.seen.has(m))continue;
+       e.seen.add(m);control(m,'root',windRoot(e.lv));
+       if(!e.spent.has(m))push(p,m,windPush(e.lv));
        boundedHit(e,m,37*e.k,54*e.k,hit);
      }
    }else if(e.kind==='moon'){
@@ -287,7 +332,12 @@ window.IslePowers=(()=>{
  function step(p,r,dt,hit){
    // The dragon has two complete health bars. Reward surviving between long
    // cooldowns without raising the damage of automatic projectiles.
-   const impact=(m,n)=>hit(m,n*(m===p.boss?[4,3.5,3,2.5,2][r.party.length-1]:1));
+   const partyFactor=[4,3.5,3,2.5,2][r.party.length-1];
+   const impact=(m,n,quiet)=>hit(m,n*(m===p.boss?partyFactor:1),quiet===true);
+   if(r.party.includes('ana')){
+     for(const m of p.foes)BattleSkills.tickPoison(m,dt,hit);
+     if(p.boss)BattleSkills.tickPoison(p.boss,dt,hit,r.maxLife);
+   }
    p.protect-=dt;p.shatter-=dt;p.chill-=dt;
    if(p.call){
      for(const label of p.call)label.time-=dt;
@@ -323,6 +373,6 @@ window.IslePowers=(()=>{
    }
    p.magic=p.magic.filter(e=>e.t<e.life);
  }
- return {init,join,step,iceField,danceTime,pursue,thaw,push,level,control,resist,secondary,blast,scale,count,visible,
+ return {init,join,step,iceField,danceTime,windCount,windRoot,windPush,beamWidth,blastRange,spikeFreeze,biteRadius,pursue,thaw,push,level,control,resist,secondary,blast,scale,count,visible,
    frostTime,moonTime,names,PERIOD,REBUILD,ULTIMATE};
 })();

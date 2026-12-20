@@ -162,4 +162,51 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.ok(delta>.1&&Math.abs(td2.hearts-td1.hearts+.03*delta)<1e-6);
  assert.ok(Math.abs(td1.live.clouds[0].hp-td2.live.clouds[0].hp-760*.05*delta)<1e-6);
  console.log('Tower detonation, independent fallout on the witch and crystal, and partial hearts on reload passed');
+ // Pin a moving storm to Elsa's actual formation position. Ice Spires were
+ // checked above against the camera, so the two rules cannot be interchanged.
+ await load('elsa',[7,7],{second:{elsa:0},elites:[{x:3840,y:2540,hp:4000,max:4000,type:'mage',fire:3,scale:1}]});
+ await E(`
+   const observe=IsleArt.terrain;
+   window.stormPath=[];
+   IsleArt.terrain=p=>{
+     const e=p.magic.find(v=>v.kind==='snow');
+     if(e)stormPath.push([e.x,e.y,p.spirits.elsa.x,p.spirits.elsa.y]);
+     observe(p);
+   };
+   frame(3);press('d-guide0');frame(24);
+ `);
+ const pathLog=await E('stormPath');
+ assert.ok(pathLog.length>20&&Math.abs(pathLog.at(-1)[0]-pathLog[0][0])>300);
+ assert.ok(pathLog.every(([x,y,a,b])=>x===a&&y===b));
+ await pic('blizzard');
+ await E('press("d-pause")');
+ const snow=await E('state().snow');
+ assert.ok(snow.left>3&&snow.left<4);
+ await E('press("map")');await parent();await E('press("d-begin")');
+ assert.deepEqual(await E('state().snow'),snow);
+ await E('frame(8);press("d-pause")');
+ assert.ok(Math.abs(await E('state().snow.left')-snow.left+.35)<1e-6);
+ await load('ana',[7,7],{clocks:{ana:1.6},elites:[
+   {x:3940,y:2505,hp:5000,max:5000,type:'briar',fire:4,scale:1},
+   {x:2940,y:2770,hp:5000,max:5000,type:'hawk',fire:4,scale:1}]});
+ await E('frame(29)');await pic('petals');
+ await E('frame(20)');await pic('poison');
+ await E('press("d-pause")');
+ const toxic=await E('state().elites');
+ assert.ok(toxic.length===2&&toxic.every(m=>m.venom===.1&&m.poison>2&&m.hp<m.max));
+ await E('press("map")');await parent();await E('press("d-begin")');
+ assert.deepEqual(await E('state().elites.map(m=>m.poison)'),toxic.map(m=>m.poison));
+ await load('ana',[7,7],{battle:true,x:3456,y:955.5,life:7250,maxLife:7250});
+ await E('frame(44);press("d-pause")');
+ const dragon=await E('state()');
+ assert.ok(dragon.arena.ailments.poison>3&&dragon.arena.ailments.venom===.1);
+ await E('press("map")');await parent();await E('press("d-begin")');
+ assert.equal(await E('state().life'),dragon.life);
+ assert.deepEqual(await E('state().arena.ailments'),dragon.arena.ailments);
+ await load('ana',[7,7],{party:['ana','elsa','saber','lan','asuka'],
+   ranks:Object.fromEntries(['ana','elsa','saber','lan','asuka'].map(id=>[id,[7,7]]))});
+ await E('frame(6);press("d-pause")');
+ await check('document.querySelector(".di-list").textContent.includes("Poison 10%")&&document.querySelector(".di-list").textContent.includes("Ice −60%")');
+ await pic('talents');
+ console.log('Moving storm, poison persistence on wardens and dragon, fractional HP and Lv. 15 stats passed');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

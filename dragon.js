@@ -9,13 +9,14 @@ window.Dragon=(()=>{
  function upgradeText(id,i,rank){
    if(!i){
      const n=BattleSkills.count(id,rank);
+     if(id==='elsa')return n+' arrows · Ice '+BattleSkills.arrowTime(rank)+'s';
      if(id==='lan')return '1–'+n+' rays · '+BattleSkills.bounces(rank)+' hops';
      if(id==='saber')return n+' blades · R '+BattleSkills.orbitRadius(rank);
      return n+' '+({saber:'blades',elsa:'arrows',asuka:'rockets',ana:'flowers'})[id]+' · ATK ↑';
    }
    if(id==='saber')return (1+rank)+' hits · '+(1+rank)*BattleSkills.ISLE_HIT+' HP';
    const cd=IslePowers.secondary(id,rank);
-   return ({elsa:'Freeze '+IslePowers.frostTime(rank)+'s',asuka:'Faster bites',lan:'Pull '+IslePowers.moonTime(rank)+'s',
+   return ({elsa:'Freeze '+IslePowers.frostTime(rank)+'s',asuka:rank===BattleSkills.MAX_RANK?'Group bite · R '+IslePowers.biteRadius:'Faster bites',lan:'Pull '+IslePowers.moonTime(rank)+'s',
       ana:'Heal · '+cd+'s'})[id];
  }
 
@@ -114,7 +115,7 @@ window.Dragon=(()=>{
       !p.party.every(Team.valid)||new Set(p.party).size!==p.party.length||
       !valid(p.stars,1000)||!valid(p.total,Number.MAX_SAFE_INTEGER)||!valid(p.crowns,Number.MAX_SAFE_INTEGER)||
       !onMap(p.x,p.y)||!['play','gate','palace','meet','choice','retry'].includes(p.phase)||
-      !valid(p.maxLife,SkyDragon.maximum)||!valid(p.life,p.maxLife)||typeof p.battle!=='boolean'||
+      !valid(p.maxLife,SkyDragon.maximum)||!Number.isFinite(p.life)||p.life<0||p.life>p.maxLife||typeof p.battle!=='boolean'||
       p.battle&&(!p.maxLife||!island.near(p,island.gate))||
       p.phase==='gate'&&(!island.near(p,island.gate)||p.battle)||
       p.room&&(p.battle||p.party.includes(p.room)||p.rescued.includes(p.room)||!['play','retry'].includes(p.phase)||
@@ -157,15 +158,18 @@ window.Dragon=(()=>{
    const wave=p.magic.find(e=>e.kind==='ripple');
    const pulse=wave?{area:wave.area,x:wave.x,y:wave.y,t:wave.t,damage:wave.damage,
       eliteHits:p.foes.filter(m=>m.elite&&m.hp>0).map(m=>wave.seen.has(m)),dragonHit:wave.seen.has(p.boss)}:null;
-   const record={surface,pulse,fallout:BattleSkills.fallout(p),x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
+   const storm=p.magic.find(e=>e.kind==='snow');
+   const snow=storm?{left:storm.life-storm.t,dragonInside:storm.inside.has(p.boss),
+      touched:p.foes.filter(m=>m.elite&&m.hp>0).map(m=>storm.inside.has(m))}:null;
+   const record={surface,pulse,snow,ailments:p.boss&&BattleSkills.ailments(p.boss),fallout:BattleSkills.fallout(p),x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
       elites,gems,wardenIn:p.wardenIn,spawn:p.spawn,cleared:!!p.room&&p.guardian?.hp<=0};
    if(p.boss)run.arena=record;
    else if(p.room)run.rooms[p.room]=record;
    else{
       run.x=p.x;run.y=p.y;run.nav=p.nav;run.wardenIn=p.wardenIn;
-      run.elites=elites;run.gems=gems;run.surface=surface;run.pulse=pulse;run.fallout=record.fallout;
+      run.elites=elites;run.gems=gems;run.surface=surface;run.pulse=pulse;run.snow=snow;run.fallout=record.fallout;
    }
-   cache={...run,life:Math.ceil(run.life),charge:run.charge};
+   cache={...run};
    SnowSave.write(KEY,cache);
  }
  function stop(){
@@ -277,6 +281,14 @@ window.Dragon=(()=>{
        q.age>=0&&q.age<6&&q.radius>0&&q.radius<=379).slice(-120).map(q=>({...q}));
    }
    if(team().includes('asuka'))BattleSkills.restoreFallout(scene,ground?.fallout);
+   if(scene.boss)BattleSkills.restoreAilments(scene.boss,arena?.ailments);
+   const snow=ground?.snow;
+   if(team().includes('elsa')&&Number.isFinite(snow?.left)&&snow.left>0){
+     const b=run.ranks.elsa[1],left=Math.min(BattleSkills.frostTime(b),snow.left);
+     const e=BattleSkills.blizzard(scene,scene,b,IslePowers.level(run,'elsa'),left);
+     scene.foes.forEach((m,i)=>{if(snow.touched?.[i])e.inside.add(m)});
+     if(scene.boss&&snow.dragonInside)e.inside.add(scene.boss);
+   }
    const pulse=ground?.pulse;
    if(team().includes('saber')&&pulse&&[pulse.x,pulse.y,pulse.t,pulse.damage].every(Number.isFinite)&&
       pulse.t>=0&&pulse.t<BattleSkills.WAVE_TIME&&pulse.damage>0&&pulse.damage<=80){
@@ -293,7 +305,10 @@ window.Dragon=(()=>{
    const c=$('#di-stage');scene.ctx=SnowDisplay.canvas(c);
    controls(c);
    if(!fixed)island.mount(scene,run);
-   squad();hud();audio.dragon(boss?2:1);
+   squad();
+   const storm=scene.magic.find(e=>e.kind==='snow');
+   if(storm)Object.assign(storm,scene.spirits.elsa);
+   hud();audio.dragon(boss?2:1);
    if(boss&&run.life===0)return victory();
    if(run.phase==='choice')showUpgrade();
    else if(run.phase==='retry')lose();
@@ -386,7 +401,12 @@ window.Dragon=(()=>{
    }
    p.foes=p.foes.filter(m=>m.hp>0);p.spawn=1.6;
    if(p.boss){damage(p.boss,Math.floor(run.maxLife*ult[id][0]/100));p.fire=Math.max(p.fire,1.4)}
-   if(id==='ana')run.hp=MAX;
+   if(id==='ana'){
+      run.hp=MAX;
+      const lv=IslePowers.level(run,id);
+      for(const m of p.foes)BattleSkills.poison(m,lv);
+      if(p.boss&&!run.shift)BattleSkills.poison(p.boss,lv);
+   }
    if(id==='saber')run.shield=Math.min(3,run.shield+2);
    if(id==='lan')p.protect=Math.max(5,p.protect);
    if(id==='elsa'&&(!p.boss||!run.shift)){p.chill=p.boss?5*(1-IslePowers.resist(p.boss)):0;p.spawn=4}
@@ -536,7 +556,7 @@ window.Dragon=(()=>{
     scene.mode='choice';run.phase='choice';scene.preview=false;save();
     const next=IslePowers.level(run,id)+1;
     let body=txt('Choose a power',450,52,700,104,60,'banner')+
-     txt(IslePowers.names[id]+'  ·  '+(next>=8?'8 MAX':'Lv. '+next),497,169,606,68,39,'banner')+
+     txt(IslePowers.names[id]+'  ·  '+(next>=BattleSkills.TALENT_MAX?'15 MAX':'Lv. '+next),497,169,606,68,39,'banner')+
      Team.actor(id,300,805,512,'enter')+txt(Team.name(id)+' · Lv. '+next,113,830,374,85,40,'banner');
     Team.skills(id).forEach((name,i)=>{
       const kind=icons[id][i];
@@ -582,12 +602,15 @@ window.Dragon=(()=>{
       const [a,b]=run.ranks[id],lv=IslePowers.level(run,id);
       const status=id==='asuka'&&scene.machine?'Active':id==='saber'&&run.ward?
         (run.ward.limit-run.ward.absorbed)+' HP':timer(run.second[id]);
+      const passive=id==='elsa'?'Ice −'+Math.round(BattleSkills.frostSlow(lv)*100)+'%':
+        id==='ana'?'Poison '+Number((BattleSkills.poisonRate(lv)*100).toFixed(1))+'%':
+        id==='lan'?Number(IslePowers.danceTime(lv).toFixed(1))+'s dance':id==='saber'?'Width '+Math.round(2*IslePowers.beamWidth(lv)):'Blast '+Math.round(IslePowers.blastRange(lv));
       const skill=n=>n===BattleSkills.MAX_RANK?'8 MAX':'Lv. '+(n+1);
       return '<div class="di-line" style="--tint:'+Team.color(id)+'">'+
         '<span>'+Team.face(id)+'</span><div>'+Team.name(id)+'<small>Lv. '+lv+'</small></div>'+
         '<div>'+Team.skills(id)[0]+'<small>'+skill(a)+'</small></div>'+
         '<div>'+Team.skills(id)[1]+'<small>'+skill(b)+' · '+status+'</small></div>'+
-        '<div>'+IslePowers.names[id]+'<small>'+timer(run.clocks[id])+(id==='lan'?' · '+Number(IslePowers.danceTime(lv).toFixed(1))+'s dance':id==='elsa'?' · Ice Trail':'')+'</small></div></div>';
+        '<div>'+IslePowers.names[id]+'<small>'+timer(run.clocks[id])+' · '+passive+'</small></div></div>';
    }).join('');
    panel(at('',156,y,1288,h,'di-panel')+txt('Paused',550,y+20,500,80,64,'di-text')+
      at('<div class="di-line di-head"><i></i><div>Hero</div><div>Attack</div><div>Skill</div><div>Talent · 25s</div></div>'+rows,
@@ -780,8 +803,11 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
         if((m.fire-=dt)<=0){fireball(m,turn(m,p),174,20);m.fire=3.75}
       }else approach(m,p,speed*dt);
       for(let j=0;j<i;j++){
-         const u=p.foes[j],gap=dist(m,u),min=m.r+u.r;
-         if(gap<min&&gap>.1){
+         const u=p.foes[j],min=m.r+u.r,dx=m.x-u.x,dy=m.y-u.y;
+         if(Math.abs(dx)>=min||Math.abs(dy)>=min)continue;
+         const square=dx*dx+dy*dy;
+         if(square<min*min&&square>.01){
+            const gap=Math.sqrt(square);
             const radius=(min-gap)*.22/gap;
             m.x+=(m.x-u.x)*radius;m.y+=(m.y-u.y)*radius;
          }
@@ -828,7 +854,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        if(p.sound<=0){p.sound=.29;sfx('bolt')}
     }
     IslePowers.step(p,run,dt,damage);
-    BattleSkills.advance(p,dt,targets(),damage,m=>IslePowers.control(m,'slow',.85));
+    if(p.shots.length)BattleSkills.advance(p,dt,targets(),damage,team().includes('ana')?IslePowers.level(run,'ana'):1);
     p.foes=p.foes.filter(m=>m.hp>0);
  }
  function collect(dt){
@@ -930,6 +956,8 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        if(p.boss.frozen>0||p.boss.root>0)IsleArt.seal(p,p.boss,{sprite,stroke});
     }
     for(const m of p.foes){
+       const pad=m.elite?350:m.w;
+       if(m.x<p.cam.x-pad||m.y<p.cam.y-pad||m.x>p.cam.x+1600+pad||m.y>p.cam.y+1000+pad)continue;
        shadow(m,m.w,m.w*.39);
        if(m.slow>0)circle(m.x,m.y,m.r+13,'#b9faff99','#e2ffff',4);
        sprite(m.kind,m.x,m.y+(m.frozen?0:sway*4*Math.sin(t*4+m.phase)),m.w,0,m.x>p.x);
@@ -966,6 +994,8 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        if(p.boss)SkyDragon.warnings(p,run,{circle,sprite,stroke,polar});
        for(const m of p.foes)if(m.elite)WildHunt.draw(p,m,{circle,sprite,stroke});
     }
+    if(p.boss?.poison>0)IsleArt.poison(p,p.boss,p.tools);
+    for(const m of p.foes)if(m.poison>0&&IslePowers.visible(p,m))IsleArt.poison(p,m,p.tools);
     for(const e of p.fx){
        c.globalAlpha=e.time/e.d;circle(e.x,e.y,e.r*(1-e.time/e.d),e.color+'48',e.color,7);c.globalAlpha=1;
     }

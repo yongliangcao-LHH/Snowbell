@@ -11,7 +11,7 @@ const defense=src('defense.js').replace('return {names,start,act,stop};',
 vm.runInContext(defense,ctx);
 const {courses,life}=ctx.window.Guard,balance=ctx.window.SnowBalance;
 let waves=0,total=0,late=0,checks=0;
-const caps={elsa:[60,0],asuka:[55,70],saber:[65,65],ana:[35,0],lan:[55,35]};
+const caps={elsa:[60,35],asuka:[55,70],saber:[65,65],ana:[35,0],lan:[55,35]};
 for(const [level,course] of courses.entries()){
  const seqs=course[3];
  for(const [wave,seq] of seqs.entries()){
@@ -30,6 +30,7 @@ for(const [level,course] of courses.entries()){
          for(const n of [.5,.25,1,2,1,2,3])amount+=balance.first(z,c,n*balance.strength(hero,10));
          assert.equal(balance.first(z,c,99),0);
        }else if(hero==='asuka'){
+         if(!c.king&&level===7)assert.equal(balance.unitDamage(c,wave,seqs.length,{},false,level),max);
          for(let q=0;q<3;q++)amount+=balance.unitDamage(c,wave,seqs.length,z.spent,q===2);
          assert.equal(balance.unitDamage(c,wave,seqs.length,{...z.spent},true),0);
        }else if(hero==='saber'){
