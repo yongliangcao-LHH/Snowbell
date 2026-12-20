@@ -25,7 +25,10 @@ async function run(fn,folder=root){
    ws=new WebSocket(target.webSocketDebuggerUrl);
    await new Promise((ok,err)=>{ws.onopen=ok;ws.onerror=err});
    let serial=0;const pending=new Map(),requests=new Map();
-   ws.onclose=()=>{for(const done of pending.values())done({error:{message:'Test browser closed'}});pending.clear()};
+   ws.onclose=e=>{
+     for(const done of pending.values())done({error:{message:'Test browser closed ('+e.code+') '+e.reason}});
+     pending.clear();
+   };
    ws.onmessage=e=>{
      const msg=JSON.parse(e.data);
      if(msg.id){const done=pending.get(msg.id);pending.delete(msg.id);done?.(msg)}
@@ -36,7 +39,7 @@ async function run(fn,folder=root){
    call=(method,params={})=>new Promise((res,rej)=>{
      const id=++serial;
      const timeout=setTimeout(()=>rej(Error('Timeout in '+method)),45000);
-     pending.set(id,msg=>{clearTimeout(timeout);if(msg.error)rej(Error(msg.error.message));else res(msg.result)});
+     pending.set(id,msg=>{clearTimeout(timeout);if(msg.error)rej(Error(method+' '+(params.expression||'').slice(0,84)+' '+msg.error.message));else res(msg.result)});
      ws.send(JSON.stringify({id,method,params}));
    });
    const evaluate=async expression=>{

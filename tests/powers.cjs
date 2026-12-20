@@ -1,48 +1,87 @@
 'use strict';
 const assert=require('node:assert/strict');
-global.window={};global.sfx=()=>{};global.data={};global.Team={color:()=>''};
+global.window={};global.sfx=global.say=()=>{};global.data={};global.Team={color:()=>''};
 require('../island.js');global.SnowIsland=window.SnowIsland;
-require('../isle-powers.js');const {step,init}=window.IslePowers;
-const center={x:2000,y:1120};
-function scenario(id,amount=1,hp=6){
- const foes=Array.from({length:amount},(_,i)=>({...center,x:2200+i*36,r:28,slow:0,hp:50}));
- const r={order:[id],hp,party:[id],ranks:{[id]:[0,0]},clocks:{[id]:0}};
- const p={...center,foes,bad:[],spirits:{[id]:center}};
- init(p,r);
- const sim=t=>{for(let f=0;f<t*60;f++)step(p,r,1/60,(m,n)=>m.hp=Math.max(0,m.hp-n))};
- return {p,r,foes,sim};
+require('../isle-powers.js');const powers=window.IslePowers;
+require('../wild.js');const wild=window.WildHunt;
+const eps=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b);
+const names=['elsa','asuka','ana','saber','lan'];
+function unit(x=850,kind='guard'){
+ return {x,y:465,hp:5000,max:5000,r:41,kind,slow:0,root:0,frozen:0};
+}
+function scenario(id,a=0,b=0,clock=25,other=10,foes=[unit()]){
+ const r={hp:5,shield:0,party:[id],ranks:{[id]:[a,b]},clocks:{[id]:clock},second:{[id]:other}};
+ const p={x:734,y:465,cam:{x:0,y:0},foes,bad:[],spirits:{[id]:{x:734,y:465}}};
+ powers.init(p,r);
+ const hit=(m,n)=>{m.hp=Math.max(0,m.hp-n)};
+ const tick=(dt=1/60)=>powers.step(p,r,dt,hit);
+ const sim=t=>{for(let j=0;j<Math.round(t*60);j++)tick()};
+ return {p,r,tick,sim,foes};
+}
+for(const id of names){
+ const {r,sim,tick}=scenario(id,0,0,25,id==='asuka'?0:10);
+ sim(24);eps(r.clocks[id],1);sim(1);eps(r.clocks[id],25);
+ tick();assert.ok(r.clocks[id]<25);
+ for(let k=0;k<60;k++)assert.ok(powers.secondary(id,k)>=10);
+ assert.equal(powers.count(id,0),powers.count(id,2));
+}
+for(const b of [0,1,2,3,4,5,12]){
+ const {tick,foes}=scenario('elsa',0,b,25,0);
+ tick();assert.equal(foes[0].frozen,Math.min(5,b+1));
+ for(const fps of [15,60,141]){
+   const {tick,foes,p}=scenario('lan',0,b,25,0,[unit(1000),unit(1920)]);
+   tick(1/fps);const added=unit();p.foes.push(added);
+   const t=powers.moonTime(b);eps(t,Math.min(3+b*.5,5));
+   for(let j=1;j<t*fps+1;j++)tick(1/fps);
+   eps(5000-foes[0].hp,powers.blast(b+1)/2);
+   eps(foes[1].hp,5000);eps(added.hp,5000);eps(foes[0].x,800);
+ }
 }
 {
- const {p,r,foes,sim}=scenario('elsa');
- sim(.06);assert.equal(foes[0].frozen,2.5);assert.ok(r.clocks.elsa>11);
- assert.ok(foes[0].hp>45);
+ const {p,r,sim,tick,foes}=scenario('asuka',0,1,25,0,[unit(810,'spark')]);
+ sim(1);assert.equal(foes[0].hp,0);assert.ok(p.machine);
+ sim(23);assert.ok(p.machine);const m=unit();p.foes.push(m);
+ sim(1);assert.equal(p.machine,null);eps(r.second.asuka,15);eps(5000-m.hp,powers.blast(2));
+ sim(14);assert.equal(p.machine,null);sim(1);assert.ok(p.machine);eps(r.clocks.asuka,10);
+ tick();
 }
 {
- const {p,foes,sim}=scenario('asuka',12);
- sim(4.98);assert.equal(p.machine.meal,6);assert.ok(p.machine.x>2200);
- sim(.3);assert.ok(p.machine.alert);sim(1);
- assert.equal(p.machine,null);assert.ok(p.magic.some(e=>e.kind==='blast'&&e.reach>=280));
+ const {foes,p,sim}=scenario('elsa',1,0,0);sim(.55);
+ assert.ok(foes[0].frozen>0&&p.magic.some(e=>e.kind==='spikes'));eps(5000-foes[0].hp,50*powers.scale(2));
 }
 {
- const {p,foes,sim}=scenario('asuka',2);
- p.cam={x:1200,y:620};
- // A monster below the action bar can't pull the entire animation offscreen.
- foes[0].y=1600;foes[1].x=2650;
- sim(5.5);
- assert.ok(p.machine.alert&&p.machine.y-p.cam.y<=803&&p.machine.y-p.cam.y>=263);
- assert.equal(foes[1].hp,0);assert.equal(foes[0].hp,50);
-}
-for(const initial of [5,6]){
- const {p,r,sim,foes}=scenario('ana',1,initial);
- sim(.1);assert.equal(r.hp,6);assert.ok(foes[0].root>0);assert.equal(p.protect>0,initial===6);
+ const {r,sim}=scenario('saber',0,0,25,0);
+ sim(24);assert.equal(r.shield,1);r.shield=0;sim(1);assert.equal(r.shield,1);
 }
 {
- const {sim,foes}=scenario('saber',4);
- sim(.5);assert.ok(foes.every(m=>m.hp===50));
- sim(.6);assert.ok(foes.every(m=>m.hp>0&&m.hp<20));
+ const {p,tick}=scenario('lan',1,0,0,15,[unit(1100),unit(800),unit(950)]);
+ tick();assert.equal(p.dancer.last,p.foes[1]);
+ const first=p.dancer.last;
+ for(let j=0;j<13;j++)tick();assert.notEqual(p.dancer.last,first);
+ assert.ok(p.protect>0);
 }
-{
- const {p,sim,foes}=scenario('lan',3);p.bad.push({x:2260,y:1120,r:15});
- sim(2.1);assert.equal(p.bad.length,0);assert.ok(foes.every(m=>m.hp<35&&m.x>2350));
+for(const a of [0,2,7,15,42]){
+ const {p,sim,foes}=scenario('ana',a,0,0);sim(.4);
+ assert.equal(p.magic.filter(e=>e.kind==='roseWind').length,Math.min(8,a+1));
+ assert.ok(foes[0].root>0);
+ for(const id of ['ana','saber','elsa','lan']){
+   const {sim,foes}=scenario(id,a,0,0);
+   sim(5);
+   const total=5000-foes[0].hp;
+   assert.ok(id==='saber'?total>powers.blast(a+1):total>0&&total<powers.blast(a+1),id+' '+total);
+ }
 }
-console.log('Dragon Isle: specials for all five heroes passed');
+for(const [id,t] of Object.entries(wild.types)){
+ const p={x:800,y:500,foes:[],room:'elsa'},r={level:1,elapsed:0,party:['ana'],help:0};
+ const m=wild.spawn(p,r,null,id),base=m.max;
+ assert.ok(t[2]>=.2&&t[2]<=.6);
+ for(const effect of ['root','slow','frozen']){
+   powers.control(m,effect,5);eps(m[effect],5*(1-t[2]));
+ }
+ const api={hurt(){},ring(){},fireball(){},approach(){},turn(){return 1}};
+ m.x=p.x+70;r.elapsed=1200;
+ for(let f=0;f<240;f++)wild.step(m,p,1/60,api,r);
+ assert.ok(m.max>base&&m.fire>0);assert.ok(wild.valid(wild.record(m)));
+}
+const dragon=unit(1000,'dragon');powers.control(dragon,'frozen',5);eps(dragon.frozen,1.5);
+console.log('All 5 talent cycles, skills, 15s rebuild, 3-5s moon, damage budgets and 6 elites passed');

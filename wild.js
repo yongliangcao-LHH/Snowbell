@@ -1,50 +1,124 @@
 'use strict';
 window.WildHunt=(()=>{
- function spawn(p,r,saved){
-   const kind=saved?.kind||(r.wardens%2?'mage':'guard');
-   const hp=63+23*r.party.length+6*Math.min(30,r.level);
-   const x=p.x+(p.x<SnowIsland.width/2?570:-570),y=p.y+(p.y<SnowIsland.height/2?162:-162);
-   p.foes.push({x,y,kind,elite:true,hp,max:hp,r:62,w:173,speed:127,fire:1.2,flash:0,
-     phase:0,root:0,slow:0,frozen:0,...saved});
-   if(!saved){
-     p.cue=2.2;p.text=kind==='guard'?'Forest King':'Storm Mage';
-     say('A little boss is coming!');
-   }
+ // Type, name, resistance, aura, attack range, recovery.
+ const types={
+   guard:['guard','Forest King',.2,'#ffbf35',300,2.8],
+   mage:['mage','Storm Mage',.3,'#d295ff',530,3.25],
+   hawk:['wing','Wind Talon',.4,'#5ffded',495,3.4],
+   nova:['spark','Sun Flare',.5,'#ff7649',410,3.2],
+   briar:['guard','Briar Knight',.55,'#73eb8a',490,3.6],
+   eclipse:['mage','Night Weaver',.6,'#b5a2ff',530,3.65]
+ };
+ const order=Object.keys(types);
+ const guardFor={elsa:'eclipse',ana:'briar',lan:'hawk',saber:'guard',asuka:'nova'};
+ const growth=r=>1+Math.min(1200,r.elapsed||0)/3000;
+ const range=(m,p)=>Math.hypot(m.x-p.x,m.y-p.y);
+ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ function record(m){
+   const {x,y,hp,max,type,fire,scale}=m;return {x,y,hp,max,type,fire,scale};
  }
- function step(m,p,dt,{hurt,fireball,ring,approach,turn}){
-   const mage=m.kind==='mage',d=Math.hypot(m.x-p.x,m.y-p.y);
+ function valid(m){
+   return m&&order.includes(m.type)&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&
+    Math.abs(m.x)<8200&&Math.abs(m.y)<5600&&Number.isFinite(m.hp)&&Number.isFinite(m.max)&&m.hp>0&&m.hp<=m.max;
+ }
+ function spawn(p,r,saved=null,type=null){
+   const inside=p.boss||p.room;
+   const id=saved?.type||type||order[(r.spawned||0)%order.length];
+   if(!saved&&!p.room)r.spawned=(r.spawned||0)+1;
+   const [kind,name,resist,color]=types[id],scale=growth(r);
+   const hp=Math.round((p.room?100+39*r.party.length+6*Math.min(20,r.level):
+       p.boss?41+13*r.party.length:57+18*r.party.length+4*Math.min(22,r.level))*scale);
+   const right=p.x<(inside?800:SnowIsland.width/2),above=p.y<(inside?500:SnowIsland.height/2);
+   const x=inside?(p.room?1185:right?1420:180):p.x+(right?585:-585);
+   const y=inside?(p.room?495:above?663:309):p.y+(above?169:-169);
+   const m={x,y,kind,name,resist,color,type:id,elite:true,guardian:!!p.room,hp,max:hp,
+     r:p.room?88:57,w:p.room?237:154,fire:1.35,flash:0,phase:0,root:0,slow:0,frozen:0,scale};
+   if(saved){
+     Object.assign(m,{x:saved.x,y:saved.y,hp:saved.hp,max:saved.max});
+     m.fire=Number.isFinite(saved.fire)?clamp(saved.fire,.3,5):1;
+     m.scale=Number.isFinite(saved.scale)?clamp(saved.scale,1,1.4):scale;
+   }else if(!p.room){
+     p.cue=2.2;p.text=name;
+     if(!p.boss)say('A little boss is coming!');
+   }
+   p.foes.push(m);return m;
+ }
+ function populate(p,r,dt){
+   if(p.room)return;
+   const dragon=!!p.boss,phase=r.reborn?2:r.fury?1:0;
+   p.wardenIn=Math.max(0,p.wardenIn-dt);
+   const cap=dragon?[1,2,3][phase]:Math.min(3,2+Math.floor(r.elapsed/180));
+   if(p.wardenIn>0||p.foes.filter(m=>m.elite).length>=cap)return;
+   spawn(p,r);
+   p.wardenIn=dragon?[24,19,15][phase]:Math.max(17,26-r.elapsed*.01);
+ }
+ function step(m,p,dt,{hurt,fireball,ring,approach,turn},r){
+   const id=m.type,d=range(m,p),scale=growth(r);
+   if(scale>m.scale){
+     const change=scale/m.scale;m.hp*=change;m.max*=change;m.scale=scale;
+   }
+   const [,,,,reach,rest]=types[id],speed=1+(scale-1)*.6;
    if(m.mark){
      if((m.mark.t-=dt)>0)return;
-     const q=m.mark;
-     if(mage){
-       const a=turn(m,q);
-       for(let i=-2;i<=2;i++)fireball(m,a+i*.26,213,22);
+     const q=m.mark,a=turn(m,q);
+     if(id==='mage'||id==='nova'){
+       const n=id==='mage'?5:11;
+       for(let i=0;i<n;i++)fireball(m,a+(id==='mage'?(i-2)*.26:i*Math.PI*2/n),209*speed,22);
+     }else if(id==='hawk'){
+       const dx=q.x-m.x,dy=q.y-m.y,t=clamp(((p.x-m.x)*dx+(p.y-m.y)*dy)/(dx*dx+dy*dy||1),0,1);
+       if(Math.hypot(p.x-m.x-dx*t,p.y-m.y-dy*t)<72)hurt();
+       m.x=q.x;m.y=q.y;ring(q,'#66ffff',119);
+     }else if(id==='eclipse'){
+       if(Math.min(Math.abs(p.x-q.x),Math.abs(p.y-q.y))<54)hurt();
+       ring(q,'#e788ff',153);
      }else{
-       m.x=q.x;m.y=q.y;ring(q,'#ff963e',161,.62);
-       if(Math.hypot(q.x-p.x,q.y-p.y)<156)hurt();
+       if(id==='guard'){m.x=q.x;m.y=q.y}
+       for(const zone of q.zones){
+         ring(zone,m.color,zone.r,.59);if(range(zone,p)<zone.r+9)hurt();
+       }
      }
-     m.fire=mage?2.85:2.4;m.mark=null;sfx('cast');
+     m.fire=rest/speed;m.mark=null;sfx('cast');
    }else{
      m.fire-=dt;
-     if(d<(mage?525:300)&&m.fire<=0)m.mark={x:p.x,y:p.y,t:1.15};
-     else if(d>(mage?390:106))approach(m,p,(d>935?489:m.speed)*(m.slow>0 ? .35 : 1)*dt);
+     if(d<reach&&m.fire<=0){
+       const q=m.mark={x:p.x,y:p.y,t:1.2};
+       if(id==='guard')q.zones=[{x:q.x,y:q.y,r:145}];
+       if(id==='briar')q.zones=[-1,0,1].map(i=>({x:q.x+201*i,y:q.y+93*i,r:99}));
+     }else if(d>reach*.57){
+       approach(m,p,(d>935?481:136*speed)*(m.slow>0 ? .82 : 1)*(1-r.help*.1)*dt);
+     }
    }
  }
  function draw(p,m,{circle,sprite,stroke}){
-   const q=m.mark;
+   const q=m.mark,id=m.type,c=p.ctx;
    if(q){
-     if(m.kind==='guard'){
-       circle(q.x,q.y,144,'#fa305950','#fff989',5);
-       circle(q.x,q.y,144*(1-q.t/1.15),null,'#dc2758',6);
-     }else for(let i=-2;i<=2;i++){
-       const a=Math.atan2(q.y-m.y,q.x-m.x)+i*.26;
-       stroke(m.x,m.y,{x:m.x+350*Math.cos(a),y:m.y+350*Math.sin(a)},7,'#ffb644');
+     if(q.zones){
+       for(const zone of q.zones){
+         circle(zone.x,zone.y,zone.r,'#fa305950','#fff989',5);
+         circle(zone.x,zone.y,zone.r*(1-q.t/1.2),null,'#dc2758',6);
+       }
+     }else if(id==='hawk'){
+       stroke(m.x,m.y,q,125,'#fe265f66');stroke(m.x,m.y,q,7,'#fff599');
+     }else if(id==='eclipse'){
+       stroke(p.cam.x,q.y,{x:p.cam.x+1600,y:q.y},96,'#cd275a77');
+       stroke(q.x,p.cam.y,{x:q.x,y:p.cam.y+1000},96,'#cd275a77');
+     }else{
+       const n=id==='mage'?5:11;
+       for(let i=0;i<n;i++){
+         const a=Math.atan2(q.y-m.y,q.x-m.x)+(id==='mage'?(i-2)*.26:i*Math.PI*2/n);
+         stroke(m.x,m.y,{x:m.x+340*Math.cos(a),y:m.y+340*Math.sin(a)},6,'#ffc645');
+       }
      }
    }
-   const x=m.x,y=m.y-102;
-   stroke(x-79,y,{x:x+79,y},23,'#382150');
-   stroke(x-79,y,{x:x-79+158*Math.max(0,m.hp)/m.max,y},14,m.kind==='guard'?'#ffc72e':'#ef94ff');
-   for(const i of [-1,0,1])sprite('star',x+i*26,y-32+Math.abs(i)*7,i?28:42);
+   const x=m.x,y=m.y-m.w*.57;
+   circle(x,m.y,m.w*.51,null,m.color,5);
+   stroke(x-78,y,{x:x+78,y},21,'#382150');
+   stroke(x-78,y,{x:x-78+156*Math.max(0,m.hp)/m.max,y},13,m.color);
+   c.save();c.textAlign='center';c.font='bold 21px Trebuchet MS';c.lineWidth=5;
+   c.strokeStyle='#331556';c.fillStyle='white';
+   const label=m.name+' · RES '+Math.round(m.resist*100)+'%';
+   c.strokeText(label,x,y-18);c.fillText(label,x,y-18);c.restore();
+   sprite('star',x,y-57,m.guardian?52:36);
  }
- return {spawn,step,draw};
+ return {types,guardFor,valid,record,spawn,populate,step,draw,growth};
 })();

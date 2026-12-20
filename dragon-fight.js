@@ -23,6 +23,7 @@ window.SkyDragon=(()=>{
      if(rising)say('The dragon is back!');
      p.pattern=0;p.fire=1.15;p.bad=[];p.warnings=[];p.spawn=2;p.hit=2;
      p.shots=[];p.call=null;p.chill=0;p.hud='';
+     Object.assign(p.boss,{frozen:0,root:0,slow:0,gravity:null});
      sfx('roar');
    }
  }
@@ -62,9 +63,16 @@ window.SkyDragon=(()=>{
  function tick(p,r,dt,{hurt,fireball,ring,spawn}){
    const b=p.boss;
    b.flash-=dt;
-   const d=dt*(p.chill>0 ? .39 : 1);
+   for(const status of ['root','frozen','slow'])b[status]=Math.max(0,(b[status]||0)-dt);
+   if(b.frozen||b.root)return;
+   const d=dt*(p.chill>0 ? .39 : b.slow>0 ? .82 : 1);
    p.flight+=d;
    b.x=1220+126*cos(p.flight*.59);b.y=475+130*sin(p.flight*.85);
+   if(b.gravity){
+     const q=b.gravity;
+     b.x+=(q.x-b.x)*q.weight;b.y+=(q.y-b.y)*q.weight;
+     b.gravity=null;
+   }
    if((p.fire-=d)<=0)queue(p,r);
    for(const w of p.warnings){
      w.time-=d;

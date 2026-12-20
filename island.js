@@ -23,7 +23,7 @@ window.SnowIsland=(()=>{
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const inside=(x,y)=>({x:clamp(x,box.left,box.right),y:clamp(y,box.top,box.bottom)});
  const near=(p,i,extra=0)=>!!places[i]&&Math.hypot(p.x-places[i].x,p.y-places[i].y)<=(i===gate?203:164)+extra;
- const name=(r,i)=>i===gate?'Castle':Team.name(r.order[i+1]);
+ const name=(r,i)=>i===gate?'Castle':Palace.name(r.order[i+1]);
  const available=(r,i)=>i===gate||!!places[i]&&!r.party.includes(r.order[i+1]);
  const castle='<img draggable="false" alt="" src="art/castle.png">';
  const mapW=348,mapH=232;
@@ -35,12 +35,12 @@ window.SnowIsland=(()=>{
    if(y<606)edge.push({x:103,y});
    edge.push({x:1497,y});
  }
- function camp(r,i){
+ function landmark(r,i){
    const pos=places[i],isGate=i===gate,id=r.order[i+1];
-   const art=isGate?at(castle,-95,-132,510,510,'di-fort'):Team.actor(id,160,337,222,'di-guest');
-   const label=isGate?'Castle':Team.name(id);
+   const art=isGate?at(castle,-95,-132,510,510,'di-fort'):at(Palace.front(id,r.rescued.includes(id)),-26,-5,372,372,'di-fort');
+   const label=isGate?'Castle':Palace.name(id);
    return at('<i></i><i></i>',pos.x-151,pos.y-37,302,153,'di-portal'+(isGate?' fort':''))+
-     btn('d-guide'+i,label,art+txt(label,47,isGate?377:358,226,68,37,'di-town-name'),pos.x-160,pos.y-300,320,402,'di-town');
+     btn('d-guide'+i,label,art+txt(label,8,isGate?377:358,304,68,35,'di-town-name'),pos.x-160,pos.y-300,320,402,'di-town');
  }
  function details(){
    // Small drifting pollen gives the meadow depth, independent of camera motion.
@@ -63,12 +63,12 @@ window.SnowIsland=(()=>{
    for(const [i,v] of places.entries()){
       if(!available(r,i))continue;
       const art=i===gate?castle:Team.face(r.order[i+1]);
-      const tag=name(r,i);
-      spots+=camp(r,i);
+      const tag=name(r,i),sealed=i!==gate&&!r.rescued.includes(r.order[i+1]);
+      spots+=landmark(r,i);
       pins+=btn('d-guide'+i,tag,'<span class="di-arrow"></span><span class="di-pin-art">'+art+'</span>',0,0,94,94,
-         'di-pin'+(i===gate?' di-crown':''));
+         'di-pin'+(i===gate?' di-crown':sealed?' pc-sealed':''));
       targets+=btn('d-guide'+i,tag,art,v.x/width*mapW-33,v.y/height*mapH-33,66,66,
-         'di-pin-map'+(i===gate?' di-crown':''));
+         'di-pin-map'+(i===gate?' di-crown':sealed?' pc-sealed':''));
    }
    if(!land.firstChild)land.innerHTML='<img class="di-terrain" draggable="false" alt="" src="art/island.png">'+
      '<div class="di-flecks">'+details()+'</div><div id="di-towns"></div>';
@@ -114,7 +114,7 @@ window.SnowIsland=(()=>{
       let u=800+dx*scale,v=500+dy*scale;
       if(u<466&&v>606)v=606;
       if(u>480&&u<1120&&v<268)v=268;
-      // Camps can line up as the camera reaches the coast. Keep both handles reachable.
+      // Palaces can line up as the camera reaches the coast. Keep both handles reachable.
       const free=(x,y)=>!taken.some(q=>(q.x-x)**2+(q.y-y)**2<134**2);
       if(!free(u,v)){
          let best=Infinity,closest;

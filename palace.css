@@ -1,0 +1,16 @@
+.pc-facade{position:absolute;inset:0;isolation:isolate}
+.pc-facade>img{position:absolute;inset:-6%;width:112%;height:112%;object-fit:contain;filter:hue-rotate(var(--turn)) drop-shadow(0 7px 3px var(--shade))}
+.pc-gem{position:absolute;left:33%;top:48%;width:34%;height:34%;border-radius:50%;box-shadow:0 0 0 6px #ffe392,0 5px 0 9px var(--shade),0 0 31px 10px var(--light)}
+.pc-key{position:absolute;left:57%;top:68%;width:16%;height:16%;border-radius:50%;padding:2%;background:var(--stone);border:3px solid #fff0b4}
+.pc-prison{border-radius:50%;box-shadow:0 0 0 6px #ffe596,0 0 28px 9px #fff4ad99}
+.pc-prison .team-face{filter:grayscale(.45)}
+.pc-hall{background:#352063}
+.pc-guard{font-size:33px;color:#ffe3a3}
+.di-pin.pc-sealed .di-pin-art:after,.di-pin-map.pc-sealed:after{content:"";position:absolute;bottom:-3%;right:-9%;width:28%;height:25%;background:#ffcf61;border:3px solid #674381;border-radius:7px;box-shadow:0 -6px 0 -2px #fff6da,0 -8px 0 -1px #543279}
+.di-seat .pc-timer{position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(#95fffc var(--time),#373454 0);mask:radial-gradient(transparent 61%,black 62%);pointer-events:none}
+.di-seat .pc-level{position:absolute;left:-14px;top:-4px;min-width:38px;height:29px;border-radius:24px;padding:3px 6px;background:#252050;color:#afffff;border:2px solid #bdffff;font:700 18px/19px 'Trebuchet MS'}
+.di-seat .pc-level.rebuilding{background:#9c294e;border-color:#ffd1a4;color:#fff}
+.di-seat .pc-level.lit{background:#0a7363;color:white}
+#di-dock.ready button .pc-timer{inset:-7px}
+.di-clock strong{white-space:nowrap;font-size:32px}
+.di-potion-gain{background:#232054e6;border:3px solid #83ffe5;color:#cffff5;border-radius:37px;pointer-events:none}

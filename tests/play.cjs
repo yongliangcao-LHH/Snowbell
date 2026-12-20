@@ -83,23 +83,60 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await parent();await tap('d-begin');
  };
  await setSave({x:2304,y:1790,phase:'play',gems:[{x:1940,y:1325,t:0}]});
- await check('readRun().v===4&&readRun().x===3456&&readRun().gems[0].x>1940');
- await advance(40);await pic('blizzard');
+ await check('readRun().v===5&&readRun().x===3456&&readRun().gems[0].x>1940');
+ await advance(40);await pic('team');
  await tap('d-pause');const time=await E('readRun().explored');await advance(80);
+ await check('document.querySelectorAll(".di-line").length===6&&document.querySelector(".di-list").innerText.includes("Self-Destruct")');
+ await pic('skills');
  assert.equal(time,await E('readRun().explored'));
- await tap('d-resume');await advance(35);await pic('berserk');
- await advance(59);await pic('overload');
+ await tap('d-resume');await advance(35);await pic('field-unit');
+ await advance(59);await pic('wild-hunt');
  await check('readRun().explored>0');
  const skip=()=>E('document.querySelector(".su-skip").click()');
  await setSave({v:3,x:2822,y:2192,phase:'play',charge:0,party:['elsa'],wardenIn:.5});
  await advance(24);await pic('warden');await tap('d-pause');
- await check('readRun().warden.kind==="guard"&&readRun().x===3456&&readRun().charge<2');
+ await check('readRun().elites[0].type==="guard"&&readRun().x===3456&&readRun().charge<2');
  await tap('d-resume');await advance(10);
  await check('keyEl("d-ult-elsa").disabled&&!keyEl("d-ult-asuka")&&!keyEl("d-burst")');
- await setSave({phase:'play',party:['elsa'],x:2304,y:1790,charge:99,wardenIn:.12});
+ await setSave({phase:'play',party:['elsa'],x:2304,y:1790,charge:99.8,wardenIn:.12});
  await advance(7);await check('!keyEl("d-ult-elsa").disabled');
  await tap('d-ult-elsa');await skip();
- await check('readRun().charge===0&&readRun().wardens===1&&readRun().gems.length>=8');
+ await check('readRun().charge===0&&readRun().wardens===1&&readRun().gems.length>=9&&readRun().gems.some(g=>g.potion)');
+ await setSave({v:4,x:3456,y:2685,phase:'play',charge:12.5,party:['elsa','lan'],
+   warden:{x:3900,y:2685,hp:43,max:150,kind:'mage'}});
+ await check('readRun().charge===60&&readRun().party.join()==="elsa,lan"&&readRun().elites[0].hp===43');
+ const home={v:4,x:1002,y:835.5,phase:'meet',draft:'asuka',party:['elsa'],charge:25};
+ await setSave(home);await check('!!keyEl("d-enter")&&!keyEl("d-join")&&readRun().phase==="palace"');
+ await pic('palace-entry');await tap('d-enter');await advance(44);
+ await check('readRun().room==="asuka"&&!keyEl("d-join")&&!document.querySelector("#di-mini")');
+ await pic('palace-hall');await tap('d-pause');await tap('d-explore');await tap('d-pause');
+ const guardian=await E('readRun().rooms.asuka.elites[0]');
+ await tap('map');await parent();await tap('d-begin');
+ await E('step();Dragon.act("d-guide0");step(2)');await tap('d-enter');
+ assert.equal(await E('readRun().rooms.asuka.elites[0].hp'),guardian.hp);
+ await tap('d-ult-elsa');await skip();
+ await check('!!keyEl("d-join")&&readRun().rescued.includes("asuka")&&readRun().party.length===1');
+ await pic('rescued');await tap('d-join');await pic('upgrade');await tap('d-pick1');await advance(14);
+ await check('readRun().party.includes("asuka")&&readRun().room===null');
+ const battle={v:5,x:3456,y:955.5,phase:'play',battle:true,life:13125,maxLife:13125,charge:0};
+ for(const [id,label,frames] of [['elsa','spires',14],['asuka','bomb',18],['ana','vortex',21],['lan','sword-dance',16],['saber','saber',21]]){
+    const ranks=Object.fromEntries(['elsa','asuka','ana','saber','lan'].map(k=>[k,[3,4]]));
+    await setSave({...battle,clocks:{[id]:.45},ranks});
+    await advance(frames);await pic(label);await tap('d-pause');
+    await check('readRun().clocks.'+id+'>23');
+    if(id==='asuka'){
+      const delay=await E('readRun().second.asuka');
+      assert.ok(delay>13&&delay<15);
+      await advance(30);await tap('map');await parent();await tap('d-begin');
+      assert.equal(await E('readRun().second.asuka'),delay);
+      await check('!!keyEl("d-ult-asuka").querySelector(".rebuilding")');
+    }
+ }
+ await setSave({...battle,second:{lan:.1}});await advance(18);await pic('full-moon');
+ await setSave({...battle,arena:{gems:[{x:395,y:505,t:.5,potion:true}],wardenIn:.3}});
+ await advance(19);await tap('d-pause');await check('readRun().charge>6&&readRun().charge<7&&readRun().arena.elites.length===1');
+ await tap('d-resume');await advance(8);await pic('dragon-guard');
+ console.log('Palace gate, retreat, recovery, guardian reward, recruitment, new talents and potion OK');
  await setSave();await check('!!keyEl("d-fight")');await tap('d-fight');
  await check('readRun().maxLife===13125&&readRun().battle');
  await delay(450);await advance(21);await playing('dragon');await pic('sky-dragon');
