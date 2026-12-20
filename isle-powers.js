@@ -15,13 +15,11 @@ window.IslePowers=(()=>{
  const blast=lv=>68*scale(lv);
  const resist=m=>m.kind==='dragon' ? .7 : m.elite?clamp(m.resist??.2,.2,.6):0;
  const control=(m,key,seconds)=>{m[key]=Math.max(m[key]||0,seconds*(1-resist(m)))};
- const count=(id,a)=>(id==='lan'||id==='saber'?1:2)+(id==='saber'?0:Math.min(3,Math.floor(a/3)));
+ const {count,frostTime,moonTime}=BattleSkills;
  function secondary(id,b){
    const v=Math.min(4,b);
    return ({elsa:14-v*.5,ana:16-v*1.25,saber:18-v*1.5,asuka:REBUILD,lan:16-v*.75})[id];
  }
- const frostTime=b=>1+Math.min(4,b);
- const moonTime=b=>3+Math.min(4,b)*.5;
  function join(r,id){
    r.clocks[id]??=PERIOD;
    r.second[id]??=id==='asuka'?0:secondary(id,r.ranks[id][1]);
@@ -48,12 +46,17 @@ window.IslePowers=(()=>{
    const a=Math.atan2(m.y-p.y,m.x-p.x);
    const box=p.boss||p.room?{left:66,right:1534,top:193,bottom:806}:SnowIsland.box;
    const d=length*(1-resist(m));
+   if(m===p.boss){
+     m.drift={x:Math.cos(a)*d,y:Math.sin(a)*d};
+     m.x+=m.drift.x;m.y+=m.drift.y;
+     return;
+   }
    m.x=clamp(m.x+Math.cos(a)*d,box.left,box.right);
    m.y=clamp(m.y+Math.sin(a)*d,box.top,box.bottom);
  }
  function beamHits(a,o,m){
    const x=m.x-o.x,y=m.y-o.y;
-   return x*Math.cos(a)+y*Math.sin(a)>=-m.r&&Math.abs(x*Math.sin(a)-y*Math.cos(a))<=m.r+86;
+   return x*Math.cos(a)+y*Math.sin(a)>=-m.r&&Math.abs(x*Math.sin(a)-y*Math.cos(a))<=m.r+BattleSkills.BEAM;
  }
  function build(p){
    p.machine={...spot(p),lock:null,delay:.25,trail:[],side:1,t:0,alert:false};
@@ -65,10 +68,18 @@ window.IslePowers=(()=>{
    u.y=p.cam.y+clamp(u.y-p.cam.y,226,(!p.boss&&!p.room&&x<425)?645:787);
  }
  function chase(p,r,dt,hit){
-   const u=p.machine,b=Math.min(6,r.ranks.asuka[1]),remaining=r.clocks.asuka;
-   u.t+=dt;u.delay-=dt;u.alert=remaining<=1.2;u.reach=313+Math.min(8,level(r,'asuka')-1)*12;
-   const group=targets(p);
-   const edible=m=>!m.elite&&m!==p.boss&&m.kind!=='guard';
+   return pursue(p,Math.min(6,r.ranks.asuka[1]),r.clocks.asuka,level(r,'asuka'),dt,hit);
+ }
+ function pursue(p,b,remaining,lv,dt,hit,canBite=()=>true){
+   const u=p.machine;
+   u.t+=dt;u.delay-=dt;u.alert=remaining<=1.2;u.reach=313+Math.min(8,lv-1)*12;
+   const group=targets(p).filter(m=>u.alert||canBite(m));
+   const edible=m=>!m.elite&&m!==p.boss;
+   if(u.grab){
+     u.grab.t+=dt;
+     if(u.grab.t<.72&&!u.alert){keepInView(p,u);return}
+     u.grab=null;
+   }
    if(!group.length)u.alert=false;
    if(u.alert){
      if(p.boss)u.lock=p.boss;
@@ -82,19 +93,18 @@ window.IslePowers=(()=>{
      u.lock=group.sort((a,b)=>score(a)-score(b))[0];
    }
    const q=u.lock||{x:p.x+144,y:p.y-87},d=dist(u,q)||1;
-   const move=Math.min(1,dt*(u.alert?1570:893+55*b)/d);
+   const move=Math.min(Math.max(0,1-(u.lock&&!u.alert?q.r+42:0)/d),dt*(u.alert?1570:893+55*b)/d);
    if(d>8)u.side=q.x>u.x?1:-1;
    if(!data.reduced){u.trail.unshift(spot(u));u.trail.length=Math.min(6,u.trail.length)}
    u.x+=(q.x-u.x)*move;u.y+=(q.y-u.y)*move;
    keepInView(p,u);
    if(u.lock&&u.delay<=0&&!u.alert&&dist(u,q)<q.r+63){
-     if(edible(q)){
-       effect(p,'catch',q,.36,{target:u,foe:q.kind,width:q.w});
-       hit(q,q.hp);
-     }else{
-       hit(q,(q===p.boss?5.2:8)+b*.75);effect(p,'blast',q,.29,{reach:79});
-     }
-     u.delay=1.55-b*.13;u.lock=null;
+     const food=edible(q);
+     u.grab={...spot(q),t:0,foe:food?q.kind:null,width:q.w||82};
+     if(food)hit(q,q.hp);
+     else hit(q,blast(lv)/4);
+     sfx('pop');
+     u.delay=food?1.55-b*.13:3.5-b*.16;u.lock=null;
    }
  }
  function castSecond(id,p,r){
@@ -196,7 +206,7 @@ window.IslePowers=(()=>{
    const choices=pool.length>1?pool.filter(m=>m!==e.last):pool;
    const m=e.index?choices[Math.floor(Math.random()*choices.length)]:
      pool.reduce((a,b)=>dist(e,a)<=dist(e,b)?a:b);
-   const a=e.index*2.4+.48;
+   const a=Math.atan2(m.y-e.y,m.x-e.x);
    const x=m.x+Math.cos(a)*(m.r+50),y=m.y+Math.sin(a)*(m.r+50);
    const from=spot(e);
    e.x=clamp(x,p.cam.x+52,p.cam.x+1548);e.y=clamp(y,p.cam.y+204,p.cam.y+758);
@@ -204,7 +214,9 @@ window.IslePowers=(()=>{
    e.last=m;e.index++;
    // Damage and strike count both grow. A full combo stays below a same-level
    // detonation without truncating the damage of its last strikes.
-   hit(m,6.25*Math.sqrt(e.k));
+   for(const foe of pool)if(foe===m||BattleSkills.crosses(from,e,foe,21)){
+     hit(foe,6.25*Math.sqrt(e.k));
+   }
    if(e.index%3===1)sfx('bolt');
  }
  function advance(p,e,dt,hit){
@@ -223,7 +235,9 @@ window.IslePowers=(()=>{
    }else if(e.kind==='roseWind'){
      moveWind(p,e,active);
      for(const m of targets(p))if(!e.seen.has(m)&&dist(e,m)<85+m.r){
-       e.seen.add(m);control(m,'root',2.35);boundedHit(e,m,37*e.k,54*e.k,hit);
+       e.seen.add(m);control(m,'root',2.35);
+       if(!e.spent.has(m))push(p,m,146);
+       boundedHit(e,m,37*e.k,54*e.k,hit);
      }
    }else if(e.kind==='moon'){
      for(const m of e.group){
@@ -260,7 +274,7 @@ window.IslePowers=(()=>{
      r.clocks[id]=dec(r.clocks[id]);r.second[id]=dec(r.second[id]);
      if(!r.second[id]&&id==='asuka'&&!p.machine)castSecond(id,p,r);
      else if(!r.second[id]&&id!=='asuka'&&castSecond(id,p,r))r.second[id]=secondary(id,r.ranks[id][1]);
-     if(id==='asuka'&&p.machine)chase(p,r,dt,hit);
+     if(id==='asuka'&&p.machine)chase(p,r,dt,impact);
      if(!r.clocks[id]&&ready&&talent(id,p,r,impact))r.clocks[id]=PERIOD;
    }
    // Newly created slash trails and ice shards get their full lifetime.
@@ -268,6 +282,6 @@ window.IslePowers=(()=>{
    for(let i=0;i<n;i++)advance(p,p.magic[i],dt,impact);
    p.magic=p.magic.filter(e=>e.t<e.life);
  }
- return {init,join,step,thaw,push,level,control,resist,secondary,blast,scale,count,
+ return {init,join,step,pursue,thaw,push,level,control,resist,secondary,blast,scale,count,visible,
    frostTime,moonTime,names,PERIOD,REBUILD,ULTIMATE};
 })();

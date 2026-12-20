@@ -9,13 +9,20 @@ window.WildHunt=(()=>{
    briar:['guard','Briar Knight',.55,'#73eb8a',490,3.6],
    eclipse:['mage','Night Weaver',.6,'#b5a2ff',530,3.65]
  };
- const order=Object.keys(types);
+ const order=Object.keys(types),TAU=2*Math.PI;
  const guardFor={elsa:'eclipse',ana:'briar',lan:'hawk',saber:'guard',asuka:'nova'};
+ // Count completed rescues, including "Later" and pre-palace save parties.
+ function stage(r){
+   const rescued=new Set([...(r.rescued||[]),...r.party.slice(1)]);
+   return Math.min(4,rescued.size+1);
+ }
+ const factor=t=>[1,2,3,3,4][t];
+ const extraRays=t=>Math.max(0,t-1)*3;
  const growth=r=>1+Math.min(1200,r.elapsed||0)/3000;
  const range=(m,p)=>Math.hypot(m.x-p.x,m.y-p.y);
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function record(m){
-   const {x,y,hp,max,type,fire,scale}=m;return {x,y,hp,max,type,fire,scale};
+   const {x,y,hp,max,type,fire,scale,tier}=m;return {x,y,hp,max,type,fire,scale,tier};
  }
  function valid(m){
    return m&&order.includes(m.type)&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&
@@ -26,17 +33,22 @@ window.WildHunt=(()=>{
    const id=saved?.type||type||order[(r.spawned||0)%order.length];
    if(!saved&&!p.room)r.spawned=(r.spawned||0)+1;
    const [kind,name,resist,color]=types[id],scale=growth(r);
-   const hp=Math.round((p.room?100+39*r.party.length+6*Math.min(20,r.level):
+   const tier=p.room?stage(r):0;
+   const hp=factor(tier)*Math.round((p.room?100+39*r.party.length+6*Math.min(20,r.level):
        p.boss?41+13*r.party.length:57+18*r.party.length+4*Math.min(22,r.level))*scale);
    const right=p.x<(inside?800:SnowIsland.width/2),above=p.y<(inside?500:SnowIsland.height/2);
    const x=inside?(p.room?1185:right?1420:180):p.x+(right?585:-585);
    const y=inside?(p.room?495:above?663:309):p.y+(above?169:-169);
-   const m={x,y,kind,name,resist,color,type:id,elite:true,guardian:!!p.room,hp,max:hp,
+   const m={x,y,kind,name,resist:tier?[0,.2,.35,.5,.6][tier]:resist,color,type:id,elite:true,guardian:!!p.room,tier,hp,max:hp,
      r:p.room?88:57,w:p.room?237:154,fire:1.35,flash:0,phase:0,root:0,slow:0,frozen:0,scale};
    if(saved){
      Object.assign(m,{x:saved.x,y:saved.y,hp:saved.hp,max:saved.max});
+     // Leaving every palace before winning must never lock four tier-one guards.
+     if(p.room&&saved.tier!==tier){
+       m.hp=saved.hp/saved.max*hp;m.max=hp;
+     }
      m.fire=Number.isFinite(saved.fire)?clamp(saved.fire,.3,5):1;
-     m.scale=Number.isFinite(saved.scale)?clamp(saved.scale,1,1.4):scale;
+     m.scale=(!p.room||saved.tier===tier)&&Number.isFinite(saved.scale)?clamp(saved.scale,1,1.4):scale;
    }else if(!p.room){
      p.cue=2.2;p.text=name;
      if(!p.boss)say('A little boss is coming!');
@@ -57,7 +69,7 @@ window.WildHunt=(()=>{
    if(scale>m.scale){
      const change=scale/m.scale;m.hp*=change;m.max*=change;m.scale=scale;
    }
-   const [,,,,reach,rest]=types[id],speed=1+(scale-1)*.6;
+   const [,,,,reach,rest]=types[id],speed=(1+(scale-1)*.6)*(1+.08*Math.max(0,m.tier-1));
    if(m.mark){
      if((m.mark.t-=dt)>0)return;
      const q=m.mark,a=turn(m,q);
@@ -77,6 +89,8 @@ window.WildHunt=(()=>{
          ring(zone,m.color,zone.r,.59);if(range(zone,p)<zone.r+9)hurt();
        }
      }
+     const rays=extraRays(m.tier);
+     for(let j=0;j<rays;j++)fireball(m,TAU*j/rays,139*speed,17);
      m.fire=rest/speed;m.mark=null;sfx('cast');
    }else{
      m.fire-=dt;
@@ -92,6 +106,11 @@ window.WildHunt=(()=>{
  function draw(p,m,{circle,sprite,stroke}){
    const q=m.mark,id=m.type,c=p.ctx;
    if(q){
+     const rays=extraRays(m.tier),origin=id==='hawk'||id==='guard'?q:m;
+     for(let j=0;j<rays;j++){
+       const a=TAU*j/rays;
+       stroke(origin.x,origin.y,{x:origin.x+204*Math.cos(a),y:origin.y+204*Math.sin(a)},5,'#fff6aa');
+     }
      if(q.zones){
        for(const zone of q.zones){
          circle(zone.x,zone.y,zone.r,'#fa305950','#fff989',5);
@@ -120,5 +139,5 @@ window.WildHunt=(()=>{
    c.strokeText(label,x,y-18);c.fillText(label,x,y-18);c.restore();
    sprite('star',x,y-57,m.guardian?52:36);
  }
- return {types,guardFor,valid,record,spawn,populate,step,draw,growth};
+ return {types,guardFor,valid,record,spawn,populate,step,draw,growth,stage,factor};
 })();

@@ -20,8 +20,9 @@ for(const [i,maxLife] of dragon.health.entries()){
  r.shift=0;
  assert.deepEqual(run(21),['fan','meteor','sweep','dive','summon','cross']);
  assert.ok(count>=23&&reinforcements>=2);
- dragon.strike(p,r,1e6);assert.equal(r.life,maxLife);assert.ok(r.reborn&&r.fury);
- dragon.strike(p,r,1e6);assert.equal(r.life,maxLife);
+ dragon.strike(p,r,1e6);assert.equal(r.maxLife,Math.round(maxLife*1.5));
+ assert.equal(r.life,r.maxLife);assert.ok(r.reborn&&r.fury);
+ dragon.strike(p,r,1e6);assert.equal(r.life,r.maxLife);
  r.shift=0;
  assert.deepEqual(run(27),['nova','cross','dive','meteor','sweep','summon','fan','lanes']);
  dragon.strike(p,r,1e6);assert.equal(r.life,0);

@@ -4,6 +4,12 @@ window.SkyDragon=(()=>{
  const previous=[725,1175,1740,2190,2625],health=previous.map(h=>h*5),old=[580,940,1390,1750,2100];
  const sin=Math.sin,cos=Math.cos,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const fraction=(x,n)=>clamp(x/n,0,1);
+ const maximum=Math.round(health.at(-1)*1.5);
+ function rebirth(r){
+   const was=r.maxLife;
+   r.maxLife=Math.round(was*1.5);
+   r.life=Math.ceil(r.life*r.maxLife/was);
+ }
  function upgrade(r){
    if(!r.maxLife)return;
    const tier=Math.max(old.indexOf(r.maxLife),previous.indexOf(r.maxLife));
@@ -20,10 +26,10 @@ window.SkyDragon=(()=>{
    if(rising||!r.fury&&r.life<=r.maxLife/2){
      r.reborn=rising;r.fury=true;r.shift=3;
      r.life=rising?r.maxLife:Math.floor(r.maxLife/2);
-     if(rising)say('The dragon is back!');
+     if(rising){rebirth(r);r.life=r.maxLife;say('The dragon is back!')}
      p.pattern=0;p.fire=1.15;p.bad=[];p.warnings=[];p.spawn=2;p.hit=2;
      p.shots=[];p.call=null;p.chill=0;p.hud='';
-     Object.assign(p.boss,{frozen:0,root:0,slow:0,gravity:null});
+     Object.assign(p.boss,{frozen:0,root:0,slow:0,gravity:null,drift:null});
      sfx('roar');
    }
  }
@@ -72,6 +78,12 @@ window.SkyDragon=(()=>{
      const q=b.gravity;
      b.x+=(q.x-b.x)*q.weight;b.y+=(q.y-b.y)*q.weight;
      b.gravity=null;
+   }
+   if(b.drift){
+     b.x+=b.drift.x;b.y+=b.drift.y;
+     const decay=Math.exp(-dt*4);
+     b.drift.x*=decay;b.drift.y*=decay;
+     if(Math.hypot(b.drift.x,b.drift.y)<1)b.drift=null;
    }
    if((p.fire-=d)<=0)queue(p,r);
    for(const w of p.warnings){
@@ -135,10 +147,10 @@ window.SkyDragon=(()=>{
        if(w.kind==='dive')stroke(w.start.x,w.start.y,w,70,'#fe375352');
        circle(w.x,w.y,w.r,fire?'#ff7a2ccc':w.kind==='summon'?'#9d49c992':'#fe37536a','#fff68c',6);
        circle(w.x,w.y,fraction(w.max-w.time,w.max)*w.r,null,'#912e59',6);
-       sprite(w.kind==='summon'?'guard':w.kind==='dive'?'dragon':'fire',w.x,w.y,fire?149:91);
+       sprite(w.kind==='summon'?'guard':w.kind==='dive'?(r.reborn?'rebirth':'fury'):'fire',w.x,w.y,fire?149:91);
      }
    }
-   const base=444,turn=r.shift>0?sin(r.shift*Math.PI/3):0;
+   const base=r.reborn?496:r.fury?468:444,turn=r.shift>0?sin(r.shift*Math.PI/3):0;
    const y=b.y-32-turn*(soft?0:121),x=b.x;
    shadow(b,429,162);
    if(b.flash>0)circle(x,y,168,'#fff6b583');
@@ -154,32 +166,24 @@ window.SkyDragon=(()=>{
        }
      }
    }
-   sprite('dragon',x,y,base);
-   if(r.fury){
-     c.save();c.translate(x,y);
-     c.shadowBlur=soft?4:15;c.shadowColor=r.reborn?'#6700ff':'#ff2000';c.lineJoin='round';
-     for(const points of [
-       [-204,-181,-141,-213,-102,-169,-67,-121],
-       [193,-207,98,-210,49,-146,24,-126],
-       [24,-126,-5,-113,-14,-63,-30,-23],
-       [-78,126,-81,78,-50,36,12,33],
-       [12,33,57,61,115,180,184,55]
-     ]){
-       c.beginPath();c.moveTo(points[0],points[1]);c.bezierCurveTo(...points.slice(2));
-       c.lineWidth=8;c.strokeStyle='#ed2948b9';c.stroke();c.lineWidth=3;c.strokeStyle='#fff49e';c.stroke();
-     }
-     for(const [ex,ey,rad] of [[-129,48,8],[-172,52,5]]){
-       circle(ex,ey,rad,'#ff5a47','#fff09d',3);
-       circle(ex+2,ey-3,2,'white');
-     }
-     for(let i=0;i<(soft?5:19);i++){
-       const a=i*2.4+(soft?0:p.t*.67);
-       const d=turn?173+((i*89+r.shift*205)%383):199+42*sin(i*5+p.t);
-       sprite(i%4?'star':'fire',d*cos(a),d*sin(a),i%4?18:36,a);
+   if(r.reborn){
+     c.save();c.translate(x,y);c.rotate(soft?0:p.flight*.29);
+     for(let i=0;i<12;i++){
+       c.rotate(Math.PI/6);
+       stroke(0,-212,{x:0,y:-234},4,'#d7ffff');
+       if(i%3===0)sprite('star',0,-240,42);
      }
      c.restore();
    }
+   sprite(r.reborn?'rebirth':r.fury?'fury':'dragon',x,y,base);
+   if(r.fury){
+     const n=soft?4:15;
+     for(let i=0;i<n;i++){
+       const a=i*2.4+(soft?0:p.flight*.43),d=203+turn*(42+i*8)+22*sin(a*4);
+       sprite(r.reborn?'sparkle':'fire',x+d*cos(a),y+d*sin(a),i%3?16:26,a);
+     }
+   }
    if(p.chill>0){circle(x,y,183,'#72deff33','#dbffff',6);sprite('frost',x-127,y-117,72)}
  }
- return {health,upgrade,strike,tick,draw};
+ return {health,maximum,rebirth,upgrade,strike,tick,draw};
 })();

@@ -45,6 +45,7 @@ run(async({open,evaluate:E,call})=>{
      assert.equal(start.save.draft,id);
      await E('Dragon.act("d-join");tap("enter");step()');
      assert.ok(await E(`readRun().room==='${id}'&&readRun().party.length===${count}&&readRun().rooms.${id}.elites[0].type===WildHunt.guardFor.${id}&&!keyEl('d-join')`));
+     assert.equal(await E(`readRun().rooms.${id}.elites[0].tier`),count);
      const end=await until('join',i);
      assert.ok(end.save.rescued.includes(id)&&!end.save.party.includes(id)&&end.save.room===null);
      if(!i){

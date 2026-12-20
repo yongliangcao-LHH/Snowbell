@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 global.window={};global.sfx=global.say=()=>{};global.data={};global.Team={color:()=>''};
 require('../island.js');global.SnowIsland=window.SnowIsland;
+require('../battle-skills.js');global.BattleSkills=window.BattleSkills;
 require('../isle-powers.js');const powers=window.IslePowers;
 require('../wild.js');const wild=window.WildHunt;
 const eps=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b);
@@ -19,11 +20,11 @@ function scenario(id,a=0,b=0,clock=25,other=10,foes=[unit()]){
  return {p,r,tick,sim,foes};
 }
 for(const id of names){
- const {r,sim,tick}=scenario(id,0,0,25,id==='asuka'?0:10);
+ const {r,sim,tick}=scenario(id,0,0,25,id==='asuka'?0:10,[{...unit(),elite:true}]);
  sim(24);eps(r.clocks[id],1);sim(1);eps(r.clocks[id],25);
  tick();assert.ok(r.clocks[id]<25);
  for(let k=0;k<60;k++)assert.ok(powers.secondary(id,k)>=10);
- assert.equal(powers.count(id,0),powers.count(id,2));
+ assert.equal(powers.count(id,100),{lan:10,asuka:10,saber:12,elsa:10,ana:8}[id]);
 }
 for(const b of [0,1,2,3,4,5,12]){
  const {tick,foes}=scenario('elsa',0,b,25,0);
@@ -92,7 +93,7 @@ for(let a=0;a<75;a++){
  assert.ok(5000-foes[0].hp<powers.blast(a+1));assert.equal(p.dancer,null);
 }
 for(const [id,t] of Object.entries(wild.types)){
- const p={x:800,y:500,foes:[],room:'elsa'},r={level:1,elapsed:0,party:['ana'],help:0};
+ const p={x:800,y:500,foes:[],room:null},r={level:1,elapsed:0,party:['ana'],help:0};
  const m=wild.spawn(p,r,null,id),base=m.max;
  assert.ok(t[2]>=.2&&t[2]<=.6);
  for(const effect of ['root','slow','frozen']){
@@ -103,5 +104,97 @@ for(const [id,t] of Object.entries(wild.types)){
  for(let f=0;f<240;f++)wild.step(m,p,1/60,api,r);
  assert.ok(m.max>base&&m.fire>0);assert.ok(wild.valid(wild.record(m)));
 }
+// Direct hit, two reflections, three reflections, and an isolated target.
+for(const [rank,jumps] of [[0,1],[4,2],[8,3]]){
+ const group=Array.from({length:7},(_,i)=>unit(300+90*i));
+ const hit=[],p={magic:[]};
+ BattleSkills.light(p,group,rank,80,(m,n)=>hit.push([group.indexOf(m),n]),()=>0);
+ assert.deepEqual(hit,Array.from({length:1+jumps},(_,i)=>[i,80/2**i]));
+ assert.equal(p.magic.filter(e=>!!e.from).length,jumps);
+}
+{
+ const p={magic:[]},m=unit(),values=[];
+ BattleSkills.light(p,[m],10,9,(_,n)=>values.push(n),()=>.99999);
+ assert.deepEqual(values,Array(10).fill(9));
+}
+// Compare steady single-target output, ignoring sword contact and the release bonus.
+for(let a=0;a<=20;a++){
+ const dps=id=>{
+   const n=BattleSkills.count(id,a);
+   const factor=id==='saber'?15/(15+n*.25):id==='ana'?n*2.7:id==='lan'?(n+1)/2:n;
+   return BattleSkills.power(id,a)*factor/BattleSkills.interval[id];
+ };
+ for(const id of ['elsa','asuka','ana','lan'])assert.ok(dps('saber')>dps(id),'Saber vs '+id+' rank '+a);
+}
+{
+ const p={magic:[],shots:[],bad:[],t:0},ring={angle:0,left:15},o={x:0,y:0};
+ const tick=dt=>BattleSkills.orbit(p,ring,dt,o,10,[],10,()=>{});
+ for(let i=0;i<899;i++)assert.ok(tick(1/60));
+ assert.equal(p.swords.length,12);assert.equal(p.shots.length,0);
+ assert.equal(tick(1/60),false);assert.equal(p.shots.length,12);assert.equal(p.swords.length,0);
+ const a=p.shots[0].angle;
+ const group=[300,550,810].map(r=>({...unit(),x:r*Math.cos(a),y:r*Math.sin(a),r:15}));
+ for(let j=0;j<11;j++)BattleSkills.advance(p,.075,group,(m,n)=>m.hp-=n,()=>{});
+ group.forEach(m=>eps(m.hp,4982));
+ for(let i=0;i<6;i++){
+   assert.equal(tick(.49),false);assert.equal(p.swords.length,i*2);
+   assert.equal(tick(.01),i===5);assert.equal(p.swords.length,(i+1)*2);
+ }
+ eps(ring.left,15);
+}
+{
+ const p={magic:[],shots:[]},m=unit(900);
+ BattleSkills.cast(p,'ana',10,{x:0,y:465},[m],10,()=>{});
+ const move=dt=>BattleSkills.advance(p,dt,[m],(target,n)=>target.hp-=n,()=>{});
+ move(.31);assert.equal(p.shots.length,8);assert.ok(p.shots.every(b=>b.kind==='bud'));
+ move(.01);assert.equal(p.shots.length,24);
+ assert.ok(p.shots.every(b=>b.kind==='rose'&&b.damage===9));
+ for(let j=0;j<140;j++)move(.02);
+ assert.equal(p.shots.length,0);eps(m.hp,5000-24*9);
+ assert.equal(p.magic.filter(e=>e.kind==='bloom').length,8);
+}
+{
+ const group=[810,980,1100].map(x=>unit(x)),p={shots:[],magic:[]};
+ BattleSkills.cast(p,'asuka',10,group[0],group,10,()=>{});
+ assert.equal(p.shots.length,10);p.shots.length=1;
+ BattleSkills.advance(p,.03,group,(m,n)=>m.hp-=n,()=>{});
+ assert.deepEqual(group.map(m=>5000-m.hp),[10,6.5,0]);
+ BattleSkills.cast(p,'elsa',10,group[0],group,10,()=>{});
+ assert.equal(p.shots.length,10);
+}
+{
+ const {foes,p,sim}=scenario('asuka',2,3,25,0,[{...unit(810),elite:true}]);
+ sim(.35);eps(5000-foes[0].hp,powers.blast(6)/4);
+ assert.ok(p.machine.grab&&!p.machine.grab.foe);
+ const mob=scenario('asuka',0,0,25,0,[unit(810,'guard')]);
+ mob.sim(.35);assert.equal(mob.foes[0].hp,0);assert.equal(mob.p.machine.grab.foe,'guard');
+}
+{
+ // The first target is closer. Its follow-through must also cut the next unit.
+ const {foes,p,tick}=scenario('lan',0,0,0,15,[unit(860),unit(972),{...unit(915),y:630}]);
+ tick();assert.ok(p.protect>0);assert.ok(foes[0].hp<5000&&foes[0].hp===foes[1].hp);
+ eps(foes[2].hp,5000);
+ const rose=scenario('ana',0,0,0,15,[unit(830)]);rose.sim(.3);
+ assert.ok(rose.foes[0].x>960&&rose.foes[0].root>0);
+}
+for(const type of Object.values(wild.guardFor)){
+ const r={party:['elsa'],rescued:[],level:1,elapsed:0,help:0};
+ let earlier;
+ for(let tier=1;tier<=4;tier++){
+   const p={x:800,y:500,foes:[],room:'asuka'};
+   const m=wild.spawn(p,r,earlier,type);
+   assert.equal(m.tier,tier);assert.equal(m.max,145*[0,2,3,3,4][tier]);
+   eps(m.hp/m.max,earlier?.hp? .5:1);
+   assert.equal(m.resist,[0,.2,.35,.5,.6][tier]);
+   m.hp=m.max/2;earlier=wild.record(m);
+   let rays=0;m.mark={x:860,y:500,t:.01,zones:[]};
+   wild.step(m,p,.04,{hurt(){},fireball(){rays++},ring(){},turn:()=>0},r);
+   assert.equal(rays,(tier-1)*3+(type==='nova'?11:0));
+   // 'Later' is still a rescue. Recruiting the same ally must not count twice.
+   r.rescued.push(['ana','saber','lan','asuka'][tier-1]);
+ }
+ r.party.push('ana');assert.equal(wild.stage(r),4);
+}
+console.log('Shared shots, split, release, quarter bites, dash path, push and 20 guardian combinations passed');
 const dragon=unit(1000,'dragon');powers.control(dragon,'frozen',5);eps(dragon.frozen,1.5);
 console.log('All 5 talent cycles, skills, 15s rebuild, 3-5s moon, damage budgets and 6 elites passed');

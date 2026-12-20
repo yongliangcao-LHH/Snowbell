@@ -244,7 +244,9 @@
       "Wider sweeps!",
       "Moon dance!",
       "Twin Moons!",
-      "Blue Tide!"
+      "Blue Tide!",
+      "Moonlight!",
+      "Full Moon!"
     ]
   };
 

@@ -10,11 +10,7 @@ window.Team=(()=>{
  };
  const valid=id=>ids.includes(id);
  const leader=()=>valid(data.hero)?data.hero:'elsa';
- const spells={
-    elsa:['Ice Volley','Deep Frost'],asuka:['Rocket Rain','Unit-02'],
-    ana:['Rose Ring','Heart Song'],saber:['Blade Dance','Sun Shield'],lan:['Twin Moons','Blue Tide']
- };
- const skills=id=>spells[id];
+ const skills=id=>BattleSkills.names[id];
  // Deal the other four heroes once per adventure. Last place is the Sky Guard ally.
  function deal(hero,prior){
    const others=ids.filter(id=>id!==hero);

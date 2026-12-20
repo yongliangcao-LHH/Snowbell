@@ -8,9 +8,9 @@ const context={window:null,parentMode:false,SnowJourney:{unlocked:()=>true},save
  SnowSummon:{play:()=>true},Team:{name:empty,color:empty,actor:empty,greet:empty},data:{reduced:true},document:{addEventListener:empty},addEventListener:empty,
  $:()=>({children:names.map(()=>({style:{}}))}),say:empty,fly:empty,sfx:empty,sparkle:empty,
  cancelAnimationFrame:empty,requestAnimationFrame:empty};
-context.window=context;
+context.window=context;context.IsleArt={};
 vm.createContext(context);
-for(const f of ['island','wild','isle-powers','dragon-fight'])vm.runInContext(read(f),context);
+for(const f of ['battle-skills','island','wild','isle-powers','dragon-fight'])vm.runInContext(read(f),context);
 let source=read('dragon')
  .replace('paint((room?Palace.hall(room)', 'squad();return;paint((room?Palace.hall(room)')
  .replace('function victory(){','function victory(){return;')
