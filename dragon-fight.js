@@ -26,7 +26,7 @@ window.SkyDragon=(()=>{
    r.life=Math.ceil(r.life*next/r.maxLife);
    r.maxLife=next;
  }
- const frequency=r=>r.reborn?4:r.fury?3:2;
+ const frequency=r=>r.reborn?4.8:r.fury?3.6:2.5;
  function strike(p,r,n,quiet=false){
    if(r.shift>0||!r.life)return;
    r.life=Math.max(0,r.life-n);if(!quiet)p.boss.flash=.09;
@@ -126,8 +126,8 @@ window.SkyDragon=(()=>{
    p.warnings=p.warnings.filter(w=>w.time>-(w.kind==='sweep'?1.56:w.kind==='dive'?1.13:.36));
    if(Math.hypot(p.x-b.x,p.y-b.y)<151&&!p.warnings.some(w=>w.kind==='dive'))hurt();
  }
- function draw(p,r,{circle,sprite,stroke,shadow,polar}){
-   const c=p.ctx,b=p.boss,soft=data.reduced;
+ function warnings(p,r,{circle,sprite,stroke,polar}){
+   const c=p.ctx;
    for(const w of p.warnings){
      const fire=w.time<=0;
      if(w.kind==='lanes'||w.kind==='cross'){
@@ -160,6 +160,9 @@ window.SkyDragon=(()=>{
        sprite(w.kind==='summon'?'guard':w.kind==='dive'?(r.reborn?'rebirth':'fury'):'fire',w.x,w.y,fire?149:91);
      }
    }
+ }
+ function draw(p,r,{circle,sprite,stroke,shadow,polar}){
+   const c=p.ctx,b=p.boss,soft=data.reduced;
    const base=r.reborn?496:r.fury?468:444,turn=r.shift>0?sin(r.shift*Math.PI/3):0;
    const y=b.y-32-turn*(soft?0:121),x=b.x;
    shadow(b,429,162);
@@ -195,5 +198,5 @@ window.SkyDragon=(()=>{
    }
    if(p.chill>0){circle(x,y,183,'#72deff33','#dbffff',6);sprite('frost',x-127,y-117,72)}
  }
- return {health,maximum,rebirth,upgrade,upgradeSix,frequency,strike,tick,draw};
+ return {health,maximum,rebirth,upgrade,upgradeSix,frequency,strike,tick,draw,warnings};
 })();

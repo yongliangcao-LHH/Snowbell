@@ -17,7 +17,7 @@ window.WildHunt=(()=>{
    return Math.min(4,rescued.size+1);
  }
  const factor=t=>[1,2,3,3,4][t];
- const frequency=t=>[2,2,2.5,3,4][t]||2;
+ const frequency=t=>[2.6,2.6,3.2,3.75,4.8][t]||2.6;
  const extraRays=t=>Math.max(0,t-1)*3;
  const growth=r=>1+Math.min(1200,r.elapsed||0)/3000;
  const range=(m,p)=>Math.hypot(m.x-p.x,m.y-p.y);
@@ -41,7 +41,7 @@ window.WildHunt=(()=>{
    const x=inside?(p.room?1185:right?1420:180):p.x+(right?585:-585);
    const y=inside?(p.room?495:above?663:309):p.y+(above?169:-169);
    const m={x,y,kind,name,resist:tier?[0,.2,.35,.5,.6][tier]:resist,color,type:id,elite:true,guardian:!!p.room,tier,hp,max:hp,
-     r:p.room?88:57,w:p.room?237:154,fire:1.35/frequency(tier),flash:0,phase:0,root:0,slow:0,frozen:0,scale};
+     r:p.room?88:57,w:p.room?237:154,fire:1.1/frequency(tier),flash:0,phase:0,root:0,slow:0,frozen:0,scale};
    if(saved){
      Object.assign(m,{x:saved.x,y:saved.y,hp:saved.hp,max:saved.max});
      // Leaving every palace before winning must never lock four tier-one guards.
@@ -97,12 +97,12 @@ window.WildHunt=(()=>{
      m.fire=Math.max(0,cycle-(q.warning||warning)+q.t);m.mark=null;sfx('cast');
    }else{
      m.fire-=dt;
-     if(d<reach&&m.fire<=0){
+     if(d<reach*1.22&&m.fire<=0){
        const q=m.mark={x:p.x,y:p.y,t:Math.max(.01,warning+Math.max(-dt,m.fire)),warning};
        if(id==='guard')q.zones=[{x:q.x,y:q.y,r:145}];
        if(id==='briar')q.zones=[-1,0,1].map(i=>({x:q.x+201*i,y:q.y+93*i,r:99}));
-     }else if(d>reach*.57){
-       approach(m,p,(d>935?481:136*speed)*(m.slow>0 ? .82 : 1)*(1-(m.iceSlow||0))*(1-r.help*.1)*dt);
+     }else if(d>reach*.45){
+       approach(m,p,(d>810?540:185*speed)*(m.slow>0 ? .82 : 1)*(1-(m.iceSlow||0))*(1-r.help*.1)*dt);
      }
    }
  }

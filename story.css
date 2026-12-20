@@ -2,6 +2,17 @@
 :root{--face:"Berlin Sans FB Demi","Arial Rounded MT Bold","Trebuchet MS",sans-serif;--deep:#332061;--light:#fff4cd;--plum:#663687;--paper:#fff5dc}
 body{background:#191942;overflow:hidden;height:100dvh;font:32px var(--face);color:var(--deep);isolation:isolate}
 body:before{content:"";position:fixed;inset:-35px;background:center/cover var(--scenery);filter:blur(22px) brightness(.65)}
+#display-frame{position:fixed;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);overflow:hidden}
+#display-backdrop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;box-shadow:0 0 0 100vmax #110f2adb}
+#snow{width:100%;height:100%}
+.setting-rule{background:linear-gradient(transparent,#cbb6d3 14% 86%,transparent)}
+.setting-title{font-size:41px;color:#674181}
+.screen-mode{font-size:34px}
+.screen-option{display:grid;grid-template-rows:42px 74px;gap:2px}
+.screen-option label{font-size:31px;color:#684678}
+.screen-option select{font:inherit;font-size:33px;line-height:1.2;touch-action:manipulation;cursor:pointer;user-select:auto;border-radius:21px;border:3px solid #8a75bc;color:#3b2465;background:#fffdff;padding:6px 22px;box-shadow:0 4px 0 #a68ac4}
+.screen-option select:focus-visible{outline:5px solid #efb63e;outline-offset:3px}
+.screen-readout{color:#624b7e;font-size:26px}
 #world{width:1600px;height:1000px;position:absolute;left:50%;top:50%;transform-origin:center;overflow:hidden;background:#739cef}
 #view,#game,#overlay,#snow,#fx,.shade,.veil{position:absolute;inset:0}
 #view{background:center /cover var(--scenery)}

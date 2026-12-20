@@ -873,6 +873,17 @@
         tone(effects, t + 0.17, 148, 0.54, 0.12, 'sine', 0, 86);
         tone(effects, t + 0.013, 493, 0.75, 0.071, 'wood', 0, 338);
         break;
+      case 'shatter':
+        puff(effects,t,.49,4200,660,.15,.1);
+        tone(effects,t,206,.42,.12,'horn',0,86);
+        glints([91,86,81,79,86,91,98],.052,1.17,.132);
+        puff(effects,t+.13,1.05,260,1850,.12,.23);
+        break;
+      case 'detonate':
+        tone(effects,t,173,1.49,.2,'horn',0,39);
+        puff(effects,t,1.72,1820,92,.23,.12);
+        puff(effects,t+.32,1.94,465,101,.13,.23);
+        break;
       case 'save':
         glints([74, 79, 83, 81, 86], 0.107, 1.62, 0.154);
         [55, 62, 71, 79].forEach((note, i) =>

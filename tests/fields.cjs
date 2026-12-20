@@ -31,9 +31,9 @@ for(let a=0;a<=7;a++){
      }
    }
    assert.equal(owner.ward,null);assert.equal(p.magic.length,1);
-   const e=p.magic[0],near=monster(403),mid=monster(708),far=monster(1010),miss=monster(1100);
+   const e=p.magic[0],near=monster(403),mid=monster(708),far=monster(1600,1000),miss=monster(1680);
    assert.equal(e.damage,(a+1)*unit/5);assert.ok(!s.absorb(p,owner,center,unit));
-   for(let j=0;j<16;j++){
+   for(let j=0;j<28;j++){
      const prev=e.t;e.t+=.06;
      s.ripple(e,prev,[near,mid,far,miss],(m,n)=>m.hp-=n);
      if(j===0){assert.equal(mid.hp,10000);assert.equal(near.hp,10000-e.damage)}
@@ -42,6 +42,17 @@ for(let a=0;a<=7;a++){
  }
 }
 assert.equal(s.orbitRadius(8),s.orbitRadius(7));
+{
+ const p={cam:{x:3000,y:2100},magic:[]};
+ const far=monster(4599,3099),outside=monster(4830,2430);
+ s.shockwave(p,{x:3020,y:2140},80);
+ p.cam.x+=480;
+ const e=p.magic[0];
+ for(let i=0;i<40;i++){
+   const before=e.t;e.t+=.05;s.ripple(e,before,[far,outside],(m,n)=>m.hp-=n);
+ }
+ assert.equal(far.hp,9920);assert.equal(outside.hp,10000);
+}
 assert.equal(powers.danceTime(1),4);assert.equal(powers.danceTime(8),10);assert.equal(powers.danceTime(99),10);
 for(const fps of [15,60,120]){
  const mob=monster(400),boss=monster(420,450,{elite:true,resist:.4}),dragon=monster(430,450,{kind:'dragon'});
@@ -114,6 +125,27 @@ for(const fps of [15,60,120]){
  assert.deepEqual(wind.bounds,{x:70,y:50});
 }
 console.log('Cast-space spikes, fireballs, moon, sword beam, slash and tornado across camera pans passed');
+for(const fps of [15,60,120]){
+ const pool={x:730,y:450},mob=monster(420),boss=monster(490,450,{elite:true}),dragon=monster(655);
+ const p={magic:[],boss:dragon};
+ s.detonate(p,pool,313);s.detonate(p,pool,313);
+ const tick=hero=>{
+   const dose=s.irradiate(p,1/fps,[mob,boss,dragon],(m,n)=>m.hp-=n,hero,10000);
+   for(const e of p.magic)e.t+=1/fps;
+   return dose;
+ };
+ let taken=0;
+ for(let n=0;n<fps;n++)taken+=tick(pool);
+ close(taken,.01);
+ for(const [m,hp] of [[mob,8500],[boss,9500],[dragon,9900]])close(m.hp,hp);
+ const old=s.fallout(p);p.magic=[];s.restoreFallout(p,old);
+ assert.deepEqual(s.fallout(p),old);
+ assert.equal(s.irradiate(p,1/fps,[],()=>{},pool,10000,true),0);
+ mob.x=1100;
+ for(let n=0;n<10*fps;n++)assert.equal(tick(mob),0);
+ close(mob.hp,8500);close(boss.hp,5000);close(dragon.hp,9000);
+}
+console.log('Radiation on four kinds of target, overlapping, leaving, saving, invulnerability and expiry passed');
 for(let tier=0;tier<=4;tier++){
  const p={x:740,y:400,foes:[],room:tier?'saber':null};
  const r={elapsed:0,level:1,party:['elsa'],rescued:['ana','lan','asuka'].slice(0,Math.max(0,tier-1)),help:0};
@@ -124,9 +156,9 @@ for(let tier=0;tier<=4;tier++){
    WildHunt.step(m,p,1/120,api,r);
  }
  const mean=(frames.at(-1)-frames[0])/120/(frames.length-1);
- close((1.2+2.8/(1+.08*Math.max(0,tier-1)))/mean,[2,2,2.5,3,4][tier],.04);
+ close((1.2+2.8/(1+.08*Math.max(0,tier-1)))/mean,[2.6,2.6,3.2,3.75,4.8][tier],.04);
 }
-for(const [phase,freq] of [2,3,4].entries()){
+for(const [phase,freq] of [2.5,3.6,4.8].entries()){
  const r={party:Array(5),fury:phase>0,reborn:phase===2};
  const p={x:740,y:460,boss:{x:1300,y:510,flash:0},flight:0,fire:0,warnings:[],pattern:0};
  const intervals=[],api={spawn(){},hurt(){},fireball(){},ring(){}};

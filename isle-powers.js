@@ -144,7 +144,7 @@ window.IslePowers=(()=>{
      r.ward=BattleSkills.ward(b,BattleSkills.ISLE_HIT);effect(p,'ward',p,1.1,{color:'#ffdb68'});sfx('save');
    }else if(id==='ana'){
      if(r.hp>=6)return false;
-     r.hp++;effect(p,'ward',p,1.1,{color:'#ff739b'});sfx('heart');
+     r.hp=Math.min(6,r.hp+1);effect(p,'ward',p,1.1,{color:'#ff739b'});sfx('heart');
    }else if(id==='elsa'){
      const origin=p.spirits.elsa||p,reach=BattleSkills.frostReach(b),group=targets(p).filter(m=>dist(origin,m)<=reach+m.r);
      if(!group.length)return false;
@@ -182,10 +182,10 @@ window.IslePowers=(()=>{
      sfx('freeze');
    }else if(id==='asuka'){
      const unit=p.machine;
-     effect(p,'bomb',unit,1.05,{reach:unit.reach});
+     BattleSkills.detonate(p,unit,unit.reach);
      p.machine=null;r.second.asuka=REBUILD;
      for(const m of [...alive(p),...(p.boss?[p.boss]:[])])if(dist(unit,m)<=unit.reach+m.r)hit(m,blast(lv));
-     sfx('save');
+     sfx('detonate');
    }else if(id==='ana'){
      const number=Math.min(8,lv),spent=new Map(),bounds=spot(p.cam);
      const sorted=group.sort((a,b)=>a===p.boss?-1:b===p.boss?1:dist(u,a)-dist(u,b));
@@ -305,13 +305,20 @@ window.IslePowers=(()=>{
      if(id==='asuka'&&p.machine)chase(p,r,dt,impact);
      if(!r.clocks[id]&&ready&&talent(id,p,r,impact))r.clocks[id]=PERIOD;
    }
+   if(p.magic.some(e=>e.kind==='bomb')){
+     const dose=BattleSkills.irradiate(p,dt,[...alive(p),...(p.boss?[p.boss]:[])],hit,p,r.maxLife,p.protect>0||!!p.dancer);
+     if(dose)r.hp=Math.max(0,r.hp-6*dose);
+     p.exposed=dose>0;
+   }else p.exposed=false;
    // Newly created slash trails and ice shards get their full lifetime.
    const n=p.magic.length;
    for(let i=0;i<n;i++){
      const e=p.magic[i];
      if(e.kind==='ripple'){
        const prev=e.t;e.t+=dt;
-       BattleSkills.ripple(e,prev,[...alive(p),...(p.boss?[p.boss]:[])],hit);
+       BattleSkills.ripple(e,prev,[...alive(p),...(p.boss?[p.boss]:[])],(m,n)=>{
+         hit(m,n);effect(p,'goldHit',m,.43);
+       });
      }else advance(p,e,dt,impact);
    }
    p.magic=p.magic.filter(e=>e.t<e.life);

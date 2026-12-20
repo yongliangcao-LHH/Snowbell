@@ -14,8 +14,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const has=k=>E('!!keyEl('+JSON.stringify(k)+')');
  const check=async expr=>assert.ok(await E('Boolean('+expr+')'),expr);
  const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
- await open();await check('document.title.includes("v1.7.0")&&screen==="home"');
- await pic('home');await tap('settings');await check('modal.innerText.includes("v1.7.0")');await tap('resume');
+ await open();await check('document.title.includes("v1.8.0")&&screen==="home"');
+ await pic('home');await tap('settings');await check('modal.innerText.includes("v1.8.0")');await tap('resume');
  await tap('friends');
  for(const id of ['elsa','ana','saber','lan','asuka']){
    await tap('f-'+id);await tap('f-voice');await delay(240);

@@ -11,9 +11,9 @@ using System.Windows.Forms;
 #endif
 [assembly: AssemblyDescription("Offline game launcher")]
 [assembly: AssemblyProduct("Snowbell Valley")]
-[assembly: AssemblyVersion("1.7.0.0")]
-[assembly: AssemblyFileVersion("1.7.0.0")]
-[assembly: AssemblyInformationalVersion("1.7.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
+[assembly: AssemblyInformationalVersion("1.8.0")]
 
 internal static class Launcher
 {
@@ -62,13 +62,17 @@ internal static class Launcher
         profile += "-parent";
         url += "?mode=parent";
 #endif
+        // Leave true fullscreen to the game so players can also restore a window.
+        var area = Screen.PrimaryScreen.WorkingArea;
+        int width = Math.Min(1600, Math.Max(640, area.Width * 9 / 10));
+        int height = Math.Min(1000, Math.Max(400, area.Height * 9 / 10));
         string flags = "--no-first-run --no-default-browser-check --disable-sync --disable-background-networking "
-                     + "--disable-background-mode --start-maximized --start-fullscreen "
+                     + "--disable-background-mode --window-size=" + width + "," + height + " "
                      + "--user-data-dir=\"" + profile + "\" --app=\"" + url + "\"";
         return new ProcessStartInfo(browser, flags) {
             WorkingDirectory = Path.GetDirectoryName(browser),
             UseShellExecute = false,
-            WindowStyle = ProcessWindowStyle.Maximized
+            WindowStyle = ProcessWindowStyle.Normal
         };
     }
 

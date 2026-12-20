@@ -42,7 +42,7 @@ for(const b of [0,1,2,3,4,5,12]){
  const {p,r,sim,tick,foes}=scenario('asuka',0,1,25,0,[unit(810,'spark')]);
  sim(1);assert.equal(foes[0].hp,0);assert.ok(p.machine);
  sim(23);assert.ok(p.machine);const m=unit();p.foes.push(m);
- sim(1);assert.equal(p.machine,null);eps(r.second.asuka,15);eps(5000-m.hp,powers.blast(2));
+ sim(1);assert.equal(p.machine,null);eps(r.second.asuka,15);eps(5000-m.hp,powers.blast(2)+5000*.15/60);
  sim(14);assert.equal(p.machine,null);sim(1);assert.ok(p.machine);eps(r.clocks.asuka,10);
  tick();
 }
@@ -78,6 +78,8 @@ for(const a of [0,2,7,15,42]){
  const far=unit(1530);p.foes.push(far);
  tick();assert.ok(p.machine);assert.equal(r.clocks.asuka,0);
  sim(.55);assert.equal(p.machine,null);eps(5000-far.hp,powers.blast(1));
+ const pool=p.magic.find(e=>e.kind==='bomb');
+ assert.ok(far.x-pool.x>pool.reach&&far.x-pool.x<pool.reach+far.r);
 }
 let lastStrike=0;
 for(let a=0;a<75;a++){
@@ -102,7 +104,7 @@ for(const [id,t] of Object.entries(wild.types)){
  const api={hurt(){},ring(){},fireball(){},approach(){},turn(){return 1}};
  m.x=p.x+70;r.elapsed=1200;
  for(let f=0;f<240;f++)wild.step(m,p,1/60,api,r);
- assert.ok(m.max>base&&m.fire>0);assert.ok(wild.valid(wild.record(m)));
+ assert.ok(m.max>base&&(m.fire>0||m.mark?.t>0));assert.ok(wild.valid(wild.record(m)));
 }
 // Direct hit, two reflections, three reflections, and an isolated target.
 for(const [rank,jumps] of [[0,1],[4,2],[8,3]]){

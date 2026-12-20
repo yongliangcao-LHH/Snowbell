@@ -56,7 +56,7 @@ window.Dragon=(()=>{
  }
  function decode(p){
    if(!p||!Array.isArray(p.order)||p.order[0]!==Team.leader()||p.order.length!==5||
-      new Set(p.order).size!==5||!p.order.every(Team.valid)||!valid(p.hp,MAX)||
+      new Set(p.order).size!==5||!p.order.every(Team.valid)||!Number.isFinite(p.hp)||p.hp<0||p.hp>MAX||
       !valid(p.shield,3)||!valid(p.help,2)||!Number.isFinite(p.charge)||p.charge<0||p.charge>(p.v>=5?cooldown:p.v===4?25:100)||
       !p.order.every(id=>Array.isArray(p.ranks?.[id])&&p.ranks[id].length===2&&
         p.ranks[id].every(n=>valid(n,Number.MAX_SAFE_INTEGER))))return null;
@@ -155,15 +155,15 @@ window.Dragon=(()=>{
    const gems=p.gems.map(g=>({x:g.x,y:g.y,t:g.t,potion:!!g.potion,heal:!!g.heal}));
    const surface=p.iceTrail.map(({x,y,age,radius})=>({x,y,age,radius}));
    const wave=p.magic.find(e=>e.kind==='ripple');
-   const pulse=wave?{x:wave.x,y:wave.y,t:wave.t,damage:wave.damage,
+   const pulse=wave?{area:wave.area,x:wave.x,y:wave.y,t:wave.t,damage:wave.damage,
       eliteHits:p.foes.filter(m=>m.elite&&m.hp>0).map(m=>wave.seen.has(m)),dragonHit:wave.seen.has(p.boss)}:null;
-   const record={surface,pulse,x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
+   const record={surface,pulse,fallout:BattleSkills.fallout(p),x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
       elites,gems,wardenIn:p.wardenIn,spawn:p.spawn,cleared:!!p.room&&p.guardian?.hp<=0};
    if(p.boss)run.arena=record;
    else if(p.room)run.rooms[p.room]=record;
    else{
       run.x=p.x;run.y=p.y;run.nav=p.nav;run.wardenIn=p.wardenIn;
-      run.elites=elites;run.gems=gems;run.surface=surface;run.pulse=pulse;
+      run.elites=elites;run.gems=gems;run.surface=surface;run.pulse=pulse;run.fallout=record.fallout;
    }
    cache={...run,life:Math.ceil(run.life),charge:run.charge};
    SnowSave.write(KEY,cache);
@@ -276,18 +276,21 @@ window.Dragon=(()=>{
      scene.iceTrail=ground.surface.filter(q=>q&&[q.x,q.y,q.age,q.radius].every(Number.isFinite)&&
        q.age>=0&&q.age<6&&q.radius>0&&q.radius<=379).slice(-120).map(q=>({...q}));
    }
+   if(team().includes('asuka'))BattleSkills.restoreFallout(scene,ground?.fallout);
    const pulse=ground?.pulse;
    if(team().includes('saber')&&pulse&&[pulse.x,pulse.y,pulse.t,pulse.damage].every(Number.isFinite)&&
-      pulse.t>=0&&pulse.t<.84&&pulse.damage>0&&pulse.damage<=80){
+      pulse.t>=0&&pulse.t<BattleSkills.WAVE_TIME&&pulse.damage>0&&pulse.damage<=80){
      const seen=new Set(scene.foes.filter((m,i)=>pulse.eliteHits?.[i]));
      if(pulse.dragonHit&&scene.boss)seen.add(scene.boss);
-     scene.magic.push({kind:'ripple',x:pulse.x,y:pulse.y,t:pulse.t,damage:pulse.damage,life:.84,reach:615,seen});
+     const area=[pulse.area?.x,pulse.area?.y].every(Number.isFinite)?pulse.area:
+        fixed?{x:0,y:0}:{x:pulse.x-800,y:pulse.y-500};
+     BattleSkills.shockwave(scene,pulse,pulse.damage,pulse.t,area,seen);
    }
    paint((room?Palace.hall(room):boss?'':'<div id="di-land"></div>')+
      '<canvas id="di-stage" width="2560" height="1600"></canvas><div id="di-team"></div>'+
      (fixed?'':'<div id="di-markers"></div><div id="di-mini"></div>')+
      '<div id="di-hud"></div><div id="di-dialog"></div>');
-   const c=$('#di-stage');scene.ctx=c.getContext('2d');scene.ctx.scale(1.6,1.6);
+   const c=$('#di-stage');scene.ctx=SnowDisplay.canvas(c);
    controls(c);
    if(!fixed)island.mount(scene,run);
    squad();hud();audio.dragon(boss?2:1);
@@ -400,13 +403,15 @@ window.Dragon=(()=>{
     dock();
     const gain=scene.potionTime>0?scene.potionGain:0;
     const remaining=run.ward?(run.ward.limit-run.ward.absorbed)/BattleSkills.ISLE_HIT:0;
-    const sig=[run.hp,run.shield,remaining,scene.protect>0,gain,scene.call?.map(c=>c.name).join('|'),run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    const sig=[Math.ceil(run.hp*50),scene.exposed,scene.promotion?.text,run.shield,remaining,scene.protect>0,gain,scene.call?.map(c=>c.name).join('|'),run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
     const title=guardian?'Guard '+guardian.tier+' / 4':enemy?(run.reborn?'III · Starfire':run.fury?'II · Fury':'I · Dragon'):'Lv. '+run.level;
     const amount=enemy||guardian?Math.ceil(progress*100)+'%':run.stars+' / '+needed();
     $('#di-status').innerHTML=
-      at(repeat(MAX,i=>'<span class="'+(i>=run.hp?'j-empty':'')+'">'+svg(hearts)+'</span>')+(remaining?'<span class="di-ward">'+pic('shield')+'<b>'+remaining+'</b></span>':run.shield||scene.protect>0?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
+      at(repeat(MAX,i=>BattleSkills.heartIcon(run.hp,i,svg(hearts)))+(remaining?'<span class="di-ward">'+pic('shield')+'<b>'+remaining+'</b></span>':run.shield||scene.protect>0?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
       at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy||guardian?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy||guardian?'di-danger'+(enemy&&run.fury?' di-fury':''):''))+
+      (scene.exposed?txt('☢  −1% / s',235,122,194,55,29,'di-dose'):'')+
+      (scene.promotion?at(pic(scene.promotion.icon)+'<span>'+scene.promotion.text+'</span>',440,204,720,78,'di-promotion enter'):'')+
       (gain?txt(gain===true?'Full!':'+'+gain+'s',724,723,152,60,36,'di-potion-gain'):'')+
       (enemy&&run.shift>0?txt(run.reborn?'III · Starfire   ×1.5 HP':'Phase 2 · Dragon Fury',376,248,848,128,63,'di-phase enter'):
        scene.call?at(scene.call.map(({color,name})=>'<span class="center di-call enter" style="--call:'+color+'">'+name+'</span>').join(''),
@@ -510,11 +515,21 @@ window.Dragon=(()=>{
  }
  function showUpgrade(){
     const id=run.draft;
-    if(capped(id)){
-       run.bonus[id]=(run.bonus[id]||0)+1;
-       run.level=levelOf(run);run.draft=null;run.joined=false;run.phase='play';
-       scene.mode='active';scene.cue=1.45;$('#di-dialog').innerHTML='';
-       scene.text=Team.name(id)+' · Lv. '+IslePowers.level(run,id)+' · ATK ↑';
+    if(run.ranks[id].includes(BattleSkills.MAX_RANK)){
+       const i=run.ranks[id].findIndex(n=>n<BattleSkills.MAX_RANK);
+       let text,icon;
+       if(capped(id)){
+          run.bonus[id]=(run.bonus[id]||0)+1;
+          text='Lv. '+IslePowers.level(run,id)+' · ATK ↑';icon=icons[id][0];
+       }else{
+          upgradeSkill(id,i);
+          text=Team.skills(id)[i]+' · Lv. '+(run.ranks[id][i]+1)+(capped(id)?' MAX':' ↑');icon=icons[id][i];
+       }
+       run.level=levelOf(run);run.draft=null;run.joined=false;run.phase='play';scene.cue=0;
+       scene.mode='active';$('#di-dialog').innerHTML='';
+       const last=scene.promotion;
+       scene.promotion={text:Team.name(id)+' · '+text,icon,time:2.15};
+       if(last?.time>1.5)scene.promotion={...last,next:scene.promotion};
        ring(scene,'#fff7a0',140);sfx('upgrade');hud();save();
        return;
     }
@@ -525,15 +540,13 @@ window.Dragon=(()=>{
      Team.actor(id,300,805,512,'enter')+txt(Team.name(id)+' · Lv. '+next,113,830,374,85,40,'banner');
     Team.skills(id).forEach((name,i)=>{
       const kind=icons[id][i];
-      const lv=run.ranks[id][i]+1,max=lv>BattleSkills.MAX_RANK;
-      const tip=max?'Fully upgraded':upgradeText(id,i,lv);
+      const lv=run.ranks[id][i]+1,tip=upgradeText(id,i,lv);
       const dots='<div class="di-ranks">'+repeat(8,j=>'<i class="'+(j<lv?'filled':j===lv?'next':'')+'"></i>')+'</div>';
-      let card=btn('d-pick'+i,name,at(pic(kind),92,35,206,206,'sh')+
+      const card=btn('d-pick'+i,name,at(pic(kind),92,35,206,206,'sh')+
         txt(name,0,245,390,82,46,'panel-title')+
         txt(tip,0,317,390,66,33,'')+
         at(dots,51,397,288,19)+
-        txt(max?'MAX · 8':('Lv. '+lv+' → '+(lv+1)),50,455,290,73,37,'banner'),555+478*i,265,408,590,'plaque di-card enter','--tint:'+Team.color(id));
-      if(max)card=card.replace('<button ','<button disabled aria-disabled="true" ');
+        txt('Lv. '+lv+' → '+(lv+1),50,455,290,73,37,'banner'),555+478*i,265,408,590,'plaque di-card enter','--tint:'+Team.color(id));
       body+=card+orb('d-hear'+i,'Hear '+name,865+478*i,274,92,'hear',true);
     });
     panel(body);say(run.joined?'Join us!':'Level up!');
@@ -548,13 +561,15 @@ window.Dragon=(()=>{
     run.party.push(id);run.hp=Math.min(MAX,run.hp+2);run.help=0;run.joined=true;
     IslePowers.join(run,id);squad();island.mount(scene,run);hud();render();showUpgrade();
  }
- function choose(i){
-    const id=run.draft;
-    if(i!==0&&i!==1||!team().includes(id))return;
-    if(run.ranks[id][i]>=BattleSkills.MAX_RANK)return;
+ function upgradeSkill(id,i){
     run.ranks[id][i]++;run.level=levelOf(run);
     if(id==='saber'&&i===1&&run.ward)run.ward=BattleSkills.ward(run.ranks[id][1],BattleSkills.ISLE_HIT,run.ward.absorbed);
     if(i===1&&id!=='asuka')run.second[id]=Math.min(run.second[id]??Infinity,IslePowers.secondary(id,run.ranks[id][1]));
+ }
+ function choose(i){
+    const id=run.draft;
+    if(i!==0&&i!==1||!team().includes(id)||run.ranks[id][i]>=BattleSkills.MAX_RANK)return;
+    upgradeSkill(id,i);
     sfx('upgrade');run.joined=false;run.draft=null;resume();
     say(id==='lan'?Team.skills(id)[i]+'!':Team.cheer(id));sparkle(scene.x-scene.cam.x,scene.y-scene.cam.y,16);
  }
@@ -707,7 +722,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     if(p.hit>0||p.protect>0||p.dancer)return;
     if(BattleSkills.absorb(p,run,p,BattleSkills.ISLE_HIT)){
       if(!run.ward)run.second.saber=BattleSkills.WARD_CD;
-      sfx('save');ring(p,'#ffde65',130);
+      sfx(run.ward?'save':'shatter');ring(p,'#ffde65',130);
     }else if(run.shield){run.shield--;sfx('save');ring(p,'#8becff',141)}
     else{run.hp=Math.max(0,run.hp-1);sfx('oops');p.flash=.33;ring(p,'#ff4967',130)}
     p.hit=1.9+run.help*(p.boss?2.35:1.1);
@@ -831,7 +846,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        if(near&&approach(g,p,dt*790)<60){
           g.got=true;
           if(g.heal){
-             run.hp++;sfx('heart');ring(p,'#ff6e9c',148);
+             run.hp=Math.min(MAX,run.hp+1);sfx('heart');ring(p,'#ff6e9c',148);
              p.magic.push({kind:'ward',...point(p.x,p.y),t:0,life:.85,color:'#ff739b'});
           }else if(g.potion){
              add(potionSeconds);bottles++;
@@ -861,6 +876,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       if(!run.shift){p.hit=1.4;save()}
       hud();render();return;
     }
+    if(p.promotion&&(p.promotion.time-=dt)<=0)p.promotion=p.promotion.next||null;
     p.t+=dt;p.hit-=dt;p.flash-=dt;p.sound-=dt;p.cue-=dt;
     if(pen?.drag)pointPlayer(p,pen.x,pen.y);
     p.moving=approach(p,point(p.tx,p.ty),391*dt)>4;
@@ -907,7 +923,9 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        if(g.potion||g.heal){IsleArt.potion(p,g,{circle,sprite});continue}
        circle(g.x,g.y,27,'#ffec815c');sprite('star',g.x,g.y,44,.19*Math.sin(t*6)*sway);
     }
+    const erupting=p.magic.some(e=>e.kind==='bomb'&&e.t<2.8);
     if(p.boss){
+       if(!erupting)SkyDragon.warnings(p,run,{circle,sprite,stroke,polar});
        SkyDragon.draw(p,run,{circle,sprite,stroke,shadow,polar});
        if(p.boss.frozen>0||p.boss.root>0)IsleArt.seal(p,p.boss,{sprite,stroke});
     }
@@ -915,7 +933,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        shadow(m,m.w,m.w*.39);
        if(m.slow>0)circle(m.x,m.y,m.r+13,'#b9faff99','#e2ffff',4);
        sprite(m.kind,m.x,m.y+(m.frozen?0:sway*4*Math.sin(t*4+m.phase)),m.w,0,m.x>p.x);
-       if(m.elite)WildHunt.draw(p,m,{circle,sprite,stroke});
+       if(m.elite&&!erupting)WildHunt.draw(p,m,{circle,sprite,stroke});
        if(m.frozen>0||m.root>0)IsleArt.seal(p,m,{circle,sprite,stroke});
        if(m.flash>0)sprite('sparkle',m.x-9,m.y,45);
        if(!m.elite&&m.hp<m.max){
@@ -944,6 +962,10 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     }
     IsleArt.blades(p,p,{circle,sprite,stroke});
     IsleArt.effects(p,{circle,sprite,stroke});
+    if(erupting){
+       if(p.boss)SkyDragon.warnings(p,run,{circle,sprite,stroke,polar});
+       for(const m of p.foes)if(m.elite)WildHunt.draw(p,m,{circle,sprite,stroke});
+    }
     for(const e of p.fx){
        c.globalAlpha=e.time/e.d;circle(e.x,e.y,e.r*(1-e.time/e.d),e.color+'48',e.color,7);c.globalAlpha=1;
     }

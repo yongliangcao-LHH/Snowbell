@@ -35,10 +35,7 @@ function preferences(){
   world.classList.toggle('reduced',data.reduced);save();
 }
 let scale=1;
-function resize(){
-  scale=Math.min(innerWidth/1600,innerHeight/1000);
-  world.style.transform=`translate(-50%,-50%) scale(${scale})`;
-}
+function resize(){scale=SnowDisplay.fit()}
 window.addEventListener('resize',resize);resize();preferences();
 let screen='home',lv=0,s={},busy=false,timers=[],line='',miss=0,lastHint='',guided=false;
 let ctas={},labels={},scenery='',undo=[],drag=null;
@@ -255,18 +252,22 @@ function book(){
 function options(){
  if(busy||modal.firstChild)return;
  audio.stopVoice();game.inert=true;
- let html=at('',332,104,936,776,'plaque')+txt('Settings',486,148,628,95,66,'panel-title')+orb('resume','Back',1193,78,112,'close');
+ let html=at('',128,72,1344,850,'plaque')+txt('Settings',476,100,648,96,65,'panel-title')+orb('resume','Back',1398,47,110,'close')+
+    at('',792,225,4,481,'setting-rule')+at('Sound & motion',206,204,540,64,'setting-title center');
  for(let [i,n,l,k] of [[0,'voice','Voice','hear'],[1,'music','Music','note'],[2,'sfx','Sounds','bell']]){
-  html+=at(icon(k)+l,425,252+i*105,230,78,'slabel')+at(`<input type="range" aria-label="${l}" min="0" max="1" step=".05" data-vol="${n}" value="${data.vol[n]}">`,708,252+i*105,454,78)
+   html+=at(icon(k)+l,214,292+i*102,214,76,'slabel')+
+      at(`<input type="range" aria-label="${l}" min="0" max="1" step=".05" data-vol="${n}" value="${data.vol[n]}">`,448,292+i*102,270,76)
  }
- html+=btn('reduce','Gentle motion',(data.reduced?'✓ ':'')+'Gentle motion',425,587,380,81,'slab '+(data.reduced?'sel':''))+orb('mute','Sound on or off',846,582,88,data.mute?'mute':'hear')+orb('full','Full screen',971,582,88,'expand')+orb('home','Home',1096,582,88);
- html+=big('resume','Back',800,726,313,87,'play')+txt('Snowbell Valley · '+releaseVersion,533,820,534,48,26,'release-settings');
+ html+=btn('reduce','Gentle motion',(data.reduced?'✓ ':'')+'Gentle motion',212,617,370,81,'slab '+(data.reduced?'sel':''))+
+    orb('mute','Sound on or off',626,610,93,data.mute?'mute':'hear')+SnowDisplay.menu()+
+    orb('home','Home',213,756,94)+big('resume','Back',800,758,340,89,'play')+
+    txt('Snowbell Valley · '+releaseVersion,534,859,532,43,26,'release-settings');
  modal.innerHTML=`<div class="shade" role="dialog" aria-modal="true" aria-label="Settings">${html}</div>`;
+ SnowDisplay.bind();
 }
 function closeOptions(){modal.innerHTML='';game.inert=false;Discovery.refresh()}
 modal.addEventListener('input',e=>{const k=e.target.dataset.vol;if(k){data.mute=false;data.vol[k]=+e.target.value;preferences();modal.querySelector('[data-k="mute"]').innerHTML=orbface('hear')}});
 modal.addEventListener('change',e=>{if(e.target.dataset.vol==='voice')say("Let's go!");else sfx('note')});
-async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}}
 // A scene only describes what is currently visible. State changes are handled by act().
 function level(n,restart=false){
  SnowJourney.main();
@@ -514,7 +515,8 @@ function act(k,el){
   for(let b of document.querySelectorAll('[data-k="mute"]'))b.innerHTML=orbface(data.mute?'mute':'hear');
   sfx('tap');return;
  }
- if(k==='full')return full();
+ if(k==='full')return SnowDisplay.toggle();
+ if(k==='display-fullscreen'||k==='display-windowed')return SnowDisplay.mode(k==='display-fullscreen');
  if(k==='quit')return SnowExit.open();
  if(k==='new-game')return askNewGame();
  if(k==='new-back'){closeOptions();sfx('tap');keyEl('new-game')?.focus({preventScroll:true});return}
@@ -666,7 +668,7 @@ let activePointer=null;
 document.addEventListener('pointerdown',e=>{
  if(e.button!==0||!e.isPrimary||activePointer!==null)return;
  if(e.pointerType==='mouse')audio.unlock();
- if(e.target.closest('input'))return;
+ if(e.target.closest('input,select,label'))return;
  activePointer=e.pointerId;
  if(busy)return;
  let el=pick(e);
@@ -710,6 +712,7 @@ window.addEventListener('blur',()=>{if(activePointer!==null)release({pointerId:a
 document.addEventListener('click',e=>{const b=pick(e);if(b&&e.detail===0){audio.unlock();act(b.dataset.k,b)}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&(document.fullscreenElement||e.target.closest('select')))return;
  if(e.key==='Escape'&&!busy&&screen!=='switched'){
   if(modal.firstElementChild)closeOptions();else if(screen!=='home')home();else options();
  }

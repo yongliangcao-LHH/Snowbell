@@ -45,17 +45,64 @@ window.BattleSkills=(()=>{
    if(!w)return false;
    w.absorbed+=amount;
    if(w.absorbed>=w.limit){
-     p.magic.push({...point(origin),kind:'ripple',life:.84,t:0,reach:615,
-       damage:w.absorbed/5,seen:new Set()});
+     shockwave(p,origin,w.absorbed/5);
      owner.ward=null;
    }
    return true;
  }
- const waveRadius=e=>e.reach*(1-(1-Math.min(1,e.t/e.life))**2);
+ // The cast viewport is immutable. A wave from a corner travels farther
+ // than a wave from the middle, and both reach the opposite corner.
+ const WAVE_TIME=1.55,EXPOSURE=10;
+ function shockwave(p,origin,damage,t=0,view=p.cam,seen=new Set()){
+   const area=point(view||{x:0,y:0});
+   const reach=Math.hypot(800+Math.abs(origin.x-area.x-800),500+Math.abs(origin.y-area.y-500))+28;
+   p.magic.push({...point(origin),kind:'ripple',area,reach,life:WAVE_TIME,t,damage,seen});
+ }
+ function detonate(p,origin,reach,t=0,height){
+   // Scale the column once so the cap clears the HUD. Panning never moves it.
+   const h=(origin.y-(p.cam?.y||0)-122)/(480*reach/380);
+   const rise=Math.max(.46,Math.min(1,Number.isFinite(height)?height:h));
+   p.magic.push({...point(origin),kind:'bomb',life:EXPOSURE+1,reach,t,rise});
+ }
+ function fallout(p){
+   return p.magic.filter(e=>e.kind==='bomb').map(({x,y,reach,t,rise})=>({x,y,reach,t,rise}));
+ }
+ function restoreFallout(p,a){
+   if(!Array.isArray(a))return;
+   for(const q of a.slice(-2))if(q&&[q.x,q.y,q.reach,q.t].every(Number.isFinite)&&
+      q.reach>=313&&q.reach<=409&&q.t>=0&&q.t<EXPOSURE+1)detonate(p,q,q.reach,q.t,q.rise);
+ }
+ // Fractions always use maximum HP. Two overlapping pools use the longer
+ // remaining exposure for this frame, never two independent damage ticks.
+ function irradiate(p,dt,group,hit,hero,maximum,immune=false){
+   const zones=p.magic.filter(e=>e.kind==='bomb'&&e.t<EXPOSURE);
+   if(!zones.length||dt<=0)return 0;
+   const duration=m=>{
+     let time=0;
+     for(const q of zones)if(range(m,q)<=q.reach)time=Math.max(time,Math.min(dt,EXPOSURE-q.t));
+     return time;
+   };
+   for(const m of group){
+     const time=duration(m);
+     if(!time||m.hp<=0)continue;
+     const rate=m===p.boss?maximum*.01:m.max*(m.elite?.05:.15);
+     if(rate>0)hit(m,time*rate,true);
+   }
+   return immune?0:duration(hero)*.01;
+ }
+ function heartIcon(hp,i,svg){
+   if(hp<=i)return '<span class="j-empty">'+svg+'</span>';
+   if(hp>=i+1)return '<span>'+svg+'</span>';
+   const hidden=100*(1-hp+i);
+   return '<span class="partial-heart"><i class="j-empty">'+svg+'</i><i style="clip-path:inset('+hidden+'% 0 0)">'+svg+'</i></span>';
+ }
+ const waveRadius=e=>e.reach*(1-(1-Math.max(0,Math.min(1,(e.t-.075)/1.36)))**2);
  function ripple(e,prev,group,hit){
    const inner=waveRadius({...e,t:prev}),outer=waveRadius(e);
    for(const m of group){
      if(m.hp<=0||e.seen.has(m))continue;
+     const a=e.area;
+     if(m.x+m.r<a.x||m.x-m.r>a.x+1600||m.y+m.r<a.y||m.y-m.r>a.y+1000)continue;
      const d=range(e,m);
      if(d-m.r>outer||d+m.r<inner)continue;
      e.seen.add(m);hit(m,e.damage);
@@ -193,5 +240,5 @@ window.BattleSkills=(()=>{
    }
    if(p.shots===old)p.shots=next;
  }
- return {names,MAX_RANK,rank,xpCost,frostReach,frostSlow,orbitRadius,spin,ward,absorb,waveRadius,ripple,ISLE_HIT,TOWER_HIT,WARD_CD,ORBIT,PAIR,BEAM,ROCKET,SPLIT,base,interval,count,bounces,frostTime,moonTime,power,crosses,light,orbit,cast,advance};
+ return {WAVE_TIME,EXPOSURE,shockwave,detonate,fallout,restoreFallout,irradiate,heartIcon,names,MAX_RANK,rank,xpCost,frostReach,frostSlow,orbitRadius,spin,ward,absorb,waveRadius,ripple,ISLE_HIT,TOWER_HIT,WARD_CD,ORBIT,PAIR,BEAM,ROCKET,SPLIT,base,interval,count,bounces,frostTime,moonTime,power,crosses,light,orbit,cast,advance};
 })();

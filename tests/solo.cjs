@@ -81,7 +81,7 @@ let source=read('dragon')
    let p=scene;const dt=1/45;let elapsed=0,retries=0,casts=0;
    while(elapsed<1300&&run.life>0){
      if(run.hp<=0){
-       run.arena={x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
+       run.arena={fallout:BattleSkills.fallout(p),x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
         elites:p.foes.filter(m=>m.elite).map(WildHunt.record),gems:p.gems,wardenIn:p.wardenIn};
        run.hp=MAX;run.shield=1;run.help=Math.min(2,run.help+1);retries++;setup();p=scene;
      }
