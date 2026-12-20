@@ -2,7 +2,7 @@
 // Run the production wave configuration and HP calculation without rendering.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=file=>fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8');
-const ctx=vm.createContext({window:{},star:'',svg:()=>'',circ:()=>'',path:()=>'',gl:()=>'',g:()=>'',icon:()=>'',img:()=>'',repeat:()=>'',FrostArt:{foe:()=>''}});
+const ctx=vm.createContext({saveKey:x=>x,window:{},star:'',svg:()=>'',circ:()=>'',path:()=>'',gl:()=>'',g:()=>'',icon:()=>'',img:()=>'',repeat:()=>'',FrostArt:{foe:()=>''}});
 vm.runInContext(src('balance.js'),ctx);
 const defense=src('defense.js').replace('return {names,start,act,stop};',
  'return {courses,life(level,wave,index){z={level,wave,waves:courses[level][3],paths:[{}],serial:0};return addCloud(index)}};')

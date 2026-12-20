@@ -1,6 +1,12 @@
 'use strict';
 window.Guard=(()=>{
 const goal=[204,443];
+ const speedKey=saveKey('snowbell/guard/pace');
+ let pace=1;
+ try{if(localStorage.getItem(speedKey)==='2')pace=2}catch{}
+ function speedButton(){
+   return btn('td-pace','Battle speed '+pace+'x',pace+'×',21,141,110,71,'td-pace'+(pace===2?' fast':''));
+ }
  const single=[[1570,426],[1150,426],[916,582],[632,582],[463,443],goal];
  const bend=[[1570,282],[1136,282],[1106,598],[788,665],[640,335],[391,335],goal];
  const north=[[1568,237],[1279,237],[1043,438],[759,438],[578,270],[360,270],goal];
@@ -228,7 +234,7 @@ const goal=[204,443];
    const prompt='<span id="td-title"><span class="say">'+icon('hear')+'</span>'+z.title+'<span class="td-wave">'+wave+'</span></span>'+
       '<span id="td-boss-bar">'+witchPic+'<span>The Star Witch</span><span class="td-meter"><i></i></span><b></b></span>';
    return orb('map','Map',28,30,94,'map',true)+orb('settings','Settings',1474,30,94,'gear')+
-    orb('td-help','Help',1357,30,94,'hand')+
+    orb('td-help','Help',1357,30,94,'hand')+speedButton()+
     at('<div id="td-health" class="td-hearts"></div>',151,45,224,69,'td-status')+
     btn('td-hear','Listen',prompt,402,31,694,91,'banner'+(finale()?' td-last':''))+
     at(strip,168,130,205,48,'td-progress'+(finale()?' td-last':''))+
@@ -516,6 +522,12 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    const dt=z.last?Math.max(0,Math.min(.09,(now-z.last)/1000)):0;
    z.last=now;z.frame=requestAnimationFrame(tick);
    if(modal.firstChild||document.hidden||z.hold){z.last=0;return}
+   // Repeat the same bounded simulation step. Never advance the next wave,
+   // break a tutorial or double a hit when a frame ends in a different mode.
+   const mode=z.mode;
+   for(let i=0;i<pace&&z&&z.mode===mode&&!z.barrier;i++)simulate(dt);
+ }
+ function simulate(dt){
    if(z.mode==='prep'&&!z.lesson){
      const before=Math.ceil(z.ready);
      z.ready=Math.max(0,z.ready-dt);
@@ -767,6 +779,12 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
        return;
     }
     if(k==='td-pause'&&(z.mode==='wave'||z.mode==='prep'&&!z.lesson))return pause();
+    if(k==='td-pace'){
+       pace=pace===1?2:1;SnowSave.write(speedKey,pace);
+       const button=keyEl(k);
+       button.textContent=pace+'×';button.classList.toggle('fast',pace===2);
+       button.setAttribute('aria-label','Battle speed '+pace+'x');sfx('tap');return;
+    }
     if(k==='td-bank')return guide();
     if(k.startsWith('td-price'))return say(prices[+k.at(-1)]);
     if(k==='td-earn')return say('Tap clouds to earn coins!');

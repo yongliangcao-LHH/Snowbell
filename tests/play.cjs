@@ -14,8 +14,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const has=k=>E('!!keyEl('+JSON.stringify(k)+')');
  const check=async expr=>assert.ok(await E('Boolean('+expr+')'),expr);
  const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
- await open();await check('document.title.includes("v1.4.0")&&screen==="home"');
- await pic('home');await tap('settings');await check('modal.innerText.includes("v1.4.0")');await tap('resume');
+ await open();await check('document.title.includes("v1.5.0")&&screen==="home"');
+ await pic('home');await tap('settings');await check('modal.innerText.includes("v1.5.0")');await tap('resume');
  await tap('friends');
  for(const id of ['elsa','ana','saber','lan','asuka']){
    await tap('f-'+id);await tap('f-voice');await delay(240);
@@ -66,7 +66,13 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await E('SnowJourney.load(16,true);step(2)');
  await check('!keyEl("td-go")&&document.querySelector("#td-ready").textContent==="8"');
  await tap('settings');await advance(135);await tap('resume');await check('!!document.querySelector("#td-ready")');
- await advance(119);await check('!!document.querySelector(".td-foe")');
+ await tap('td-pace');await advance(33);
+ await check('keyEl("td-pace").textContent==="2×"&&document.querySelector("#td-ready").textContent==="4"');
+ await advance(31);await check('!!document.querySelector(".td-foe")');
+ await tap('td-spell1');await advance(10);
+ await check('readWorld().slots[16].ice<2.6&&readWorld().slots[16].ice>1.8');
+ await tap('map');await tap('j-stage16');await tap('td-resume');
+ await check('keyEl("td-pace").textContent==="2×"');await tap('td-pace');
  console.log('Sky Guard: one-time lesson, 5s/8s starts, pause, settings, freeze and wave save OK');
  // Resume an old 1.2.0 free-roam save on top of an encounter, then test a five-person party.
  const setSave=async(o={})=>{
