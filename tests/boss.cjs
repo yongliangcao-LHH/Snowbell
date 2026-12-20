@@ -12,7 +12,7 @@ for(const [i,maxLife] of dragon.health.entries()){
    dragon.tick(p,r,1/60,api);
    for(const w of p.warnings)seen.add(w.kind);
  }return [...seen]};
- assert.equal(maxLife,[725,1175,1740,2190,2625][i]*5);
+ assert.equal(maxLife,[725,1175,1740,2190,2625][i]*10);
  assert.deepEqual(run(18),['fan','meteor','beam','lanes']);
  dragon.strike(p,r,1e6);
  assert.equal(r.life,Math.floor(maxLife/2));assert.ok(r.fury&&r.shift===3);
@@ -28,6 +28,6 @@ for(const [i,maxLife] of dragon.health.entries()){
  dragon.strike(p,r,1e6);assert.equal(r.life,0);
 }
 const saved={life:174,maxLife:580};
-dragon.upgrade(saved);assert.equal(saved.maxLife,3625);
-assert.ok(saved.fury&&Math.abs(saved.life/3625-.3)<.002);
+dragon.upgrade(saved);dragon.upgradeSix(saved);assert.equal(saved.maxLife,7250);
+assert.ok(saved.fury&&Math.abs(saved.life/7250-.3)<.002);
 console.log('Boss: 5 party sizes, two phase gates, eight patterns, old save passed');

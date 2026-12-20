@@ -14,9 +14,9 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    window.select=(hero,witch=false)=>{
      SnowJourney.worlds();data.hero=hero;data.buddies=Team.deal(hero);save();SnowJourney.load(23,true);
      Guard.stop();
-     const clouds=witch?[{index:-1,hp:380,travel:0}]:Array.from({length:7},(_,index)=>({index,hp:100,travel:200+index*104}));
-     Guard.start(7,{level:7,v:4,wave:7,hearts:2,coins:20,towers:Array(6).fill(null),live:{
-       spawn:witch?39:7,timer:1.35,clouds,strike:6}});
+     const clouds=witch?[{index:-1,hp:760,travel:0}]:Array.from({length:7},(_,index)=>({index,hp:100,travel:200+index*104}));
+     Guard.start(7,{level:7,v:6,wave:7,hearts:2,coins:20,towers:Array(6).fill(null),live:{
+       spawn:witch?39:7,timer:1.35,clouds,strike:3}});
      tap('resume');step();return slot().live.clouds;
    };
    window.resumeSave=()=>{tap('pause');const state=slot();keyEl('map').click();SnowJourney.load(23);step(25);
@@ -87,12 +87,12 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  console.log('Saber at 2x: release, recharge and reactivation OK');
  // Cast without rockets so the lift and bite on an ordinary enemy are visible.
  await E(`tap("pace");select("asuka");Guard.stop();
-   Guard.start(7,{level:7,v:4,wave:0,hearts:3,coins:20,towers:Array(6).fill(null),
+   Guard.start(7,{level:7,v:6,wave:0,hearts:3,coins:20,towers:Array(6).fill(null),
      live:{spawn:1,timer:3,clouds:[{index:0,hp:11,travel:535}]}});
    tap("resume");step();tap("spell1");step(15);tap("pause")`);
  await check('slot().powers.unit.grab?.foe==="puff"&&slot().live.clouds.length===0');
  await E('tap("resume");step(3)');await pic('td-lift');
  await E('select("asuka",true);tap("spell1");step(24);tap("pause")');
- await check('slot().live.clouds[0].hp===368.5&&slot().powers.unit.spent[-1]===11.5');
+ await check('slot().live.clouds[0].hp===748.5&&slot().powers.unit.spent[-1]===11.5');
  console.log('Unit-02: grab normal cloud, bite witch for a quarter of the explosion OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

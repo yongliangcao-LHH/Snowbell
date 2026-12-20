@@ -1,7 +1,7 @@
 'use strict';
 // Coordinates here are in the fixed arena, independent of the overworld scale.
 window.SkyDragon=(()=>{
- const previous=[725,1175,1740,2190,2625],health=previous.map(h=>h*5),old=[580,940,1390,1750,2100];
+ const previous=[725,1175,1740,2190,2625],legacyHealth=previous.map(h=>h*5),health=previous.map(h=>h*10),old=[580,940,1390,1750,2100];
  const sin=Math.sin,cos=Math.cos,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const fraction=(x,n)=>clamp(x/n,0,1);
  const maximum=Math.round(health.at(-1)*1.5);
@@ -14,22 +14,30 @@ window.SkyDragon=(()=>{
    if(!r.maxLife)return;
    const tier=Math.max(old.indexOf(r.maxLife),previous.indexOf(r.maxLife));
    if(tier>=0){
-     r.life=Math.ceil(r.life*health[tier]/r.maxLife);
-     r.maxLife=health[tier];
+     r.life=Math.ceil(r.life*legacyHealth[tier]/r.maxLife);
+     r.maxLife=legacyHealth[tier];
    }
    r.fury=r.life<=r.maxLife/2;
  }
- function strike(p,r,n){
+ function upgradeSix(r){
+   if(!r.maxLife)return;
+   const i=legacyHealth.findIndex(h=>(r.reborn?Math.round(h*1.5):h)===r.maxLife);
+   const next=i<0?2*r.maxLife:health[i]*(r.reborn?1.5:1);
+   r.life=Math.ceil(r.life*next/r.maxLife);
+   r.maxLife=next;
+ }
+ const frequency=r=>r.reborn?4:r.fury?3:2;
+ function strike(p,r,n,quiet=false){
    if(r.shift>0||!r.life)return;
-   r.life=Math.max(0,r.life-n);p.boss.flash=.09;
+   r.life=Math.max(0,r.life-n);if(!quiet)p.boss.flash=.09;
    const rising=r.fury&&!r.reborn&&r.life===0;
    if(rising||!r.fury&&r.life<=r.maxLife/2){
      r.reborn=rising;r.fury=true;r.shift=3;
      r.life=rising?r.maxLife:Math.floor(r.maxLife/2);
      if(rising){rebirth(r);r.life=r.maxLife;say('The dragon is back!')}
-     p.pattern=0;p.fire=1.15;p.bad=[];p.warnings=[];p.spawn=2;p.hit=2;
+     p.pattern=0;p.fire=1.15/frequency(r);p.bad=[];p.warnings=[];p.spawn=2;p.hit=2;
      p.shots=[];p.call=null;p.chill=0;p.hud='';
-     Object.assign(p.boss,{frozen:0,root:0,slow:0,gravity:null,drift:null});
+     Object.assign(p.boss,{frozen:0,root:0,slow:0,iceSlow:0,gravity:null,drift:null});
      sfx('roar');
    }
  }
@@ -60,6 +68,8 @@ window.SkyDragon=(()=>{
    else add(kind==='sweep'?1.38:1.68);
    p.fire=(r.reborn?1.96:r.fury?2.2:2.75)+(r.party.length<3?(r.fury ? .48 : .6):0);
    if(kind==='sweep'||kind==='dive'||kind==='nova')p.fire=Math.max(p.fire,kind==='sweep'?3.22:2.81);
+   // Increase the cadence of new patterns, preserving each wind-up.
+   p.fire/=frequency(r);
    if(p.pattern===2)say('Watch out for fire!');
  }
  // Identical center lines for warnings and collision checks.
@@ -72,7 +82,7 @@ window.SkyDragon=(()=>{
    for(const status of ['root','frozen','slow'])b[status]=Math.max(0,(b[status]||0)-dt);
    if(b.frozen||b.root)return;
    const d=dt*(p.chill>0 ? .39 : b.slow>0 ? .82 : 1);
-   p.flight+=d;
+   p.flight+=d*(1-(b.iceSlow||0));
    b.x=1220+126*cos(p.flight*.59);b.y=475+130*sin(p.flight*.85);
    if(b.gravity){
      const q=b.gravity;
@@ -85,7 +95,7 @@ window.SkyDragon=(()=>{
      b.drift.x*=decay;b.drift.y*=decay;
      if(Math.hypot(b.drift.x,b.drift.y)<1)b.drift=null;
    }
-   if((p.fire-=d)<=0)queue(p,r);
+   if((p.fire-=d)<=0){const carry=p.fire;queue(p,r);p.fire+=carry}
    for(const w of p.warnings){
      w.time-=d;
      if(w.kind==='dive'){
@@ -185,5 +195,5 @@ window.SkyDragon=(()=>{
    }
    if(p.chill>0){circle(x,y,183,'#72deff33','#dbffff',6);sprite('frost',x-127,y-117,72)}
  }
- return {health,maximum,rebirth,upgrade,strike,tick,draw};
+ return {health,maximum,rebirth,upgrade,upgradeSix,frequency,strike,tick,draw};
 })();

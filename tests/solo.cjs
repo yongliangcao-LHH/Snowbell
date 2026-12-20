@@ -27,6 +27,15 @@ let source=read('dragon')
      damage(m,1);damage(m,1);
    }
    const count=p.gems.filter(g=>g.potion).length;
+   const healing=p.gems.filter(g=>g.heal).length;
+   const red=t=>({x:p.x,y:p.y,t,heal:true});
+   p.gems=[red(1),red(1),red(59.99)];
+   collect(.05);
+   if(run.hp!==MAX||p.gems.length!==2)throw Error('Red potion consumed early or failed to expire');
+   run.hp=MAX-1;collect(.05);
+   if(run.hp!==MAX||p.gems.length!==1||run.stars!==0)throw Error('Red potion overflow');
+   run.hp=MAX-2;collect(.05);
+   if(run.hp!==MAX-1||p.gems.length)throw Error('Red potion repeated');
    p.gems=[{x:p.x,y:p.y,t:.3,potion:true}];run.charge=41;
    collect(.05);const after=run.charge;
    p.gems=[{x:p.x,y:p.y,t:.3,potion:true}];run.charge=120;
@@ -42,7 +51,7 @@ let source=read('dragon')
      p.gems=[flask(37)];returnDrops();
      if(run.gems.length!==1||run.gems[0].t!==37||!run.gems[0].potion)throw Error('Reward lost at exit');
    }
-   return [count,Math.round(after*100),held,...capped,...rounded,...batch];
+   return [healing,count,Math.round(after*100),held,...capped,...rounded,...batch];
  },wild(order,size,seed){
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
    run=fresh(order);run.party=order.slice(0,size);
@@ -91,10 +100,10 @@ vm.runInContext(source,context);
 for(const zone of ['field','palace','dragon']){
  for(const elite of [false,true]){
    const results=Array.from(context.Dragon.drops(names,zone,elite));
-   assert.deepEqual(results,[elite?100:zone==='dragon'?20:5,4605,1,120,0,120,1,10,0,3505]);
+   assert.deepEqual(results,[!elite&&zone==='field'?3:0,elite?100:zone==='dragon'?20:5,4605,1,120,0,120,1,10,0,3505]);
  }
 }
-console.log('Potion thresholds, single drop per elite, pickup +5 and full charge passed');
+console.log('3% healing drops, +1 heart, expiry, energy thresholds and full charge passed');
 for(const n of [1,2,3,4,5]){
  const trials=Array.from({length:12},(_,i)=>context.Dragon.wild(names,n,i+1));
  for(const trial of trials){

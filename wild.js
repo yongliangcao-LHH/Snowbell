@@ -17,6 +17,7 @@ window.WildHunt=(()=>{
    return Math.min(4,rescued.size+1);
  }
  const factor=t=>[1,2,3,3,4][t];
+ const frequency=t=>[2,2,2.5,3,4][t]||2;
  const extraRays=t=>Math.max(0,t-1)*3;
  const growth=r=>1+Math.min(1200,r.elapsed||0)/3000;
  const range=(m,p)=>Math.hypot(m.x-p.x,m.y-p.y);
@@ -34,20 +35,20 @@ window.WildHunt=(()=>{
    if(!saved&&!p.room)r.spawned=(r.spawned||0)+1;
    const [kind,name,resist,color]=types[id],scale=growth(r);
    const tier=p.room?stage(r):0;
-   const hp=factor(tier)*Math.round((p.room?100+39*r.party.length+6*Math.min(20,r.level):
+   const hp=2*factor(tier)*Math.round((p.room?100+39*r.party.length+6*Math.min(20,r.level):
        p.boss?41+13*r.party.length:57+18*r.party.length+4*Math.min(22,r.level))*scale);
    const right=p.x<(inside?800:SnowIsland.width/2),above=p.y<(inside?500:SnowIsland.height/2);
    const x=inside?(p.room?1185:right?1420:180):p.x+(right?585:-585);
    const y=inside?(p.room?495:above?663:309):p.y+(above?169:-169);
    const m={x,y,kind,name,resist:tier?[0,.2,.35,.5,.6][tier]:resist,color,type:id,elite:true,guardian:!!p.room,tier,hp,max:hp,
-     r:p.room?88:57,w:p.room?237:154,fire:1.35,flash:0,phase:0,root:0,slow:0,frozen:0,scale};
+     r:p.room?88:57,w:p.room?237:154,fire:1.35/frequency(tier),flash:0,phase:0,root:0,slow:0,frozen:0,scale};
    if(saved){
      Object.assign(m,{x:saved.x,y:saved.y,hp:saved.hp,max:saved.max});
      // Leaving every palace before winning must never lock four tier-one guards.
      if(p.room&&saved.tier!==tier){
        m.hp=saved.hp/saved.max*hp;m.max=hp;
      }
-     m.fire=Number.isFinite(saved.fire)?clamp(saved.fire,.3,5):1;
+     m.fire=Number.isFinite(saved.fire)?clamp(saved.fire,0,5):1/frequency(tier);
      m.scale=(!p.room||saved.tier===tier)&&Number.isFinite(saved.scale)?clamp(saved.scale,1,1.4):scale;
    }else if(!p.room){
      p.cue=2.2;p.text=name;
@@ -70,6 +71,8 @@ window.WildHunt=(()=>{
      const change=scale/m.scale;m.hp*=change;m.max*=change;m.scale=scale;
    }
    const [,,,,reach,rest]=types[id],speed=(1+(scale-1)*.6)*(1+.08*Math.max(0,m.tier-1));
+   // Keep the warning readable while shortening the entire attack cycle.
+   const cycle=(rest/speed+1.2)/frequency(m.tier),warning=Math.min(1.2,cycle*.82);
    if(m.mark){
      if((m.mark.t-=dt)>0)return;
      const q=m.mark,a=turn(m,q);
@@ -91,15 +94,15 @@ window.WildHunt=(()=>{
      }
      const rays=extraRays(m.tier);
      for(let j=0;j<rays;j++)fireball(m,TAU*j/rays,139*speed,17);
-     m.fire=rest/speed;m.mark=null;sfx('cast');
+     m.fire=Math.max(0,cycle-(q.warning||warning)+q.t);m.mark=null;sfx('cast');
    }else{
      m.fire-=dt;
      if(d<reach&&m.fire<=0){
-       const q=m.mark={x:p.x,y:p.y,t:1.2};
+       const q=m.mark={x:p.x,y:p.y,t:Math.max(.01,warning+Math.max(-dt,m.fire)),warning};
        if(id==='guard')q.zones=[{x:q.x,y:q.y,r:145}];
        if(id==='briar')q.zones=[-1,0,1].map(i=>({x:q.x+201*i,y:q.y+93*i,r:99}));
      }else if(d>reach*.57){
-       approach(m,p,(d>935?481:136*speed)*(m.slow>0 ? .82 : 1)*(1-r.help*.1)*dt);
+       approach(m,p,(d>935?481:136*speed)*(m.slow>0 ? .82 : 1)*(1-(m.iceSlow||0))*(1-r.help*.1)*dt);
      }
    }
  }
@@ -114,7 +117,7 @@ window.WildHunt=(()=>{
      if(q.zones){
        for(const zone of q.zones){
          circle(zone.x,zone.y,zone.r,'#fa305950','#fff989',5);
-         circle(zone.x,zone.y,zone.r*(1-q.t/1.2),null,'#dc2758',6);
+         circle(zone.x,zone.y,zone.r*(1-q.t/q.warning),null,'#dc2758',6);
        }
      }else if(id==='hawk'){
        stroke(m.x,m.y,q,125,'#fe265f66');stroke(m.x,m.y,q,7,'#fff599');
@@ -139,5 +142,5 @@ window.WildHunt=(()=>{
    c.strokeText(label,x,y-18);c.fillText(label,x,y-18);c.restore();
    sprite('star',x,y-57,m.guardian?52:36);
  }
- return {types,guardFor,valid,record,spawn,populate,step,draw,growth,stage,factor};
+ return {types,frequency,guardFor,valid,record,spawn,populate,step,draw,growth,stage,factor};
 })();

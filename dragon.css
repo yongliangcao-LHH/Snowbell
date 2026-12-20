@@ -24,6 +24,13 @@
 .di-members{will-change:transform;filter:drop-shadow(0 3px 2px #35205d55)}
 .di-members.di-lead{filter:drop-shadow(0 0 2px #fffeea) drop-shadow(0 0 5px #fff9bc)}
 .di-hearts>span{width:51px;height:51px}
+.di-hearts .di-ward{position:relative}
+.di-ward b{position:absolute;right:-5px;bottom:0;width:30px;height:30px;background:#593959;border:2px solid #ffde61;border-radius:50%;color:#fff3a4;font:700 23px/26px sans-serif}
+.di-ranks{display:flex;gap:6px;height:100%}
+.di-ranks i{flex:1;border-radius:8px;background:#52427644;border:2px solid #65558288}
+.di-ranks i.filled{background:#624596}
+.di-ranks i.next{background:#ffc337;border-color:#cd7226;box-shadow:0 0 12px #ffd566}
+#game button.di-card:disabled{opacity:.82;filter:saturate(.5);cursor:default}
 .di-hearts{box-shadow:0 4px 0 1px #382156}
 #di-dock{position:absolute;bottom:24px;width:1130px;height:145px;display:flex;align-items:center;justify-content:space-evenly;background:linear-gradient(155deg,#453c8cf7,#201939f5)}
 .di-clock{display:grid;gap:14px;text-align:center;color:#fff3bc;font-size:35px}

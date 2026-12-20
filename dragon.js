@@ -9,13 +9,14 @@ window.Dragon=(()=>{
  function upgradeText(id,i,rank){
    if(!i){
      const n=BattleSkills.count(id,rank);
-     if(id==='lan')return '1–'+n+' rays · '+BattleSkills.bounces(rank)+' jumps';
+     if(id==='lan')return '1–'+n+' rays · '+BattleSkills.bounces(rank)+' hops';
+     if(id==='saber')return n+' blades · R '+BattleSkills.orbitRadius(rank);
      return n+' '+({saber:'blades',elsa:'arrows',asuka:'rockets',ana:'flowers'})[id]+' · ATK ↑';
    }
-   if(rank>(id==='asuka'?6:4))return 'Talent ↑';
+   if(id==='saber')return (1+rank)+' hits · '+(1+rank)*BattleSkills.ISLE_HIT+' HP';
    const cd=IslePowers.secondary(id,rank);
    return ({elsa:'Freeze '+IslePowers.frostTime(rank)+'s',asuka:'Faster bites',lan:'Pull '+IslePowers.moonTime(rank)+'s',
-      ana:'Heal · '+cd+'s',saber:'Shield · '+cd+'s'})[id];
+      ana:'Heal · '+cd+'s'})[id];
  }
 
  const descriptions={elsa:['More ice arrows!','Freeze them all!'],asuka:['More rockets!','Unit zero two, fire!'],
@@ -26,12 +27,13 @@ window.Dragon=(()=>{
  const roll=n=>Math.floor(Math.random()*n),pick=a=>a[roll(a.length)];
  let run=null,scene=null,frame=0,pen=null,cache=null,loaded=false;
  const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
- const levelOf=r=>1+r.party.reduce((n,id)=>n+r.ranks[id][0]+r.ranks[id][1],0);
- const needed=()=>5+Math.min(25,Math.floor((run.level-1)*1.45));
+ const levelOf=r=>1+r.party.reduce((n,id)=>n+IslePowers.level(r,id)-1,0);
+ const needed=()=>BattleSkills.xpCost(run.level);
+ const capped=id=>run.ranks[id].every(n=>n===BattleSkills.MAX_RANK);
  const team=()=>run.party;
  const onMap=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=island.box.left&&x<=island.box.right&&y>=island.box.top&&y<=island.box.bottom;
  function fresh(order){
-   return {v:6,explored:0,elapsed:0,wardenIn:16,wardens:0,spawned:0,elites:[],rescued:[],rooms:{},room:null,order,party:[order[0]],hp:MAX,charge:0,shield:0,help:0,stars:0,total:0,level:1,
+   return {v:7,bonus:{},ward:null,explored:0,elapsed:0,wardenIn:16,wardens:0,spawned:0,elites:[],rescued:[],rooms:{},room:null,order,party:[order[0]],hp:MAX,charge:0,shield:0,help:0,stars:0,total:0,level:1,
      ranks:Object.fromEntries(order.map(id=>[id,[0,0]])),phase:'play',draft:null,joined:false,
      x:island.spawn.x,y:island.spawn.y,avoid:-1,nav:-1,battle:false,life:0,maxLife:0,shift:0,fury:false,reborn:false,crowns:0,gems:[]};
  }
@@ -55,7 +57,7 @@ window.Dragon=(()=>{
  function decode(p){
    if(!p||!Array.isArray(p.order)||p.order[0]!==Team.leader()||p.order.length!==5||
       new Set(p.order).size!==5||!p.order.every(Team.valid)||!valid(p.hp,MAX)||
-      !valid(p.shield,3)||!valid(p.help,2)||!Number.isFinite(p.charge)||p.charge<0||p.charge>(p.v===5||p.v===6?cooldown:p.v===4?25:100)||
+      !valid(p.shield,3)||!valid(p.help,2)||!Number.isFinite(p.charge)||p.charge<0||p.charge>(p.v>=5?cooldown:p.v===4?25:100)||
       !p.order.every(id=>Array.isArray(p.ranks?.[id])&&p.ranks[id].length===2&&
         p.ranks[id].every(n=>valid(n,Number.MAX_SAFE_INTEGER))))return null;
    const legacy=[1,2,3].includes(p.v),prior=p.v===4;
@@ -78,6 +80,25 @@ window.Dragon=(()=>{
      if(p.reborn)SkyDragon.rebirth(p);
      p.v=6;
    }
+   if(p.v===6){
+     SkyDragon.upgradeSix(p);
+     for(const group of [p.elites,p.arena?.elites,...Object.values(p.rooms||{}).map(a=>a?.elites)]){
+       if(!Array.isArray(group))continue;
+       for(const m of group)if(WildHunt.valid(m)){
+         m.hp*=2;m.max*=2;
+         if(Number.isFinite(m.fire))m.fire/=WildHunt.frequency(m.tier);
+       }
+     }
+     if(Number.isFinite(p.arena?.fire))p.arena.fire/=SkyDragon.frequency(p);
+     p.v=7;
+   }
+   // Old ranks above eight remain hero levels, with no extra projectiles.
+   p.bonus=Object.fromEntries(p.order.map(id=>{
+     let bonus=valid(p.bonus?.[id],Number.MAX_SAFE_INTEGER)?p.bonus[id]:0;
+     p.ranks[id]=p.ranks[id].map(n=>{bonus+=n-BattleSkills.rank(n);return BattleSkills.rank(n)});
+     return [id,bonus];
+   }));
+   p.ward=p.ward&&p.party?.includes?.('saber')?BattleSkills.ward(p.ranks.saber[1],BattleSkills.ISLE_HIT,p.ward.absorbed):null;
    p.fury=p.reborn||!!p.maxLife&&p.life<=p.maxLife/2;
    p.wardenIn=Number.isFinite(p.wardenIn)?clamp(p.wardenIn,0,42):22;
    p.wardens=valid(p.wardens,1e6)?p.wardens:0;
@@ -89,7 +110,7 @@ window.Dragon=(()=>{
    p.rescued=Array.isArray(p.rescued)?p.rescued.filter(Team.valid):[];
    p.shift=p.fury&&Number.isFinite(p.shift)?clamp(p.shift,0,3):0;
    p.explored=Number.isFinite(p.explored)?clamp(p.explored,0,600):0;
-   if(p.v!==6||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
+   if(p.v!==7||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
       !p.party.every(Team.valid)||new Set(p.party).size!==p.party.length||
       !valid(p.stars,1000)||!valid(p.total,Number.MAX_SAFE_INTEGER)||!valid(p.crowns,Number.MAX_SAFE_INTEGER)||
       !onMap(p.x,p.y)||!['play','gate','palace','meet','choice','retry'].includes(p.phase)||
@@ -131,14 +152,18 @@ window.Dragon=(()=>{
    if(!run||!scene||['menu','won','finale'].includes(scene.mode))return;
    const p=scene;
    const elites=p.foes.filter(m=>m.elite&&m.hp>0).map(WildHunt.record);
-   const gems=p.gems.map(g=>({x:g.x,y:g.y,t:g.t,potion:!!g.potion}));
-   const record={x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
+   const gems=p.gems.map(g=>({x:g.x,y:g.y,t:g.t,potion:!!g.potion,heal:!!g.heal}));
+   const surface=p.iceTrail.map(({x,y,age,radius})=>({x,y,age,radius}));
+   const wave=p.magic.find(e=>e.kind==='ripple');
+   const pulse=wave?{x:wave.x,y:wave.y,t:wave.t,damage:wave.damage,
+      eliteHits:p.foes.filter(m=>m.elite&&m.hp>0).map(m=>wave.seen.has(m)),dragonHit:wave.seen.has(p.boss)}:null;
+   const record={surface,pulse,x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
       elites,gems,wardenIn:p.wardenIn,spawn:p.spawn,cleared:!!p.room&&p.guardian?.hp<=0};
    if(p.boss)run.arena=record;
    else if(p.room)run.rooms[p.room]=record;
    else{
       run.x=p.x;run.y=p.y;run.nav=p.nav;run.wardenIn=p.wardenIn;
-      run.elites=elites;run.gems=gems;
+      run.elites=elites;run.gems=gems;run.surface=surface;run.pulse=pulse;
    }
    cache={...run,life:Math.ceil(run.life),charge:run.charge};
    SnowSave.write(KEY,cache);
@@ -237,7 +262,7 @@ window.Dragon=(()=>{
        Number.isFinite(g.x)&&Number.isFinite(g.y)).slice(0,512):[]):run.gems).map(g=>({...g})),fx:[],warnings:[],
      moving:false,flash:0,attack:{},spirits:{},spawn:Number.isFinite(arena?.spawn)?clamp(arena.spawn,0,8):room?3:.65,hit:2,
      flight:Number.isFinite(arena?.flight)?arena.flight:0,
-     fire:Number.isFinite(arena?.fire)?clamp(arena.fire,1.15,3.22):2.3,pattern:valid(arena?.pattern,1e6)?arena.pattern:0,
+     fire:Number.isFinite(arena?.fire)?clamp(arena.fire,0,3.35):2.3/SkyDragon.frequency(run),pattern:valid(arena?.pattern,1e6)?arena.pattern:0,
      boss:boss?{x:1251,y:460,r:138,kind:'dragon',flash:0}:null,
      cue:boss?3.6:2.7,text:boss?'Watch out for fire!':room?'Rescue '+Team.name(room)+'!':'Tap to move',parry:0,sound:0,teamNodes:[],hud:''};
    IslePowers.init(scene,run);
@@ -246,6 +271,18 @@ window.Dragon=(()=>{
      if(arena?.cleared)return clearRoom();
      scene.guardian=WildHunt.spawn(scene,run,elites[0],WildHunt.guardFor[room]);
    }else for(const m of elites)WildHunt.spawn(scene,run,m);
+   const ground=fixed?arena:run;
+   if(team().includes('elsa')&&Array.isArray(ground?.surface)){
+     scene.iceTrail=ground.surface.filter(q=>q&&[q.x,q.y,q.age,q.radius].every(Number.isFinite)&&
+       q.age>=0&&q.age<6&&q.radius>0&&q.radius<=379).slice(-120).map(q=>({...q}));
+   }
+   const pulse=ground?.pulse;
+   if(team().includes('saber')&&pulse&&[pulse.x,pulse.y,pulse.t,pulse.damage].every(Number.isFinite)&&
+      pulse.t>=0&&pulse.t<.84&&pulse.damage>0&&pulse.damage<=80){
+     const seen=new Set(scene.foes.filter((m,i)=>pulse.eliteHits?.[i]));
+     if(pulse.dragonHit&&scene.boss)seen.add(scene.boss);
+     scene.magic.push({kind:'ripple',x:pulse.x,y:pulse.y,t:pulse.t,damage:pulse.damage,life:.84,reach:615,seen});
+   }
    paint((room?Palace.hall(room):boss?'':'<div id="di-land"></div>')+
      '<canvas id="di-stage" width="2560" height="1600"></canvas><div id="di-team"></div>'+
      (fixed?'':'<div id="di-markers"></div><div id="di-mini"></div>')+
@@ -294,7 +331,7 @@ window.Dragon=(()=>{
      (p.boss||p.foes.some(m=>m.hp>0)||run.hp<MAX&&team().includes('ana'));
  }
  function dock(){
-   const p=scene,wrap=$('#di-dock'),ranks=team().map(id=>1+run.ranks[id][0]+run.ranks[id][1]);
+   const p=scene,wrap=$('#di-dock'),ranks=team().map(id=>IslePowers.level(run,id));
    const key=team().join()+ranks.join()+!!p.boss;
    if(key!==p.dockKey){
      p.dockKey=key;p.dockStatus=null;
@@ -348,7 +385,7 @@ window.Dragon=(()=>{
    if(p.boss){damage(p.boss,Math.floor(run.maxLife*ult[id][0]/100));p.fire=Math.max(p.fire,1.4)}
    if(id==='ana')run.hp=MAX;
    if(id==='saber')run.shield=Math.min(3,run.shield+2);
-   if(id==='lan')p.protect=5;
+   if(id==='lan')p.protect=Math.max(5,p.protect);
    if(id==='elsa'&&(!p.boss||!run.shift)){p.chill=p.boss?5*(1-IslePowers.resist(p.boss)):0;p.spawn=4}
    hud();save();render();
  }
@@ -362,12 +399,13 @@ window.Dragon=(()=>{
     }
     dock();
     const gain=scene.potionTime>0?scene.potionGain:0;
-    const sig=[run.hp,run.shield,scene.protect>0,gain,scene.call?.map(c=>c.name).join('|'),run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    const remaining=run.ward?(run.ward.limit-run.ward.absorbed)/BattleSkills.ISLE_HIT:0;
+    const sig=[run.hp,run.shield,remaining,scene.protect>0,gain,scene.call?.map(c=>c.name).join('|'),run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
     const title=guardian?'Guard '+guardian.tier+' / 4':enemy?(run.reborn?'III · Starfire':run.fury?'II · Fury':'I · Dragon'):'Lv. '+run.level;
     const amount=enemy||guardian?Math.ceil(progress*100)+'%':run.stars+' / '+needed();
     $('#di-status').innerHTML=
-      at(repeat(MAX,i=>'<span class="'+(i>=run.hp?'j-empty':'')+'">'+svg(hearts)+'</span>')+(run.shield||scene.protect>0?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
+      at(repeat(MAX,i=>'<span class="'+(i>=run.hp?'j-empty':'')+'">'+svg(hearts)+'</span>')+(remaining?'<span class="di-ward">'+pic('shield')+'<b>'+remaining+'</b></span>':run.shield||scene.protect>0?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
       at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy||guardian?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy||guardian?'di-danger'+(enemy&&run.fury?' di-fury':''):''))+
       (gain?txt(gain===true?'Full!':'+'+gain+'s',724,723,152,60,36,'di-potion-gain'):'')+
       (enemy&&run.shift>0?txt(run.reborn?'III · Starfire   ×1.5 HP':'Phase 2 · Dragon Fury',376,248,848,128,63,'di-phase enter'):
@@ -411,7 +449,7 @@ window.Dragon=(()=>{
  function returnDrops(){
    for(const [j,g] of scene.gems.entries()){
      const q=polar(run,TAU*j/9,96);
-     run.gems.push({...island.inside(q.x,q.y),potion:!!g.potion,t:g.t});
+     run.gems.push({...island.inside(q.x,q.y),potion:!!g.potion,heal:!!g.heal,t:g.t});
    }
  }
  function clearRoom(){
@@ -471,19 +509,32 @@ window.Dragon=(()=>{
    setup();save();
  }
  function showUpgrade(){
-    scene.mode='choice';run.phase='choice';scene.preview=false;save();
     const id=run.draft;
+    if(capped(id)){
+       run.bonus[id]=(run.bonus[id]||0)+1;
+       run.level=levelOf(run);run.draft=null;run.joined=false;run.phase='play';
+       scene.mode='active';scene.cue=1.45;$('#di-dialog').innerHTML='';
+       scene.text=Team.name(id)+' · Lv. '+IslePowers.level(run,id)+' · ATK ↑';
+       ring(scene,'#fff7a0',140);sfx('upgrade');hud();save();
+       return;
+    }
+    scene.mode='choice';run.phase='choice';scene.preview=false;save();
+    const next=IslePowers.level(run,id)+1;
     let body=txt('Choose a power',450,52,700,104,60,'banner')+
-     txt(IslePowers.names[id]+'  ·  Lv. '+(IslePowers.level(run,id)+1),497,169,606,68,39,'banner')+
-     Team.actor(id,300,805,512,'enter')+txt(Team.name(id),113,830,374,85,44,'banner');
+     txt(IslePowers.names[id]+'  ·  '+(next>=8?'8 MAX':'Lv. '+next),497,169,606,68,39,'banner')+
+     Team.actor(id,300,805,512,'enter')+txt(Team.name(id)+' · Lv. '+next,113,830,374,85,40,'banner');
     Team.skills(id).forEach((name,i)=>{
       const kind=icons[id][i];
-      const lv=run.ranks[id][i]+1,tip=upgradeText(id,i,lv);
-      body+=btn('d-pick'+i,name,at(pic(kind),92,41,206,206,'sh')+
-        txt(name,0,257,390,87,48,'panel-title')+
-        txt(tip,0,350,390,63,36,'')+
-        txt('Lv. '+(lv+1),66,445,260,73,37,'banner'),555+478*i,265,408,590,'plaque di-card enter','--tint:'+Team.color(id))+
-        orb('d-hear'+i,'Hear '+name,865+478*i,274,92,'hear',true);
+      const lv=run.ranks[id][i]+1,max=lv>BattleSkills.MAX_RANK;
+      const tip=max?'Fully upgraded':upgradeText(id,i,lv);
+      const dots='<div class="di-ranks">'+repeat(8,j=>'<i class="'+(j<lv?'filled':j===lv?'next':'')+'"></i>')+'</div>';
+      let card=btn('d-pick'+i,name,at(pic(kind),92,35,206,206,'sh')+
+        txt(name,0,245,390,82,46,'panel-title')+
+        txt(tip,0,317,390,66,33,'')+
+        at(dots,51,397,288,19)+
+        txt(max?'MAX · 8':('Lv. '+lv+' → '+(lv+1)),50,455,290,73,37,'banner'),555+478*i,265,408,590,'plaque di-card enter','--tint:'+Team.color(id));
+      if(max)card=card.replace('<button ','<button disabled aria-disabled="true" ');
+      body+=card+orb('d-hear'+i,'Hear '+name,865+478*i,274,92,'hear',true);
     });
     panel(body);say(run.joined?'Join us!':'Level up!');
     const p=scene,level=run.level;
@@ -500,7 +551,9 @@ window.Dragon=(()=>{
  function choose(i){
     const id=run.draft;
     if(i!==0&&i!==1||!team().includes(id))return;
+    if(run.ranks[id][i]>=BattleSkills.MAX_RANK)return;
     run.ranks[id][i]++;run.level=levelOf(run);
+    if(id==='saber'&&i===1&&run.ward)run.ward=BattleSkills.ward(run.ranks[id][1],BattleSkills.ISLE_HIT,run.ward.absorbed);
     if(i===1&&id!=='asuka')run.second[id]=Math.min(run.second[id]??Infinity,IslePowers.secondary(id,run.ranks[id][1]));
     sfx('upgrade');run.joined=false;run.draft=null;resume();
     say(id==='lan'?Team.skills(id)[i]+'!':Team.cheer(id));sparkle(scene.x-scene.cam.x,scene.y-scene.cam.y,16);
@@ -512,17 +565,19 @@ window.Dragon=(()=>{
    const timer=t=>t>0?Math.ceil(t)+'s':'Ready';
    const rows=group.map(id=>{
       const [a,b]=run.ranks[id],lv=IslePowers.level(run,id);
-      const status=id==='asuka'&&scene.machine?'Active':id==='saber'&&run.shield?'Shield up':timer(run.second[id]);
+      const status=id==='asuka'&&scene.machine?'Active':id==='saber'&&run.ward?
+        (run.ward.limit-run.ward.absorbed)+' HP':timer(run.second[id]);
+      const skill=n=>n===BattleSkills.MAX_RANK?'8 MAX':'Lv. '+(n+1);
       return '<div class="di-line" style="--tint:'+Team.color(id)+'">'+
         '<span>'+Team.face(id)+'</span><div>'+Team.name(id)+'<small>Lv. '+lv+'</small></div>'+
-        '<div>'+Team.skills(id)[0]+'<small>Lv. '+(a+1)+'</small></div>'+
-        '<div>'+Team.skills(id)[1]+'<small>Lv. '+(b+1)+' · '+status+'</small></div>'+
-        '<div>'+IslePowers.names[id]+'<small>'+timer(run.clocks[id])+'</small></div></div>';
+        '<div>'+Team.skills(id)[0]+'<small>'+skill(a)+'</small></div>'+
+        '<div>'+Team.skills(id)[1]+'<small>'+skill(b)+' · '+status+'</small></div>'+
+        '<div>'+IslePowers.names[id]+'<small>'+timer(run.clocks[id])+(id==='lan'?' · '+Number(IslePowers.danceTime(lv).toFixed(1))+'s dance':id==='elsa'?' · Ice Trail':'')+'</small></div></div>';
    }).join('');
    panel(at('',156,y,1288,h,'di-panel')+txt('Paused',550,y+20,500,80,64,'di-text')+
      at('<div class="di-line di-head"><i></i><div>Hero</div><div>Attack</div><div>Skill</div><div>Talent · 25s</div></div>'+rows,
         204,y+110,1192,65+group.length*97,'di-list')+
-     txt('Lv. '+run.level+'     ·     '+run.total+' stars',430,y+h-220,740,65,36,'di-text')+
+     txt('Lv. '+run.level+'     ·     '+run.stars+' / '+needed()+' stars',430,y+h-220,740,65,36,'di-text')+
      big('d-resume','Resume',combat?1173:998,y+h-140,366,103)+
      big('map','Worlds',combat?427:602,y+h-140,331,103,'map','alt')+
      (combat?big('d-explore','Explore',791,y+h-140,331,103,'undo','alt'):''));
@@ -542,6 +597,7 @@ window.Dragon=(()=>{
    run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=run.shift=0;run.fury=run.reborn=false;
    run.crowns++;run.avoid=island.gate;run.nav=-1;
    scene.x=run.x;scene.y=run.y;scene.nav=-1;scene.gems=run.gems;scene.boss=null;scene.wardenIn=run.wardenIn;scene.foes=[];
+   scene.iceTrail=[];scene.magic=[];
    for(const m of run.elites)WildHunt.spawn(scene,run,m);
    // Commit victory once before any animation. Replay and Skip never touch rewards.
    save();SnowJourney.victory();finale();
@@ -648,15 +704,18 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  }
  function hurt(){
     const p=scene;
-    if(p.hit>0||p.protect>0)return;
-    if(run.shield){run.shield--;sfx('save');ring(p,'#8becff',141)}
+    if(p.hit>0||p.protect>0||p.dancer)return;
+    if(BattleSkills.absorb(p,run,p,BattleSkills.ISLE_HIT)){
+      if(!run.ward)run.second.saber=BattleSkills.WARD_CD;
+      sfx('save');ring(p,'#ffde65',130);
+    }else if(run.shield){run.shield--;sfx('save');ring(p,'#8becff',141)}
     else{run.hp=Math.max(0,run.hp-1);sfx('oops');p.flash=.33;ring(p,'#ff4967',130)}
     p.hit=1.9+run.help*(p.boss?2.35:1.1);
  }
- function damage(m,n){
-   if(m===scene.boss){SkyDragon.strike(scene,run,n);return}
+ function damage(m,n,quiet=false){
+   if(m===scene.boss){SkyDragon.strike(scene,run,n,quiet===true);return}
    if(m.hp<=0)return;
-   m.hp-=n;m.flash=.10;
+   m.hp-=n;if(quiet!==true)m.flash=.10;
    if(m.hp>0)return;
    if(m.frozen>0)IslePowers.thaw(scene,m);
    ring(m,'#fffacd',51);
@@ -671,6 +730,9 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
    if(m.elite||Math.random()<(p.boss ? .2 : .05)){
       const q=p.boss||p.room?point(clamp(m.x,133,1467),clamp(m.y,252,758)):island.inside(m.x,m.y);
       p.gems.push({...q,potion:true,t:0});
+   }
+   if(!m.elite&&!p.boss&&!p.room&&Math.random()<.03){
+     p.gems.push({...island.inside(m.x+40,m.y-22),heal:true,t:0});
    }
    if(scene.sound<=0){sfx('pop');scene.sound=.22}
  }
@@ -697,7 +759,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
         continue;
       }
       if(m.root>0){m.root=Math.max(0,m.root-dt);continue}
-      const speed=m.speed*(m.slow>0 ? .82 : 1)*(1-run.help*.14);
+      const speed=m.speed*(m.slow>0 ? .82 : 1)*(1-(m.iceSlow||0))*(1-run.help*.14);
       if(m.elite)WildHunt.step(m,p,dt,{hurt,fireball,ring,approach,turn},run);
       else if(m.kind==='mage'&&dist(m,p)<550){
         if((m.fire-=dt)<=0){fireball(m,turn(m,p),174,20);m.fire=3.75}
@@ -731,7 +793,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     p.focusRoses=!!p.boss&&team().length===1;
     for(const id of team()){
        const a=run.ranks[id][0],lead=id===run.order[0];
-       const amount=BattleSkills.power(id,a)*(lead?1.2:1);
+       const amount=BattleSkills.power(id,a,IslePowers.level(run,id))*(lead?1.2:1);
        if(id==='saber'){
          const ring=run.orbit??={left:BattleSkills.ORBIT,angle:0};
          if(!BattleSkills.orbit(p,ring,dt,p,a,targets(),amount,damage))continue;
@@ -764,11 +826,14 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     let bottles=0;
     for(const g of p.gems){
        g.t+=dt;
-       if(g.t<.27||g.potion&&(g.t>=potionLife||run.charge>=cooldown))continue;
-       const near=g.potion?dist(g,p)<234:g.t>6||dist(g,p)<295;
+       if(g.t<.27||(g.heal||g.potion)&&g.t>=potionLife||g.potion&&run.charge>=cooldown||g.heal&&run.hp>=MAX)continue;
+       const near=g.potion||g.heal?dist(g,p)<234:g.t>6||dist(g,p)<295;
        if(near&&approach(g,p,dt*790)<60){
           g.got=true;
-          if(g.potion){
+          if(g.heal){
+             run.hp++;sfx('heart');ring(p,'#ff6e9c',148);
+             p.magic.push({kind:'ward',...point(p.x,p.y),t:0,life:.85,color:'#ff739b'});
+          }else if(g.potion){
              add(potionSeconds);bottles++;
           }else{
              run.stars++;run.total++;
@@ -781,7 +846,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        p.potionTime=1.25;ring(p,'#7dffea',152);sfx('sparkle');
     }
     if(before<cooldown&&run.charge===cooldown)say('Pick a hero for a special move!');
-    p.gems=p.gems.filter(g=>!g.got&&(!g.potion||g.t<potionLife));
+    p.gems=p.gems.filter(g=>!g.got&&(!(g.potion||g.heal)||g.t<potionLife));
  }
  function tick(now){
     const p=scene;
@@ -831,6 +896,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     c.clearRect(0,0,1600,1000);
     if(p.dancer)IsleArt.night(p);
     c.save();c.translate(-p.cam.x,-p.cam.y);
+    IsleArt.terrain(p);
     const sway=data.reduced?0:1;
     if(p.moving){
       c.setLineDash([4,21]);stroke(p.x,p.y+28,point(p.tx,p.ty+28),6,'#ffffffb8');c.setLineDash([]);
@@ -838,7 +904,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       circle(p.tx,p.ty+28,10,'#fff5ad');
     }
     for(const g of p.gems){
-       if(g.potion){IsleArt.potion(p,g,{circle});continue}
+       if(g.potion||g.heal){IsleArt.potion(p,g,{circle,sprite});continue}
        circle(g.x,g.y,27,'#ffec815c');sprite('star',g.x,g.y,44,.19*Math.sin(t*6)*sway);
     }
     if(p.boss){
@@ -859,8 +925,23 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     }
     const centerY=p.y+37;
     c.save();c.translate(p.x,centerY);c.scale(1,.48);
-    circle(0,0,81,'#33ddff63','#fff',7);circle(0,0,91,null,'#ffda44',5);c.restore();
-    if(p.hit>0||run.shield||p.protect>0)circle(p.x,p.y-22,98,'#97eefe2a',run.shield?'#ffea88':'#8cffff',6);
+    const iceLead=run.order[0]==='elsa';
+    if(iceLead){
+       const shade=c.createRadialGradient(0,0,12,0,0,95);
+       shade.addColorStop(0,'#214b9b86');shade.addColorStop(1,'#2a599a00');
+       circle(0,0,95,shade);
+    }else{
+       circle(0,0,81,'#33ddff63','#fff',7);circle(0,0,91,null,'#ffda44',5);
+    }
+    c.restore();
+    if(run.shield||run.ward||p.protect>0||p.hit>0&&!iceLead){
+       circle(p.x,p.y-22,98,'#97eefe2a',run.shield||run.ward?'#ffea88':'#8cffff',6);
+    }else if(p.hit>0){
+       const x=p.x,y=p.y-20,glow=c.createRadialGradient(x,y,12,x,y,119);
+       glow.addColorStop(0,'#adfaffda');glow.addColorStop(1,'#9eeeff00');
+       circle(x,y,119,glow);
+       for(let i=0;i<5;i++)sprite('sparkle',x+82*Math.cos(i*2.4),y+73*Math.sin(i*2.4),22+8*sway*Math.sin(t*5+i));
+    }
     IsleArt.blades(p,p,{circle,sprite,stroke});
     IsleArt.effects(p,{circle,sprite,stroke});
     for(const e of p.fx){

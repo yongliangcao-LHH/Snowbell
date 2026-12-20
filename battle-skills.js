@@ -13,17 +13,54 @@ window.BattleSkills=(()=>{
  const range=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
  const direction=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  const polar=(o,a,d)=>({x:o.x+Math.cos(a)*d,y:o.y+Math.sin(a)*d});
- const count=(id,a)=>{
-   const k=Math.min(10,a);
-   if(id==='saber')return 2+2*Math.floor(k/2);
-   if(id==='lan')return Math.min(10,1+k);
-   return 2+Math.floor(k*(id==='ana'?.6:.8));
+ // Internal ranks count upgrades (0..7). Every displayed skill starts at Lv. 1.
+ const MAX_RANK=7;
+ const rank=a=>Math.min(MAX_RANK,Math.max(0,a));
+ const volleys=[2,3,4,5,6,7,8,10];
+ const counts={elsa:volleys,asuka:volleys,saber:[2,4,4,6,8,8,10,12],
+               ana:[2,3,4,4,5,6,7,8],lan:[1,2,3,4,5,6,8,10]};
+ const count=(id,a)=>counts[id][rank(a)];
+ const bounces=a=>1+Math.floor(rank(a)/3);
+ const frostTime=b=>[1,1.5,2,2.5,3,3.5,4,5][rank(b)];
+ const frostReach=b=>590+24*rank(b);
+ const frostSlow=b=>[.1,.15,.2,.25,.3,.35,.425,.5][rank(b)];
+ const moonTime=b=>[3,3.25,3.5,3.75,4,4.25,4.5,5][rank(b)];
+ const orbitRadius=a=>151+7*rank(a);
+ const spin=a=>2.39+.18*rank(a);
+ const power=(id,a,lv=1+a)=>base[id]*(1+.4*rank(a)/MAX_RANK+.01*Math.min(14,lv-1)+.05*Math.sqrt(Math.max(0,lv-15)))*
+   (id==='saber'?1+3.2*rank(a)/MAX_RANK:1);
+ const xpCost=lv=>{
+   const old=5+Math.min(25,Math.floor((lv-1)*1.45));
+   const mult=lv<=5?1+lv*.2:lv<=10?2+(lv-6)/8:2.5;
+   return Math.ceil(old*mult-1e-8);
  };
- const bounces=a=>Math.min(3,1+Math.floor(a/4));
- const frostTime=b=>1+Math.min(4,b);
- const moonTime=b=>3+Math.min(4,b)*.5;
- const power=(id,a)=>base[id]*(1+.04*Math.min(a,10)+.035*Math.sqrt(Math.max(0,a-10)))*
-   (id==='saber'?1+.32*Math.min(a,10):1);
+ // A heart represents a different amount of damage in the two combat modes.
+ const ISLE_HIT=50,TOWER_HIT=5,WARD_CD=18;
+ function ward(b,unit,absorbed=0){
+   const limit=(1+rank(b))*unit;
+   return {limit,absorbed:Number.isInteger(absorbed)&&absorbed>=0&&absorbed<limit&&absorbed%unit===0?absorbed:0};
+ }
+ function absorb(p,owner,origin,amount){
+   const w=owner.ward;
+   if(!w)return false;
+   w.absorbed+=amount;
+   if(w.absorbed>=w.limit){
+     p.magic.push({...point(origin),kind:'ripple',life:.84,t:0,reach:615,
+       damage:w.absorbed/5,seen:new Set()});
+     owner.ward=null;
+   }
+   return true;
+ }
+ const waveRadius=e=>e.reach*(1-(1-Math.min(1,e.t/e.life))**2);
+ function ripple(e,prev,group,hit){
+   const inner=waveRadius({...e,t:prev}),outer=waveRadius(e);
+   for(const m of group){
+     if(m.hp<=0||e.seen.has(m))continue;
+     const d=range(e,m);
+     if(d-m.r>outer||d+m.r<inner)continue;
+     e.seen.add(m);hit(m,e.damage);
+   }
+ }
  function crosses(a,b,m,width){
    const dx=b.x-a.x,dy=b.y-a.y;
    const u=Math.max(0,Math.min(1,((m.x-a.x)*dx+(m.y-a.y)*dy)/(dx*dx+dy*dy||1)));
@@ -56,7 +93,7 @@ window.BattleSkills=(()=>{
  }
  // A positive timer denotes an armed ring. Negative time counts up from the release.
  function orbit(p,ring,dt,origin,a,group,damage,hit){
-   const n=count('saber',a);
+   const n=count('saber',a),radius=orbitRadius(a);
    if(ring.left<=0){
      ring.left-=dt;
      const pairs=Math.floor((-ring.left+1e-8)/PAIR);
@@ -68,15 +105,15 @@ window.BattleSkills=(()=>{
    }else ring.left-=dt;
    function blade(i,num,charging=false){
      const angle=ring.angle+TAU*i/num;
-     return {...polar(origin,angle,151),a:angle,charging};
+     return {...polar(origin,angle,radius),radius,a:angle,charging};
    }
-   ring.angle=(ring.angle+dt*2.39)%TAU;
+   ring.angle=(ring.angle+dt*spin(a))%TAU;
    const release=ring.left<=1e-8;
    p.swords=[];
    for(let i=0;i<n;i++){
      const b=blade(i,n);
      if(release){
-       p.shots.push({...b,kind:'pierce',id:'saber',angle:b.a,damage:damage*1.8,age:0,size:83,hits:new Set()});
+       p.shots.push({...b,kind:'pierce',id:'saber',rank:rank(a),angle:b.a,damage:damage*1.8,age:0,size:83,hits:new Set()});
        continue;
      }
      p.swords.push(b);
@@ -98,7 +135,7 @@ window.BattleSkills=(()=>{
    for(let i=0;i<n;i++){
      const to=i===0&&p.boss?p.boss:group[i%group.length];
      const side=i-(n-1)/2,angle=direction(origin,to);
-     const shot={...point(origin),id,kind,to,angle,side,damage,age:0,size:id==='saber'?73:id==='asuka'?56:46};
+     const shot={...point(origin),rank:rank(a),id,kind,to,angle,side,damage,age:0,size:id==='saber'?73:id==='asuka'?56:46};
      if(kind==='bud'){
        // The parent is purely a carrier. Its three children cannot enter this branch.
        shot.angle=angle+side*.27;shot.travel=0;shot.index=i;
@@ -111,8 +148,9 @@ window.BattleSkills=(()=>{
    for(const b of old){
      if(p.shots!==old)break; // dragon phase change
      b.age+=dt;
+     const speedUp=1+.02*(b.rank||0);
      if(b.kind==='pierce'){
-       const end=polar(b,b.angle,1260*dt);
+       const end=polar(b,b.angle,1260*dt*speedUp);
        for(const m of group)if(!(m.hp<=0)&&!b.hits.has(m)&&crosses(b,end,m,30)){
          b.hits.add(m);hit(m,b.damage,'pierce',b);
        }
@@ -124,27 +162,27 @@ window.BattleSkills=(()=>{
      if(!b.to||b.to.hp<=0||!group.includes(b.to))b.to=group.find(m=>!(m.hp<=0));
      if(!b.to)continue;
      if(b.kind==='bud'){
-       const d=Math.min(SPLIT-b.travel,400*dt);
+       const d=Math.min(SPLIT-b.travel,400*dt*speedUp);
        b.travel+=d;Object.assign(b,polar(b,b.angle,d));
        if(b.travel<SPLIT-1e-6){next.push(b);continue}
        const pool=p.focusRoses&&b.to===p.boss?[b.to]:[b.to,...group.filter(m=>m!==b.to&&!(m.hp<=0))];
        for(let j=0;j<3;j++){
          const to=pool[j%pool.length];
          const q=polar(b,b.angle+(j-1)*1.43,24);
-         next.push({...q,id:'ana',kind:'rose',to,angle:direction(q,to),side:j-1,
+         next.push({...q,id:'ana',rank:b.rank,kind:'rose',to,angle:direction(q,to),side:j-1,
            damage:b.damage*.9,age:0,size:34});
        }
        p.magic.push({kind:'bloom',...point(b),life:.33,t:0});
        continue;
      }
-     const speed={rocket:579,lance:685,sword:800,rose:606}[b.kind];
+     const speed={rocket:579,lance:685,sword:800,rose:606}[b.kind]*speedUp;
      b.angle=direction(b,b.to)+b.side*(b.kind==='rose'?1.13:.36)*Math.max(0,1-3*b.age);
      if(range(b,b.to)>speed*dt+b.to.r+5){
        Object.assign(b,polar(b,b.angle,speed*dt));next.push(b);continue;
      }
      const direct=b.to;
      hit(direct,b.damage,b.kind,b);
-     const radius=b.kind==='rocket'?ROCKET:b.kind==='lance'?71:0;
+     const radius=b.kind==='rocket'?ROCKET+4*(b.rank||0):b.kind==='lance'?71+2*(b.rank||0):0;
      if(b.kind==='lance')slow(direct);
      if(!radius)continue;
      p.magic.push({kind:b.kind==='rocket'?'burst':'chill',...point(direct),reach:radius,life:.42,t:0});
@@ -155,5 +193,5 @@ window.BattleSkills=(()=>{
    }
    if(p.shots===old)p.shots=next;
  }
- return {names,ORBIT,PAIR,BEAM,ROCKET,SPLIT,base,interval,count,bounces,frostTime,moonTime,power,crosses,light,orbit,cast,advance};
+ return {names,MAX_RANK,rank,xpCost,frostReach,frostSlow,orbitRadius,spin,ward,absorb,waveRadius,ripple,ISLE_HIT,TOWER_HIT,WARD_CD,ORBIT,PAIR,BEAM,ROCKET,SPLIT,base,interval,count,bounces,frostTime,moonTime,power,crosses,light,orbit,cast,advance};
 })();

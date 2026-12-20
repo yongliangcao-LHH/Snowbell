@@ -71,7 +71,8 @@ const goal=[204,443];
  const finale=()=>z.wave===z.waves.length-1;
  const showdown=()=>z.level===7&&finale();
  const witchPic='<img draggable="false" src="art/witch.png" alt="">';
- const witchHP=380;
+ const witchHP=760;
+ const witchPeriod=()=>z.broken?2:3;
  const moonPath=[[1410,446],[1168,401],[908,471],[675,395],[370,443]];
 
  const types=['bolt','frost','star'],captions=['Ice Arrow','Frost','Starlight'];
@@ -101,7 +102,9 @@ const goal=[204,443];
  }
  function savePowers(){
    const u=z.unit;
-   return {hero:z.hero,spent:{...z.spent},released:{...z.released},orbit:z.orbit&&{...z.orbit},
+   const wave=z.magic.find(e=>e.kind==='ripple');
+   return {ward:z.ward&&{...z.ward},wave:wave&&{t:wave.t,damage:wave.damage,seen:Array.from(wave.seen,c=>c.index)},
+     hero:z.hero,spent:{...z.spent},released:{...z.released},orbit:z.orbit&&{...z.orbit},
      unit:u&&{t:u.t,x:u.x,y:u.y,side:u.side,delay:u.delay,reach:u.reach,alert:u.alert,
         grab:u.grab?{...u.grab}:null,spent:{...u.spent},lock:u.lock?.index},
      shots:z.shots.map(b=>({...b,to:b.to?.index,hits:b.hits&&Array.from(b.hits,m=>m.index)})),
@@ -111,6 +114,10 @@ const goal=[204,443];
    if(!v||v.hero&&v.hero!==z.hero)return;
    const find=i=>z.clouds.find(c=>c.index===i);
    const ledger=src=>Object.fromEntries(z.clouds.filter(c=>src?.[c.index]>0).map(c=>[c.index,bounded(src[c.index],500)]));
+   if(v.wave&&z.hero==='saber'&&Number.isFinite(v.wave.t)&&v.wave.t>=0&&v.wave.t<.84){
+     const seen=new Set(Array.isArray(v.wave.seen)?v.wave.seen.map(find).filter(Boolean):[]);
+     z.magic.push({x:anchor.x,y:anchor.y,kind:'ripple',life:.84,t:v.wave.t,reach:615,seen,damage:bounded(v.wave.damage,8)});
+   }
    z.spent=ledger(v.spent);z.released=ledger(v.released);
    const u=v.unit;
    if(u&&z.hero==='asuka'&&Number.isFinite(u.t)&&u.t>=0&&u.t<IslePowers.PERIOD){
@@ -145,7 +152,7 @@ const goal=[204,443];
      clouds:z.clouds.filter(c=>c.hp>0).map(({index,hp,travel,slow,rose,chill,frozen,cut})=>
        ({index,hp,travel,slow,rose,chill,frozen,cut:Math.max(0,(cut||0)-z.t)}))
    };
-   SnowJourney.store({v:5,powers:savePowers(),ready:z.ready,level,wave,hearts,coins,used,pending,choice,ice,shield,cool:[...cool],towers,live,retries});
+   SnowJourney.store({v:6,powers:savePowers(),ready:z.ready,level,wave,hearts,coins,used,pending,choice,ice,shield,cool:[...cool],towers,live,retries});
    z.saveIn=.5;
  }
  const bounded=(value,max)=>Number.isFinite(value)?Math.min(max,Math.max(0,value)):0;
@@ -160,7 +167,10 @@ const goal=[204,443];
    if(!z.towers.some(Boolean))z.coins=Math.max(z.coins,5);
    z.used=!!slot.used;
    z.cool=[0,1].map(i=>bounded(slot.cool?.[i],duration(i)));
-   z.shield=z.hero==='saber'&&!!slot.shield;
+   if(z.hero==='saber'&&slot.shield){
+     z.ward=BattleSkills.ward(z.b,BattleSkills.TOWER_HIT,slot.powers?.ward?.absorbed);
+     z.cool[1]=0;
+   }
    z.retries=bounded(slot.retries,4);
    z.ready=Number.isFinite(slot.ready)?bounded(slot.ready,8):z.retries||!z.wave?8:5;
    z.choice=Number.isInteger(slot.choice)&&slot.choice>=0&&slot.choice<=Math.min(2,z.level)?slot.choice:0;
@@ -172,11 +182,14 @@ const goal=[204,443];
          ((c.index>=0&&c.index<live.spawn)||(c.index===-1&&showdown()&&live.spawn===len))&&
          Number.isFinite(c.hp)&&c.hp>0))return;
    z.mode='paused';z.spawn=live.spawn;z.timer=bounded(live.timer,5);
-   z.earned=bounded(live.earned,999);z.strike=bounded(live.strike,6);
+   z.earned=bounded(live.earned,999);z.strike=bounded(live.strike,slot.v===6?3:6)/(slot.v===6?1:2);
    z.pending=z.used&&!!slot.pending;
    z.ice=bounded(slot.ice,5);
    z.defeated=showdown()&&!!live.defeated;
-   for(const record of live.clouds)addCloud(record.index,record);
+   for(const record of live.clouds){
+     const boss=record.index===-1||z.waves[z.wave][record.index]==='b';
+     addCloud(record.index,slot.v!==6&&boss?{...record,hp:record.hp*2}:record);
+   }
    loadPowers(slot.powers||live);
    if(z.witch){
       z.barrier=live.barrier&7;z.broken=!!live.broken;
@@ -186,10 +199,10 @@ const goal=[204,443];
    const [title,paths,sites,waves,coins,gap,speed]=courses[level];
    z={level,title,ready:8,lesson:false,hold:false,paths:paths.map(road),sites,waves,coins,gap,speed,wave:0,used:false,pending:false,
       towers:sites.map(()=>null),choice:0,hearts:3,mode:'prep',timer:0,clouds:[],serial:0,undo:[],cool:[0,0],
-      shield:false,ice:0,frame:0,last:0,hero:Team.leader(),friend:Team.buddy(3),spawn:0,sound:0,
-      a:Math.round(level*10/7),b:Math.round(level*4/7),cam:{x:0,y:0},t:0,x:312,y:462,magic:[],shots:[],swords:[],bad:[],
+      ward:null,get shield(){return !!this.ward},ice:0,frame:0,last:0,hero:Team.leader(),friend:Team.buddy(3),spawn:0,sound:0,
+      a:level,b:level,cam:{x:0,y:0},t:0,x:312,y:462,magic:[],shots:[],swords:[],bad:[],
       get foes(){return this.clouds},get machine(){return this.unit},orbit:null,spent:{},released:{},moon:null,
-      unit:null,witch:null,barrier:0,broken:false,defeated:false,strike:6,earned:0,retries:0,saveIn:0};
+      unit:null,witch:null,barrier:0,broken:false,defeated:false,strike:3,earned:0,retries:0,saveIn:0};
    bg('field');audio.battle(true);
    paint(trail()+actor('princess',143,794,300,'enter')+
      '<div class="td-land" id="td-range"></div><div class="td-land" id="td-sites"></div><div class="td-land" id="td-clouds"></div>'+
@@ -244,7 +257,8 @@ const goal=[204,443];
  function updateStats(){
     $('#td-health').innerHTML=repeat(3,i=>`<span class="${z.hearts>i?'':'j-empty'}">${heart}</span>`);
     updateBank();
-    $('#td-shield').innerHTML=z.shield?at(shield,83,281,241,241,'ice'):'';
+    const remaining=z.ward?(z.ward.limit-z.ward.absorbed)/BattleSkills.TOWER_HIT:0;
+    $('#td-shield').innerHTML=z.ward?at(shield,83,281,241,241,'ice')+txt('×'+remaining,252,280,91,60,38,'td-ward'):'';
  }
  function countWave(){
    const seq=z.waves[z.wave];
@@ -307,6 +321,12 @@ const goal=[204,443];
  function cooldowns(){
    z.cool.forEach((n,i)=>{
     const el=$('#cool'+i);
+    if(i&&z.ward){
+      const hits=(z.ward.limit-z.ward.absorbed)/BattleSkills.TOWER_HIT;
+      if(el.textContent!=='×'+hits)el.textContent='×'+hits;
+      el.classList.add('active');
+      el.style.setProperty('--angle',Math.ceil(hits/(z.b+1)*360)+'deg');return;
+    }
     const active=i?z.unit?Math.max(0,IslePowers.PERIOD-z.unit.t):0:Math.max(0,z.orbit?.left||0);
     const t=n>0?String(Math.ceil(active||n)):'';
     if(el.textContent!==t)el.textContent=t;
@@ -406,7 +426,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    // Later packs are denser. A stage can still be won without the one-time summon.
    const surge=[.37,.42,.55,.74,.88,1,1.1,1.16][z.level];
    const difficulty=1+progress*.56+(finale()?surge*(type==='b'?.5:1):progress**2*z.level*.1);
-   const life=witch?witchHP:Math.round((hp+[0,1,2,2,3,4,5,6][z.level])*difficulty*(type==='b'?1+z.level*.025:1));
+   const life=witch?witchHP:(type==='b'?2:1)*Math.round((hp+[0,1,2,2,3,4,5,6][z.level])*difficulty*(type==='b'?1+z.level*.025:1));
    const pic=witch?'<span class="td-witch-art">'+witchPic+'</span>':
      FrostArt.foe(name)+'<span class="td-hp '+(type==='b'?'big':'')+'"><i></i></span>';
    const html=btn('td-cloud'+id,witch?'Tap the Star Witch':'Tap cloud',pic,0,0,size,size,'td-foe td-shadow'+(witch?' td-witch':''));
@@ -441,7 +461,10 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
    c.el.style.transform='translate3d('+(c.x-c.size/2)+'px,'+(c.y-c.size/2)+'px,0)';
  }
  function hitCrystal(){
-   if(z.shield){z.shield=false;sfx('save');ring(...goal,174)}
+   if(BattleSkills.absorb(z,z,anchor,BattleSkills.TOWER_HIT)){
+     if(!z.ward)z.cool[1]=BattleSkills.WARD_CD;
+     sfx('save');ring(...goal,174);
+   }
    else{z.hearts--;sfx('oops');sparkle(...goal,12,['#ff78b6','#fff'],84)}
    updateStats();
  }
@@ -458,7 +481,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
      if(!frozen(c)&&!caught(c)&&!z.barrier){
        z.strike-=dt;
        if(z.strike<=0){
-         z.strike=6;missile(c.x,c.y,...goal,'moon');hitCrystal();say(witchTip);
+         z.strike=witchPeriod();missile(c.x,c.y,...goal,'moon');hitCrystal();say(witchTip);
        }
      }
      return;
@@ -517,7 +540,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
  }
  function hunt(dt){
    const u=z.unit;
-   IslePowers.pursue(z,Math.min(6,Math.round(z.level*6/7)),IslePowers.PERIOD-u.t-dt,1+z.a+z.b,dt,c=>{
+   IslePowers.pursue(z,z.b,IslePowers.PERIOD-u.t-dt,1+z.a+z.b,dt,c=>{
      const hit=SnowBalance.unitDamage(c,z.wave,z.waves.length,u.spent,false);
      if(hit<c.hp)u.grab.foe=null;
      if(hit)cleanse(c,hit);
@@ -531,7 +554,10 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
  }
  function skills(dt){
    z.t+=dt;
-   for(const e of z.magic)e.t+=dt;
+   for(const e of z.magic){
+     const prev=e.t;e.t+=dt;
+     if(e.kind==='ripple')BattleSkills.ripple(e,prev,z.clouds,(c,n)=>cleanse(c,n));
+   }
    if(z.moon){
      const m=z.moon,active=Math.min(dt,Math.max(0,m.life-m.t+dt));
      for(const c of m.group)if(c.hp>0){
@@ -564,7 +590,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
     if(lost){
       if(z.unit)z.cool[1]=IslePowers.REBUILD;
       if(z.orbit)z.cool[0]=Math.min(z.cool[0],duration(0)-BattleSkills.ORBIT);
-      z.unit=null;z.orbit=null;z.shield=false;z.swords=[];
+      z.unit=null;z.orbit=null;z.ward=null;z.swords=[];
     }
     else if(z.unit){z.unit.spent={};z.unit.lock=null;z.unit.grab=null}
     z.shots=[];z.spent={};z.released={};z.magic=[];z.moon=null;drawMagic();
@@ -577,7 +603,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
     }
     if(z.witch)audio.battle(true);
     z.mode='prep';z.ready=lost?8:5;z.hearts=3;
-    z.ice=0;z.alert=false;z.witch=null;z.barrier=0;z.broken=false;z.strike=6;z.defeated=false;
+    z.ice=0;z.alert=false;z.witch=null;z.barrier=0;z.broken=false;z.strike=3;z.defeated=false;
     $('#td-charms').innerHTML='';delete $('#td-charms').dataset.mask;
     if(!lost){z.wave++;z.retries=0}
     else z.retries=Math.min(4,z.retries+1);
@@ -773,7 +799,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
        for(const c of group){IslePowers.control(c,'frozen',z.ice);position(c)}
      }
      if(hero==='ana')z.hearts++;
-     if(hero==='saber')z.shield=true;
+     if(hero==='saber'){z.ward=BattleSkills.ward(z.b,BattleSkills.TOWER_HIT);z.cool[1]=0}
      if(hero==='lan')startMoon(group);
      updateStats();
    }

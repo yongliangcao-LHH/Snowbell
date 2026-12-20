@@ -11,7 +11,7 @@ const defense=src('defense.js').replace('return {names,start,act,stop};',
 vm.runInContext(defense,ctx);
 const {courses,life}=ctx.window.Guard,balance=ctx.window.SnowBalance;
 let waves=0,total=0,late=0,checks=0;
-const caps={elsa:[60,0],asuka:[55,70],saber:[65,0],ana:[35,0],lan:[55,35]};
+const caps={elsa:[60,0],asuka:[55,70],saber:[65,65],ana:[35,0],lan:[55,35]};
 for(const [level,course] of courses.entries()){
  const seqs=course[3];
  for(const [wave,seq] of seqs.entries()){
@@ -32,6 +32,10 @@ for(const [level,course] of courses.entries()){
        }else if(hero==='asuka'){
          for(let q=0;q<3;q++)amount+=balance.unitDamage(c,wave,seqs.length,z.spent,q===2);
          assert.equal(balance.unitDamage(c,wave,seqs.length,{...z.spent},true),0);
+       }else if(hero==='saber'){
+         const s=ctx.BattleSkills,owner={ward:s.ward(level,s.TOWER_HIT)},p={magic:[]};
+         for(let k=0;k<=level;k++)assert.ok(s.absorb(p,owner,c,s.TOWER_HIT));
+         amount=p.magic[0].damage;
        }else amount=balance.budget(hero,i,c,wave,seqs.length);
        assert.ok(amount>=0&&amount<max&&amount*100<=max*pct,hero+' '+i+' '+max);
        if(pct>=35)assert.ok(amount>0);
@@ -41,7 +45,7 @@ for(const [level,course] of courses.entries()){
  }
 }
 // A recast cannot let an old sword spend its allowance twice.
-const witch={index:-1,witch:true,hp:380,max:380};
+const witch={index:-1,witch:true,hp:760,max:760};
 const z={wave:7,waves:Array(8),hero:'saber',spent:{}};
 assert.equal(balance.first(z,witch,22),44);
 const old=z.spent;z.spent={};

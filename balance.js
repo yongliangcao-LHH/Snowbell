@@ -39,6 +39,6 @@ window.SnowBalance=(()=>{
    const limit=biteLimit(c,z.wave,z.waves.length);
    return (z.unit.spent[c.index]||0)<limit-1e-8;
  }
- const strength=(id,rank)=>powers[id][0][0]*(.7+.03*Math.min(rank,10));
+ const strength=(id,rank)=>powers[id][0][0]*(.7+.3*BattleSkills.rank(rank)/BattleSkills.MAX_RANK);
  return {budget,first,unitDamage,canBite,strength};
 })();
