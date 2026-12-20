@@ -37,11 +37,15 @@ if(window.dragonLab)window.SkillEditor=(()=>{
      const {a}=DragonLab.levels(hero),params={};
      for(const f of entriesFor(hero))params[f.key]=get(f);
      const from=BattleSkills.rockets(a,false,params),to=BattleSkills.rockets(a,true,params);
+     const residue=params.radiation&&params.exposure&&to.reach?num(params.exposure)+' 秒':'关闭';
      hint.textContent='一技能 '+(a+1)+' 级 · 常态 → 狂暴　数量 '+from.count+' → '+to.count+
-       ' 枚　尺寸 '+num(from.size)+' → '+num(to.size)+'　爆炸半径 '+num(from.reach)+' → '+num(to.reach);
+       ' 枚　尺寸 '+num(from.size)+' → '+num(to.size)+'　爆炸半径 '+num(from.reach)+' → '+num(to.reach)+
+       '　狂暴落点辐射 '+residue;
    }else if(hero==='asuka'&&tab==='t'){
      const f=byKey.get('asuka.reach'),i=selected(f);
      hint.textContent='天赋 '+(i+1)+' 级 · 二号机自爆半径 '+num(get(f)[i])+'　导弹爆炸范围请在一技能和被动中调整。';
+   }else if(hero==='lan'&&tab==='t'){
+     hint.textContent='剑舞无敌仅在蓝兔担任主角时生效。作为伙伴时，她仍会沿途攻击。手动绝招“守护”单独生效。';
    }
  }
  function update(){
@@ -95,9 +99,10 @@ if(window.dragonLab)window.SkillEditor=(()=>{
      control='<div class="sk-curve">'+v.map((n,i)=>'<label class="'+(i===selected(f)?'sk-current':'')+'"><small>'+(i+1)+levels+'</small>'+valInput(f,n,i)+'</label>').join('')+'</div>'+
       '<div class="sk-tools">'+button('flat','全级同值','','用首格数值填满这一行')+button('linear','等差填充','','从第一格到最后一格线性分配')+'</div>';
    }else if(toggle){
-     control='<label class="sk-toggle"><input type="checkbox" data-switch '+(v?'checked':'')+' aria-label="'+f.label+'"><span>'+(v?'开启':'关闭')+'</span></label>';
+     const detail=f.id==='asuka.radiation'?'<small>只影响导弹落点，二号机自爆仍会留下辐射区。</small>':'';
+     control='<label class="sk-toggle"><input type="checkbox" data-switch '+(v?'checked':'')+' aria-label="'+f.label+'"><span>'+(v?'开启':'关闭')+'</span>'+detail+'</label>';
    }else{
-     const max=f.key==='extra'?f.max:Math.max(f.min+f.step,Math.min(f.max,Math.max(f.initial*3,v||0,5*f.step)));
+     const max=f.initial===0?f.max:Math.max(f.min+f.step,Math.min(f.max,Math.max(f.initial*3,v||0,5*f.step)));
      control='<div class="sk-scalar">'+button('minus','−','','减少'+f.label)+valInput(f,v)+button('plus','+','','增加'+f.label)+
       '<input type="range" aria-label="拖动修改'+f.label+'" min="'+f.min+'" max="'+max+'" step="'+f.step+'" value="'+(v??f.initial)+'">'+
       '<small>默认 '+num(f.initial)+'</small></div>';

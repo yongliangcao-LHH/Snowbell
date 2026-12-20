@@ -434,13 +434,14 @@ window.Dragon=(()=>{
     const rage=Math.ceil(run.rage||0);
     const asuka=scene.teamNodes[team().indexOf('asuka')];
     if(asuka)asuka.classList.toggle('berserk',!!rage);
-    const sig=[rage,Math.ceil(run.hp*50),scene.exposed,scene.promotion?.text,run.shield,remaining,scene.protect>0,gain,scene.call?.map(c=>c.name).join('|'),run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    const immune=IslePowers.invulnerable(scene,run);
+    const sig=[rage,Math.ceil(run.hp*50),scene.exposed,scene.promotion?.text,run.shield,remaining,immune,gain,scene.call?.map(c=>c.name).join('|'),run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
     const callLeft=scene.exposed?446:window.dragonLab?184:64,callRight=rage?1218:1536;
     const title=guardian?'Guard '+guardian.tier+' / 4':enemy?(run.reborn?'III · Starfire':run.fury?'II · Fury':'I · Dragon'):'Lv. '+run.level;
     const amount=enemy||guardian?Math.ceil(progress*100)+'%':run.stars+' / '+needed();
     $('#di-status').innerHTML=
-      at(repeat(MAX,i=>BattleSkills.heartIcon(run.hp,i,svg(hearts)))+(remaining?'<span class="di-ward">'+pic('shield')+'<b>'+remaining+'</b></span>':run.shield||scene.protect>0?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
+      at(repeat(MAX,i=>BattleSkills.heartIcon(run.hp,i,svg(hearts)))+(remaining?'<span class="di-ward">'+pic('shield')+'<b>'+remaining+'</b></span>':run.shield||immune?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
       at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy||guardian?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy||guardian?'di-danger'+(enemy&&run.fury?' di-fury':''):''))+
       (rage?txt('RAGE · '+rage+'s',1234,127,260,56,32,'rage-clock'):'')+
       (scene.exposed?txt('☢  −'+V.asuka.player+'% / s',235,122,194,55,29,'di-dose'):'')+
@@ -817,7 +818,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  }
  function hurt(){
     const p=scene;
-    if(p.hit>0||p.protect>0||p.dancer&&V.lan.immune)return;
+    if(p.hit>0||IslePowers.invulnerable(p,run))return;
     if(BattleSkills.absorb(p,run,p,BattleSkills.ISLE_HIT)){
       if(!run.ward)run.second.saber=BattleSkills.WARD_CD;
       sfx(run.ward?'save':'shatter');ring(p,'#ffde65',130);
@@ -1057,8 +1058,9 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        circle(0,0,81,'#33ddff63','#fff',7);circle(0,0,91,null,'#ffda44',5);
     }
     c.restore();
-    if(run.shield||run.ward||p.protect>0||p.hit>0&&!iceLead){
-       circle(p.x,p.y-22,98,'#97eefe2a',run.shield||run.ward?'#ffea88':'#8cffff',6);
+    if(run.shield||run.ward||IslePowers.invulnerable(p,run)||p.hit>0&&!iceLead){
+       const lead=p.dancer&&team()[0]==='lan'?p.dancer:p;
+       circle(lead.x,lead.y-22,98,'#97eefe2a',run.shield||run.ward?'#ffea88':'#8cffff',6);
     }else if(p.hit>0){
        const x=p.x,y=p.y-20,glow=c.createRadialGradient(x,y,12,x,y,119);
        glow.addColorStop(0,'#adfaffda');glow.addColorStop(1,'#9eeeff00');

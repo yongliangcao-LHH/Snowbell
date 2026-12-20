@@ -1,0 +1,62 @@
+'use strict';
+// Run real casts, hits and radiation. Skip only UI, storage and the summon movie.
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=process.argv[2]||path.resolve(__dirname,'..');
+const read=id=>fs.readFileSync(path.join(root,id+'.js'),'utf8');
+const noop=()=>'';
+const ctx={saveKey:noop,addEventListener:noop,document:{addEventListener:noop},sfx:noop,say:noop,
+  SnowSummon:{play:()=>true},IsleArt:{},Team:{color:noop},data:{reduced:true}};
+ctx.window=ctx;vm.createContext(ctx);
+for(const f of ['skill-config','battle-skills','island','isle-powers'])vm.runInContext(read(f),ctx);
+vm.runInContext(read('dragon')
+  .replace(/function (hud|save|render)\(\)\{/g,'function $1(){return;')
+  .replace('return {start,stop,reset,act,hasSave,retune};','return {use(p,r){scene=p;run=r},hurt,unleash};'),ctx);
+const {Dragon,IslePowers:P,BattleSkills:S,SkillBook:book}=ctx;
+function cast(lead,rank=0){
+  const party=lead?['lan','saber']:['saber','lan'];
+  const r={party,order:party,hp:6,help:0,shield:0,ranks:{lan:[rank,rank],saber:[0,0]},
+    clocks:{lan:0,saber:60},second:{lan:60,saber:60},charge:book.values.common.charge};
+  const m={x:950,y:450,hp:10000,max:10000,guardian:true,r:35};
+  const p={x:700,y:450,mode:'active',hit:0,cam:{x:0,y:0},spirits:{lan:{x:700,y:450}},foes:[m]};
+  P.init(p,r);Dragon.use(p,r);
+  const step=dt=>P.step(p,r,dt,(q,n)=>{q.hp-=n});
+  step(.05);
+  assert.ok(p.dancer&&m.hp<m.max,'Dance must still slash when Lan is a teammate');
+  assert.equal(p.protect,0,'Dance must not grant or extend Guard');
+  return {p,r,step};
+}
+for(const lead of [false,true])for(const enabled of [0,1]){
+  book.apply({'lan.immune':enabled});
+  const {p,r,step}=cast(lead),immune=lead&&!!enabled;
+  assert.equal(P.invulnerable(p,r),immune);
+  Dragon.hurt();assert.equal(r.hp,immune?6:5);
+  S.detonate(p,p,80);step(.25);
+  assert.equal(p.exposed,!immune);
+  assert.equal(r.hp,immune?6:5-6*.25*book.values.asuka.player/100);
+}
+book.apply({});
+{
+  const {p,r,step}=cast(true);
+  step(P.danceTime(1)-.05);
+  assert.equal(p.dancer,null);assert.ok(!P.invulnerable(p,r));
+  Dragon.hurt();assert.equal(r.hp,5);
+}
+{
+  const {p,r}=cast(true);
+  r.ward=S.ward(7,S.ISLE_HIT,0,15);
+  Dragon.hurt();assert.equal(r.ward.absorbed,0);
+  book.apply({'lan.immune':0});
+  assert.ok(p.dancer&&!P.invulnerable(p,r));
+  Dragon.hurt();assert.equal(r.ward.absorbed,S.ISLE_HIT);
+}
+book.apply({});
+{
+  const {p,r,step}=cast(false,7);
+  Dragon.unleash('lan');p.mode='active';p.hit=0;
+  assert.equal(p.protect,book.values.lan.protect);
+  Dragon.hurt();assert.equal(r.hp,6);
+  step(book.values.lan.protect);
+  assert.ok(p.dancer&&!P.invulnerable(p,r));
+  Dragon.hurt();assert.equal(r.hp,5);
+}
+console.log('Sword Dance lead vs teammate, switch, direct hits, radiation, ward and independent Guard expiry passed');

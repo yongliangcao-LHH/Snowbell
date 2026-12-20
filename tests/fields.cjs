@@ -137,13 +137,13 @@ for(const fps of [15,60,120]){
  let taken=0;
  for(let n=0;n<fps;n++)taken+=tick(pool);
  close(taken,.01);
- for(const [m,hp] of [[mob,8500],[boss,9500],[dragon,9900]])close(m.hp,hp);
+ for(const [m,hp] of [[mob,8000],[boss,9500],[dragon,9900]])close(m.hp,hp);
  const old=s.fallout(p);p.magic=[];s.restoreFallout(p,old);
  assert.deepEqual(s.fallout(p),old);
  assert.equal(s.irradiate(p,1/fps,[],()=>{},pool,10000,true),0);
  mob.x=1100;
  for(let n=0;n<10*fps;n++)assert.equal(tick(mob),0);
- close(mob.hp,8500);close(boss.hp,5000);close(dragon.hp,9000);
+ close(mob.hp,8000);close(boss.hp,7500);close(dragon.hp,9500);
 }
 console.log('Radiation on four kinds of target, overlapping, leaving, saving, invulnerability and expiry passed');
 for(let tier=0;tier<=4;tier++){

@@ -27,21 +27,25 @@ for(const [lv,cap] of [[15,540],[30,690],[90,1290]]){
  for(let n=350;n<cap;n+=50)assert.ok(S.absorb(p,p,{x:15,y:20},50));
  assert.ok(!p.ward);assert.equal(p.magic.length,1);near(p.magic[0].damage,cap/5);
 }
-for(const hz of [15,60,141])for(const lv of [1,2,8,14,15,30]){
- const duration=S.rageTime(lv),dt=1/hz;
- near(duration,5+5*Math.min(14,lv-1)/14);
- let attackTime=0;
- for(let i=0;i<11*hz;i++)attackTime+=S.rageRate(duration-i*dt,dt);
- near(attackTime,11+.5*duration);
+for(const rate of [0,50]){
+ SkillBook.apply(rate?{'asuka.rate':rate}:{});
+ for(const hz of [15,60,141])for(const lv of [1,2,8,14,15,30]){
+   const duration=S.rageTime(lv),dt=1/hz;
+   near(duration,5+5*Math.min(14,lv-1)/14);
+   let attackTime=0;
+   for(let i=0;i<11*hz;i++)attackTime+=S.rageRate(duration-i*dt,dt);
+   near(attackTime,11+rate/100*duration);
+ }
 }
+SkillBook.apply({});
 for(const rage of [false,true])for(let a=0;a<=7;a++){
- const p={magic:[],shots:[]},radius=(174+4*a)*(rage?1.5:1);
+ const p={magic:[],shots:[]},radius=174+4*a;
  const group=[enemy(400),enemy(400+radius+10),enemy(400+radius+10.01)];
  const hit=(m,n,kind,b)=>{assert.equal(!!b.rage,rage);m.hp-=n};
  S.cast(p,'asuka',a,group[0],group,100,hit,rage);
- assert.equal(p.shots[0].size,rage?84:56);
+ assert.equal(p.shots[0].size,56);
  p.shots.length=1;S.advance(p,.2,group,hit);
- const n=rage?125:100;
+ const n=rage?140:100;
  near(group[0].hp,5000-n);near(group[1].hp,5000-.65*n);near(group[2].hp,5000);
  assert.equal(S.fallout(p).length,Number(rage));
  if(!rage)continue;
@@ -51,13 +55,59 @@ for(const rage of [false,true])for(let a=0;a<=7;a++){
  assert.equal(copy.magic.length,1);assert.equal(copy.magic[0].kind,'residue');near(copy.magic[0].t,0);
  S.detonate(copy,group[0],380);
  near(S.irradiate(copy,1,group,(m,d)=>m.hp-=d,group[0]),.01);
- near(group[0].hp,5000-n-750);
+ near(group[0].hp,5000-n-1000);
 }
 for(const rage of [false,true]){
  const z={wave:0,waves:[0,1],hero:'asuka',spent:{}},c={index:3,max:200};
- near(SnowBalance.first(z,c,200,z.spent,rage),rage?18.75:15);
+ near(SnowBalance.first(z,c,200,z.spent,rage),rage?21:15);
  assert.equal(SnowBalance.first(z,c,200,z.spent,rage),0);
 }
+// Changing the toggle in flight only affects the next salvo. Cover the tower
+// damage limit, serialization, and the independent Unit-02 ground effect.
+for(const td of [false,true])for(const enabled of [0,1]){
+ const config={'asuka.area':50,'asuka.enlarge':50,'asuka.power':25,'asuka.radiation':enabled};
+ SkillBook.apply(config);
+ const p={shots:[],magic:[],hero:'asuka',wave:0,waves:[0,1],spent:{}};
+ const group=[enemy(400),enemy(710),enemy(714)];
+ group.forEach((m,i)=>m.index=i);
+ const damage=(m,n)=>{m.hp-=n};
+ const hit=td?(m,n,kind,b)=>damage(m,SnowBalance.first(p,m,n,p.spent,b.rage)):damage;
+ S.cast(p,'asuka',7,group[0],group,td?15:100,hit,true);
+ assert.ok(p.shots.every(b=>b.reach===303&&b.size===84&&b.radiation===enabled));
+ p.shots.length=1;
+ if(td){
+   const saved=JSON.stringify({...p.shots[0],to:0});
+   p.shots[0]={...JSON.parse(saved),to:group[0]};
+ }
+ SkillBook.apply({...config,'asuka.radiation':1-enabled});
+ S.advance(p,.2,group,hit);
+ const n=td?18.75:125;
+ near(group[0].hp,5000-n);near(group[1].hp,5000-.65*n);near(group[2].hp,5000);
+ assert.ok(p.magic.some(e=>e.kind==='burst'&&e.rage&&e.reach===303));
+ assert.equal(S.fallout(p).length,enabled);
+ const copy={magic:[]};
+ S.restoreFallout(copy,JSON.parse(JSON.stringify(S.fallout(p))));
+ near(S.irradiate(copy,1,group,damage,group[0]),enabled*.01);
+ near(group[0].hp,5000-n-enabled*1000);
+ const unit=enemy(1200);
+ S.detonate(p,unit,380);
+ near(S.irradiate(p,1,[unit],damage,unit),.01);near(unit.hp,4000);
+ assert.equal(S.fallout(p).filter(q=>!q.minor).length,1);
+}
+{
+ // Legacy tower saves have no per-missile toggle.
+ SkillBook.apply({'asuka.radiation':0});
+ const p={magic:[],shots:[]},m=enemy(400),hit=(m,n)=>{m.hp-=n};
+ S.cast(p,'asuka',7,m,[m],10,hit,true);
+ p.shots.length=1;delete p.shots[0].radiation;
+ S.advance(p,.2,[m],hit);
+ assert.equal(S.fallout(p).length,1);
+ p.magic[0].t=2;
+ S.cast(p,'asuka',7,m,[m],10,hit,true);
+ S.advance(p,.2,[m],hit);
+ assert.equal(S.fallout(p)[0].t,2); // Disabled salvos must not renew old pools.
+}
+SkillBook.apply({});
 // Use actual phase transitions. Both kinds of arrow hit must leave existing controls intact.
 {
  const dragon=enemy(400,'dragon'),nearby=enemy(420),p={boss:dragon,shots:[],magic:[]};
@@ -79,4 +129,4 @@ for(const rage of [false,true]){
    if(phase<3){SkyDragon.strike(p,r,1e6);r.shift=0}
  }
 }
-console.log('Levels 1-999, XP, active ward, rage timing, rocket damage, non-stacking ground and all three dragon phases passed');
+console.log('Levels 1-999, XP, active ward, rage timing, rocket damage, radiation switch, independent self-destruct and all three dragon phases passed');

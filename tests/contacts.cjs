@@ -11,9 +11,10 @@ for(const f of [S.frostSlow,S.poisonRate,P.spikeFreeze,P.windCount,P.windPush,P.
  assert.ok(f(15)>f(14));
  if(f!==S.poisonRate){assert.equal(f(15),f(16));assert.equal(f(15),f(90))}
 }
-assert.equal(P.windCount(15),8);assert.equal(P.biteRadius,2*S.orbitRadius(0));
+assert.equal(P.windCount(15),8);assert.equal(P.biteRadius,350);
+assert.equal(S.orbitRadius(0),151);assert.equal(S.orbitRadius(7),220);
 assert.ok(P.scale(16)>P.scale(15));
-for(const [lv,slow,venom] of [[1,.2,.05],[8,.4,.075],[15,.6,.10],[45,.6,.10*S.mastery(45)]]){
+for(const [lv,slow,venom] of [[1,.2,.10],[8,.4,.15],[15,.6,.20],[45,.6,.20*S.mastery(45)]]){
  close(S.frostSlow(lv),slow);close(S.poisonRate(lv),venom);
 }
 for(let a=0;a<=7;a++){
@@ -55,14 +56,17 @@ for(const fps of [15,60,141]){
      const m=target(500,extra),dt=1/fps;
      for(let i=0;i<24;i++)S.poison(m,lv);
      const rate=10000*S.poisonRate(lv)*ratio;
-     const advance=dt=>S.tickPoison(m,dt,hit,m.kind==='dragon'?10000:undefined);
+     // Keep the target alive to measure the entire refreshed duration. At Lv. 15
+     // poison alone now deals 100% of an ordinary target's HP in five seconds.
+     let damage=0;
+     const advance=dt=>S.tickPoison(m,dt,(_,n)=>{damage+=n},m.kind==='dragon'?10000:undefined);
      for(let i=0;i<2*fps;i++)advance(dt);
-     close(m.hp,10000-2*rate);close(m.poison,3);
+     close(damage,2*rate);close(m.poison,3);
      S.poison(m,lv);close(m.poison,5);
      const snapshot=JSON.parse(JSON.stringify(S.ailments(m)));
      m.poison=0;S.restoreAilments(m,snapshot);
      for(let i=0;i<5*fps-1;i++)advance(dt);
-     advance(.11);advance(.3);close(m.hp,10000-7*rate);assert.equal(m.poison,0);
+     advance(.11);advance(.3);close(damage,7*rate);assert.equal(m.poison,0);
    }
  }
 }
@@ -83,13 +87,13 @@ console.log('Moving snow, late entry, exit, re-entry, last partial tick and 3 ta
  const r={party:['ana'],ranks:{ana:[7,7]},clocks:{ana:0},hp:6};
  P.init(room,r);
  for(let i=0;i<12;i++)P.step(room,r,.02,hit);
- assert.ok(enemy.poison>4.7);close(enemy.venom,.1);close(enemy.root,2.35);close(enemy.x,686);
- const dragon=target(630,{kind:'dragon',poison:4,venom:.1,frozen:1});
+ assert.ok(enemy.poison>4.7);close(enemy.venom,.2);close(enemy.root,2.35);close(enemy.x,686);
+ const dragon=target(630,{kind:'dragon',poison:4,venom:.2,frozen:1});
  SkyDragon.strike({boss:dragon},{life:501,maxLife:1000},2);
  assert.equal(dragon.poison,0);assert.equal(dragon.frozen,0);
 }
 for(const b of [6,7]){
- const origin=target(),front=target(675),edge=target(298),outside=target(902.1),boss=target(711,{elite:true});
+ const origin=target(),front=target(675),edge=target(250),outside=target(950.1),boss=target(711,{elite:true});
  const group=[front,edge,outside,boss];
  const p={x:600,y:470,cam:{x:0,y:0},foes:group,machine:{...origin,trail:[],delay:0,t:1,side:1}};
  P.pursue(p,b,24,15,.02,hit);
@@ -98,4 +102,4 @@ for(const b of [6,7]){
  p.foes=[boss];p.machine.delay=0;p.machine.grab=null;
  P.pursue(p,b,22,15,.05,hit);close(boss.hp,10000-P.blast(15)/4);
 }
-console.log('Petal paths, wind, healing, dragon shift, 302-unit group bite and isolated boss quarter bite OK');
+console.log('Petal paths, wind, healing, dragon shift, 350-unit group bite and isolated boss quarter bite OK');

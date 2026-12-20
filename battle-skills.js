@@ -268,7 +268,10 @@ window.BattleSkills=(()=>{
        shot.x-=35;shot.y-=40;
        shot.size=salvo.size;shot.reach=salvo.reach;
        if(n>10)shot.side*=9/(n-1);
-       if(rage){shot.rage=true;shot.damage=rocketDamage(damage,true)}
+       if(rage){
+         shot.rage=true;shot.damage=rocketDamage(damage,true);
+         shot.radiation=A.radiation;
+       }
      }
      p.shots.push(shot);
    }
@@ -323,7 +326,8 @@ window.BattleSkills=(()=>{
      hit(direct,b.damage,b.kind,b);
      const radius=b.kind==='rocket'?(b.reach??rocketRadius(b.rank||0,b.rage)):b.kind==='lance'?E.radius[rank(b.rank||0)]:0;
      if(!radius)continue;
-     if(b.kind==='rocket'&&b.rage)residue(p,direct,radius);
+     // The switch is captured at launch. Older saved rage missiles always left a pool.
+     if(b.kind==='rocket'&&b.rage&&(b.radiation??1))residue(p,direct,radius);
      // Several simultaneous hits can share the same detonation artwork.
      if(!b.rage||!p.magic.some(e=>e.kind==='burst'&&e.rage&&e.reach===radius&&e.t===0&&e.x===direct.x&&e.y===direct.y))
        p.magic.push({kind:b.kind==='rocket'?'burst':'chill',...point(direct),rage:b.rage,reach:radius,life:.42,t:0});

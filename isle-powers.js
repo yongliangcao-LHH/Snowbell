@@ -16,6 +16,8 @@ window.IslePowers=(()=>{
  const level=(r,id)=>1+r.ranks[id][0]+r.ranks[id][1]+(r.bonus?.[id]||0);
  const {progress,resist,control,count,frostTime,moonTime}=BattleSkills;
  const danceTime=lv=>at(L.dance,lv);
+ // Guard has its own timer. A partner's dance still attacks but cannot protect the lead.
+ const invulnerable=(p,r)=>p.protect>0||!!(p.dancer&&r.party[0]==='lan'&&L.immune);
  const windCount=lv=>at(N.winds,lv);
  const windRoot=lv=>at(N.root,lv);
  const windPush=lv=>at(N.push,lv);
@@ -238,7 +240,6 @@ window.IslePowers=(()=>{
    }else{
      const life=danceTime(lv);
      p.dancer=effect(p,'dance',u,life,{lv,next:0,index:0,sky:spot(p.cam)});
-     if(L.immune)p.protect=Math.max(p.protect,life);
      sfx('cast');
    }
    return true;
@@ -329,7 +330,7 @@ window.IslePowers=(()=>{
      }
    }else if(e.kind==='dance'){
      while(e.t+1e-8>=e.next&&e.next<e.life-1e-8){slash(p,e,hit);e.next+=L.gap}
-     if(e.t>=e.life&&p.dancer===e)p.dancer=null;
+     if(e.t+1e-8>=e.life&&p.dancer===e)p.dancer=null;
    }
  }
  function step(p,r,dt,hit){
@@ -342,7 +343,8 @@ window.IslePowers=(()=>{
      if(p.boss)BattleSkills.tickPoison(p.boss,dt,hit,r.maxLife);
    }
    r.rage=r.rage>dt+1e-8?r.rage-dt:0;
-   p.protect-=dt;p.shatter-=dt;p.chill-=dt;
+   p.protect=p.protect>dt+1e-8?p.protect-dt:0;
+   p.shatter-=dt;p.chill-=dt;
    if(p.call){
      for(const label of p.call)label.time-=dt;
      while(p.call.length&&p.call[0].time<=0)p.call.shift();
@@ -360,7 +362,7 @@ window.IslePowers=(()=>{
      if(!r.clocks[id]&&ready&&talent(id,p,r,impact))r.clocks[id]=period(id);
    }
    if(p.magic.some(BattleSkills.zone)){
-     const dose=BattleSkills.irradiate(p,dt,[...alive(p),...(p.boss?[p.boss]:[])],hit,p,r.maxLife,p.protect>0||!!(p.dancer&&L.immune));
+     const dose=BattleSkills.irradiate(p,dt,[...alive(p),...(p.boss?[p.boss]:[])],hit,p,r.maxLife,invulnerable(p,r));
      if(dose)r.hp=Math.max(0,r.hp-6*dose);
      p.exposed=dose>0;
    }else p.exposed=false;
@@ -377,6 +379,6 @@ window.IslePowers=(()=>{
    }
    p.magic=p.magic.filter(e=>e.t<e.life);
  }
- return {init,join,step,iceField,danceTime,windCount,windRoot,windPush,beamWidth,blastRange,spikeFreeze,get biteRadius(){return A.diameter/2},pursue,thaw,push,level,control,resist,secondary,blast,scale,count,visible,
+ return {init,join,step,invulnerable,iceField,danceTime,windCount,windRoot,windPush,beamWidth,blastRange,spikeFreeze,get biteRadius(){return A.diameter/2},pursue,thaw,push,level,control,resist,secondary,blast,scale,count,visible,
    frostTime,moonTime,names,period,get PERIOD(){return A.period},get REBUILD(){return A.rebuild},get ULTIMATE(){return C.charge}};
 })();

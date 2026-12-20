@@ -32,6 +32,9 @@ run(async({open,evaluate:E,call,delay})=>{
          hp:100000,max:100000,r:30,w:80,speed:70,flash:0,fire:1,phase:i,root:0,frozen:0,slow:0
        }));
      }
+     // Keep the crowd dense when max-HP poison and radiation overlap.
+     // Damage still executes each step. Refill only these synthetic targets.
+     for(const m of p.foes)m.hp=m.max;
      peakZones=Math.max(peakZones,p.magic.filter(e=>e.kind==='residue').length);
      paint(p);
    };

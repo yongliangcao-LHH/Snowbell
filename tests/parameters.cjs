@@ -141,7 +141,7 @@ function result(f,index){
    }else{
      p.bad=[mob()];p.foes.push(mob(415,501));
      P.talent(id,p,r,add);
-     const group=p.magic.slice();out.push(group.length,group[0].life,p.protect,group[0].width);
+     const group=p.magic.slice();out.push(group.length,group[0].life,P.invulnerable(p,r),group[0].width);
      if(id==='ana'){
        // Each wind crosses the same foe. A separate target only touches its edge.
        const edge=mob(400,558);p.room=true;p.foes=[m,edge];m.x=410;
@@ -162,7 +162,7 @@ for(const f of Book.fields){
    const v=Book.clone(f.initial),old=n>1?v[index]:v;
    const change=old===f.max?Math.max(f.min,old-1):Math.min(f.max,old+Math.max(1,Math.round(old*.35)));
    const val=f.id==='asuka.unlock'?1:f.id==='ana.damage'?10:
-     f.id==='saber.cap'?1:f.id==='ana.hearts'?3:f.id==='ana.width'?200:f.id==='lan.width'?90:f.id==='asuka.warning'?2:change;
+     f.id==='saber.cap'?1:f.id==='ana.width'?200:f.id==='lan.width'?90:f.id==='asuka.warning'?2:change;
    if(n>1)v[index]=val;
    const probe=()=>{Math.random=()=>.28;return JSON.stringify(result(f,index))};
    Book.apply({});const before=probe();
@@ -189,7 +189,7 @@ function radiation(p,origin,r){
  const group=[mob(origin.x+r-.01),mob(origin.x+r+.01)];
  assert.equal(p.magic.find(S.zone).reach,r);
  S.irradiate(p,.25,group,add,origin);
- assert.equal(group[0].hp,96250);assert.equal(group[1].hp,100000);edges++;
+ assert.equal(group[0].hp,95000);assert.equal(group[1].hp,100000);edges++;
 }
 for(const td of [false,true]){
  for(const a of [0,3,7])for(const rage of [false,true])for(const area of [0,25,150]){
@@ -230,7 +230,7 @@ for(const changes of [{'asuka.radius':Array(8).fill(0)},{'asuka.exposure':0}]){
  const {p,o,m}=world('asuka',7,15),near=mob(460);
  S.cast(p,'asuka',7,o,[m],20,add,true);
  p.shots.length=1;S.advance(p,.3,[m,near],add);
- assert.equal(m.hp,99975);
+ assert.equal(m.hp,99972);
  assert.equal(near.hp<near.max,'asuka.exposure' in changes);
  assert.equal(p.magic.some(S.zone),false);
  assert.equal(S.irradiate(p,.5,[m,near],add,o),0);
@@ -238,7 +238,7 @@ for(const changes of [{'asuka.radius':Array(8).fill(0)},{'asuka.exposure':0}]){
 Book.apply({});
 console.log('Custom explosion and radiation boundaries passed',edges);
 if(process.env.SNOWBELL_PREVIEW){
- const lines=['# 雪铃谷 v1.10.0 技能参数检测','',
+ const lines=['# 雪铃谷 v'+fs.readFileSync(path.join(root,'VERSION'),'utf8').trim()+' 技能参数检测','',
    '使用 tests/parameters.cjs 逐次从默认配置开始，只改一个值，再执行相同的战斗场景。按等级或队伍人数填写的每一格单独验证。','',
    '共 '+Book.fields.length+' 项，'+trials.length+' 个可调值。全部在相应场景中改变了战斗结果或技能状态，包括生成数量、弹体尺寸、位置、判定范围、计时、伤害、控制、恢复、护盾或塔防额度。','',
    '另在龙岛和塔防完成 '+edges+' 组自定义边界检查。爆炸以目标碰撞边缘判定，辐射按目标中心判定。普通导弹不留辐射。狂暴导弹落点与二号机自爆分别验证。','',

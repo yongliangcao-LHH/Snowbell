@@ -36,11 +36,11 @@ run(async({call,open,evaluate:E,delay,shot})=>{
  await E('observe();press("dragon");advance(18)');
  await check('round.rage>9.8&&battle.boss&&round.level===15&&round.second.asuka>14&&$("#di-team .berserk")');
  await E('advance(11)');await pic('lab-rage');
- await check('battle.shots.some(b=>b.rage&&b.size===84)&&round.rage>9');
+ await check('battle.shots.some(b=>b.rage&&b.size===56&&b.reach===202)&&round.rage>9');
  await E('advance(30);press("")');await pic('lab-edit');
  await check('$("#lab-lv-elsa").value==="15"&&state().level===15');
  const prev=await E('state()');
- assert.ok(prev.arena.fallout.some(q=>q.minor&&q.reach===303));
+ assert.ok(prev.arena.fallout.some(q=>q.minor&&q.reach===202));
  await E('advance(60)');
  assert.deepEqual(await E('state()'),prev);
  await open('?mode=lab');await E('observe();press("continue");advance(1)');

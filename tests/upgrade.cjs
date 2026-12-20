@@ -167,11 +167,25 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.ok(delta>.1&&Math.abs(td2.hearts-td1.hearts+.03*delta)<1e-6);
  assert.ok(Math.abs(td1.live.clouds[0].hp-td2.live.clouds[0].hp-760*.05*delta)<1e-6);
  await E('press("td-resume");press("td-spell0")');
- await check('td().powers.shots.every(b=>b.rage&&b.size===84&&b.damage===18.75)');
+ await check('td().powers.shots.length===10&&td().powers.shots.every(b=>b.rage&&b.size===56&&b.damage===21&&b.reach===202)');
  await E('frame(5)');await pic('td-rage');
  await E('frame(14);press("td-pause")');
- await check('td().powers.fallout.some(q=>q.minor)&&td().cool[0]<14&&td().powers.rage>0');
- console.log('Tower detonation, independent fallout on the witch and crystal, and partial hearts on reload passed');
+ const td3=await E('td()');
+ assert.ok(td3.powers.fallout.some(q=>q.minor&&q.reach===202)&&td3.cool[0]<15&&td3.powers.rage>0);
+ assert.ok(Math.abs(15-td3.cool[0]-(td2.powers.rage-td3.powers.rage))<1e-6);
+ // Recast the same salvo without residue. Re-enable the setting after launch
+ // and reload the in-flight missiles. Unit-02's original fallout stays active.
+ await E(`Guard.stop();SkillBook.apply({'asuka.radiation':0});Guard.start(7,${JSON.stringify(td2)});
+   press('td-resume');press('td-spell0');press('td-pause')`);
+ await check('td().powers.shots.length===10&&td().powers.shots.every(b=>b.rage&&b.radiation===0)');
+ await E('press("map");SkillBook.apply({});SnowJourney.load(23);press("td-resume");frame(19);press("td-pause")');
+ const clean=await E('td()');
+ assert.deepEqual(clean.powers.fallout,td3.powers.fallout.filter(q=>!q.minor));
+ assert.equal(clean.powers.fallout.length,1);
+ assert.equal(clean.powers.shots.length,0);
+ assert.equal(clean.powers.spent[-1],42);
+ assert.ok(Math.abs(clean.live.clouds[0].hp-td3.live.clouds[0].hp)<1e-6);
+ console.log('Tower detonation, independent fallout, opt-out per salvo, and partial hearts on reload passed');
  // Pin a moving storm to Elsa's actual formation position. Ice Spires were
  // checked above against the camera, so the two rules cannot be interchanged.
  await load('elsa',[7,7],{second:{elsa:0},elites:[{x:3840,y:2540,hp:4000,max:4000,type:'mage',fire:3,scale:1}]});
@@ -203,20 +217,20 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await E('frame(20)');await pic('poison');
  await E('press("d-pause")');
  const toxic=await E('state().elites');
- assert.ok(toxic.length===2&&toxic.every(m=>m.venom===.1&&m.poison>2&&m.hp<m.max));
+ assert.ok(toxic.length===2&&toxic.every(m=>m.venom===.2&&m.poison>2&&m.hp<m.max));
  await E('press("map")');await parent();await E('press("d-begin")');
  assert.deepEqual(await E('state().elites.map(m=>m.poison)'),toxic.map(m=>m.poison));
  await load('ana',[7,7],{battle:true,x:3456,y:955.5,life:7250,maxLife:7250});
  await E('frame(44);press("d-pause")');
  const dragon=await E('state()');
- assert.ok(dragon.arena.ailments.poison>3&&dragon.arena.ailments.venom===.1);
+ assert.ok(dragon.arena.ailments.poison>3&&dragon.arena.ailments.venom===.2);
  await E('press("map")');await parent();await E('press("d-begin")');
  assert.equal(await E('state().life'),dragon.life);
  assert.deepEqual(await E('state().arena.ailments'),dragon.arena.ailments);
  await load('ana',[7,7],{party:['ana','elsa','saber','lan','asuka'],
    ranks:Object.fromEntries(['ana','elsa','saber','lan','asuka'].map(id=>[id,[7,7]]))});
  await E('frame(6);press("d-pause")');
- await check('document.querySelector(".di-list").textContent.includes("Poison 10%")&&document.querySelector(".di-list").textContent.includes("Ice −60%")');
+ await check('document.querySelector(".di-list").textContent.includes("Poison 20%")&&document.querySelector(".di-list").textContent.includes("Ice −60%")');
  await pic('talents');
  console.log('Moving storm, poison persistence on wardens and dragon, fractional HP and Lv. 15 stats passed');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

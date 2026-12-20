@@ -12,6 +12,11 @@ const wait=async (f,max=70)=>{while(max-->0){if(await f())return;await new Promi
 async function exercise(){
  execFileSync(path.join(process.env.WINDIR,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
    ['/nologo','/r:System.Web.Extensions.dll','/out:'+bin,path.join(root,'tools/SkillBridge.cs'),path.join(__dirname,'SkillHost.cs')],{windowsHide:true});
+ // Mock a v1.10 profile with the options promoted to built-in defaults.
+ const previous={'asuka.enlarge':0,'asuka.exposure':5,'asuka.rate':0,'asuka.area':0,'asuka.power':40,
+   'asuka.diameter':700,'asuka.mob':20,'saber.radius':[151,158,165,172,179,186,193,220],
+   'ana.venom':Array.from({length:15},(_,i)=>+(10+10*i/14).toFixed(10)),'ana.hearts':3};
+ fs.writeFileSync(path.join(dir,'skill-settings-v1.json'),JSON.stringify({lab:previous,parent:previous}));
  const suffix=await Promise.all(['lab','parent','standard'].map(bridge));
  await run(async({open,evaluate:E,delay,shot,call})=>{
    await open('?mode=lab'+suffix[0]);
@@ -25,6 +30,10 @@ async function exercise(){
    };
    await check('SkillSync.connected');
    await launch();await check('SkillEditor.isOpen()');
+   await check('$("#skill-summary").textContent.startsWith("0 ")');
+   const defaults=await E('Object.fromEntries(SkillBook.fields.map(f=>[f.id,f.initial]))');
+   for(const [id,v] of Object.entries(previous))assert.deepEqual(defaults[id],v,id);
+   assert.equal(defaults['asuka.radiation'],1);
    await pic('editor');
    await E(`window.setNumber=(id,n,i=-1)=>{
      const el=document.querySelector('[data-id="'+id+'"] [data-slot="'+i+'"]');
@@ -49,8 +58,15 @@ async function exercise(){
      }
      return [seen.size,SkillBook.fields.length];
    })()`);
-   assert.deepEqual(all,[182,182]);
+   assert.deepEqual(all,[183,183]);
+   await click('[data-pick=lan]');await act('tab-t');
+   await check('$("#skill-hint").textContent.includes("蓝兔担任主角")');
+   await E('$("#skill-list").scrollTop=$("#skill-list").scrollHeight');await pic('editor-dance');
    await click('[data-pick=asuka]');await act('tab-p');await pic('editor-rage');
+   await check('$("#skill-hint").textContent.includes("狂暴落点辐射 5 秒")');
+   await click('[data-id="asuka.radiation"] [data-switch]');
+   await check('$("#skill-hint").textContent.includes("狂暴落点辐射 关闭")');
+   await pic('editor-radiation');
    await E('setNumber("asuka.rage",4,0);setNumber("asuka.rage",18,14)');
    await click('[data-id="asuka.rage"] [data-edit=linear]');
    await check('document.querySelector(\'[data-id="asuka.rage"] [data-slot="7"]\').value==="11"');
@@ -94,11 +110,12 @@ async function exercise(){
        }
        return count;
      })()`);
-     assert.equal(count,494);await apply();
+     assert.equal(count,495);await apply();
      assert.deepEqual(await E('SkillBook.fields.filter(f=>!SkillBook.same(SkillBook.values[f.hero][f.key],trial[f.id])).map(f=>f.id)'),[]);
      const snapshot='JSON.stringify(SkillBook.values)',expected=await E(snapshot);
      await wait(async()=>await parent.evaluate(snapshot)===expected&&await child.evaluate(snapshot)===expected);
      await act('reset-all');await apply();
+     await check('SkillBook.fields.every(f=>SkillBook.same(SkillBook.values[f.hero][f.key],f.initial))');
    }
    async function missileScale(){
      await click('[data-pick=asuka]');await act('tab-p');
@@ -140,8 +157,13 @@ async function exercise(){
     await parent.open('?mode=parent'+suffix[1]);
     await run(async child=>{
      await child.open(suffix[2]);
-     const read=({evaluate})=>evaluate('[BattleSkills.base.asuka,BattleSkills.frostTime(7),BattleSkills.wardLimit(7,50,15),BattleSkills.rageTime(8),BattleSkills.bounces(7),SkillBook.values.ana.petals,SnowBalance.strength("asuka",7)]');
-     const fresh=[4.45,8,540,7.5,3,3,15],custom=[9.25,12,840,11,4,4,22];
+     assert.equal(await child.evaluate('JSON.stringify(SkillBook.values)'),await parent.evaluate('JSON.stringify(SkillBook.values)'));
+     const read=({evaluate})=>evaluate(`(()=>{
+       const S=BattleSkills,p={shots:[],magic:[]},target={x:250,y:200,r:8,hp:100};
+       S.cast(p,"asuka",7,{x:200,y:200},[target],10,()=>{},true);
+       p.shots.length=1;S.advance(p,.3,[target],(m,n)=>m.hp-=n);
+       return [BattleSkills.base.asuka,BattleSkills.frostTime(7),BattleSkills.wardLimit(7,50,15),BattleSkills.rageTime(8),BattleSkills.bounces(7),SkillBook.values.ana.petals,SnowBalance.strength("asuka",7),target.hp,p.magic.some(S.zone)]})()`);
+     const fresh=[4.45,8,540,7.5,3,3,15,86,true],custom=[9.25,12,840,11,4,4,22,86,false];
      assert.deepEqual(await read(parent),fresh);assert.deepEqual(await read(child),fresh);
      await click('[name=target][value=lab]');await click('[name=target][value=parent]');
      await apply();
@@ -152,17 +174,18 @@ async function exercise(){
      await changed(child);await child.open(suffix[2]);assert.deepEqual(await read(child),custom);assert.deepEqual(await read(parent),custom);assert.deepEqual(await read({evaluate:E}),fresh);
      await click('[name=target][value=lab]');await click('[name=target][value=parent]');await apply();
      assert.deepEqual(await read({evaluate:E}),custom);await pic('editor-scope');
-     await act('changed');await check('document.querySelectorAll(".sk-row").length===8');
+     await act('changed');await check('document.querySelectorAll(".sk-row").length===9');
      await pic('editor-custom');await act('clear');
      await call('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir});
      const exported=path.join(dir,'Snowbell-skills.json');
      await act('export');await wait(()=>fs.existsSync(exported));
-     assert.equal(JSON.parse(fs.readFileSync(exported,'utf8')).values['asuka.rate'],75);
+     const values=JSON.parse(fs.readFileSync(exported,'utf8')).values;
+     assert.equal(values['asuka.rate'],75);assert.equal(values['asuka.radiation'],0);
      await act('reset-all');
      const {root:dom}=await call('DOM.getDocument');
      const {nodeId}=await call('DOM.querySelector',{nodeId:dom.nodeId,selector:'#skill-file'});
      await call('DOM.setFileInputFiles',{nodeId,files:[exported]});
-     await wait(()=>E('$("#skill-summary").textContent.startsWith("8 ")'));
+     await wait(()=>E('$("#skill-summary").textContent.startsWith("9 ")'));
      await act('cancel');await check('$("#lab-stats").textContent.includes("18 秒")');
      await E('keyEl("d-lab-dragon").click()');await delay(1300);
      await check('$("#di-team .berserk")&&$(".rage-clock")');
@@ -177,7 +200,7 @@ async function exercise(){
      await wait(async()=>JSON.stringify(await read(child))===JSON.stringify(fresh)&&JSON.stringify(await read(parent))===JSON.stringify(fresh));
      assert.ok(await child.evaluate('!window.SkillEditor&&!window.DragonLab'));
      assert.ok(await parent.evaluate('!window.SkillEditor&&!window.DragonLab'));
-     console.log('182 editable parameters, search, linear fill, invalid values, undo, independent targets, all profiles and live reset passed');
+     console.log('183 editable parameters, search, linear fill, invalid values, undo, independent targets, all profiles and live reset passed');
     },root);
    },root);
  },root);

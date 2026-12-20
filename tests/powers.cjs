@@ -42,7 +42,7 @@ for(const b of [0,1,2,3,4,5,12]){
  const {p,r,sim,tick,foes}=scenario('asuka',0,1,25,0,[unit(810,'spark')]);
  sim(1);assert.equal(foes[0].hp,0);assert.ok(p.machine);
  sim(23);assert.ok(p.machine);const m=unit();p.foes.push(m);
- sim(1);assert.equal(p.machine,null);eps(r.second.asuka,15);eps(5000-m.hp,powers.blast(2)+5000*.15/60);
+ sim(1);assert.equal(p.machine,null);eps(r.second.asuka,15);eps(5000-m.hp,powers.blast(2)+5000*.20/60);
  sim(14);assert.equal(p.machine,null);sim(1);assert.ok(p.machine);eps(r.clocks.asuka,10);
  tick();
 }
@@ -55,11 +55,11 @@ for(const b of [0,1,2,3,4,5,12]){
  sim(24);assert.equal(r.ward.limit,50);assert.equal(r.ward.absorbed,0);
 }
 {
- const {p,tick}=scenario('lan',1,0,0,15,[unit(1100),unit(800),unit(950)]);
+ const {p,r,tick}=scenario('lan',1,0,0,15,[unit(1100),unit(800),unit(950)]);
  tick();assert.equal(p.dancer.last,p.foes[1]);
  const first=p.dancer.last;
  for(let j=0;j<13;j++)tick();assert.notEqual(p.dancer.last,first);
- assert.ok(p.protect>0);
+ assert.ok(powers.invulnerable(p,r));
 }
 for(const a of [0,2,7,15,42]){
  const {p,sim,foes}=scenario('ana',a,0,0);sim(.4);
@@ -173,8 +173,8 @@ for(let a=0;a<=20;a++){
 }
 {
  // The first target is closer. Its follow-through must also cut the next unit.
- const {foes,p,tick}=scenario('lan',0,0,0,15,[unit(860),unit(972),{...unit(915),y:630}]);
- tick();assert.ok(p.protect>0);assert.ok(foes[0].hp<5000&&foes[0].hp===foes[1].hp);
+ const {foes,p,r,tick}=scenario('lan',0,0,0,15,[unit(860),unit(972),{...unit(915),y:630}]);
+ tick();assert.ok(powers.invulnerable(p,r));assert.ok(foes[0].hp<5000&&foes[0].hp===foes[1].hp);
  eps(foes[2].hp,5000);
  const rose=scenario('ana',0,0,0,15,[unit(830)]);rose.sim(.3);
  assert.ok(rose.foes[0].x===936&&rose.foes[0].root>0);
