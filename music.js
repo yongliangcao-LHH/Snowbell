@@ -4,10 +4,10 @@
 window.SnowMusic=(()=>{
  const tracks={
    elsa:[.1903,116.6],ana:[.2406,179.6],asuka:[.1669,78.6],
-   saber:[.1456,77.7],lan:[.0399,62.6],dragon:[.2935,12.6]
+   saber:[.1456,77.7],lan:[.0399,62.6],dragon:[.2935,12.6],wukong:[.1084,0]
  };
  const base=document.currentScript.src,players=new Map();
- let themeId=null,guest=null,remaining=0,active=null,unlocked=false,master=.45;
+ let themeId=null,guest=null,remaining=0,active=null,unlocked=false,master=.45,silent=false;
  let fadeScore=()=>{},last=0,frame=0,duck=1,voice=false;
  function get(id){
    if(players.has(id))return players.get(id);
@@ -41,10 +41,17 @@ window.SnowMusic=(()=>{
    play(active);wake();
  }
  function theme(id,preview=false){
-   themeId=id;guest=null;remaining=0;choose(preview);
+   silent=false;themeId=id;guest=null;remaining=0;choose(preview);
  }
  function feature(id,seconds=0){
    guest=id;remaining=seconds;choose(!!id,!!id);
+ }
+ function silence(){
+   silent=true;themeId=guest=active=null;remaining=0;
+   for(const e of players.values()){
+     e.audio.pause();e.audio.volume=0;e.ready=false;e.gain=0;
+   }
+   fadeScore(0);
  }
  function update(now){
    frame=0;
@@ -58,14 +65,17 @@ window.SnowMusic=(()=>{
    for(const e of players.values()){
      const on=e===active&&e.ready&&!e.failed;
      e.gain=Math.max(0,Math.min(1,e.gain+(on?dt:-dt)));
-     e.audio.volume=Math.min(1,master*e.level*duck*e.gain);
+     // The film and Wukong theme were mastered together. Keep the louder
+     // theme adjustable across the full slider, including the top end.
+     const volume=e.id==='wukong'?master/(.2+.8*master):master*e.level;
+     e.audio.volume=Math.min(1,volume*duck*e.gain);
      if(!master||(!e.gain&&e!==active)){
        if(!e.audio.paused)e.audio.pause();
        e.ready=false;
      }
      if(e.gain>0&&e.gain<1)changing=true;
    }
-   fadeScore(active?.ready&&!active.failed?0:1);
+   fadeScore(silent||active?.ready&&!active.failed?0:1);
    if(changing||remaining>0||duck!==target)wake();
    else last=0;
  }
@@ -85,5 +95,5 @@ window.SnowMusic=(()=>{
      for(const e of players.values())e.audio.pause();
    }else{play(active);wake()}
  });
- return {theme,feature,unlock,mix,selected:()=>!!active&&!active.failed};
+ return {theme,feature,silence,unlock,mix,selected:()=>silent||!!active&&!active.failed};
 })();

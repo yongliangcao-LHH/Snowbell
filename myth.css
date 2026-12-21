@@ -1,0 +1,86 @@
+/* Dragon transitions and the two doors out of the castle */
+.di-ice{background:linear-gradient(#34588f,#132e69);border-color:#c7fbff;box-shadow:0 0 24px #7aecff;text-shadow:0 4px 0 #182748}
+.di-ice .di-bar i{background:linear-gradient(#deffff,#3bd4ff 55%,#6064e9)}
+#game:has(.bm-freeze) *,#game:has(.bm-freeze) *:before,#game:has(.bm-freeze) *:after{animation-play-state:paused!important;pointer-events:none!important}
+.bm-portals,.bm-film,.bm-gift,.bm-court{position:absolute;inset:0;overflow:hidden;background:#100f16}
+.bm-portals{background:linear-gradient(#130f27a3,#09091eca),center/cover url(art/haven.png)}
+.bm-title{font-family:Georgia,serif;font-weight:bold;color:#fff0c9;text-shadow:0 4px 4px #221129}
+.bm-door{overflow:hidden;border-radius:270px 270px 32px 32px;background:#251c3c;border:9px solid #fbd797;color:#fff4d6;box-shadow:0 0 0 6px #492537,0 0 0 10px #bc8053,0 13px 30px #140c26;animation:bm-open .72s both}
+.bm-view,.bm-door:after{position:absolute;inset:0;background:center/cover url(art/island.png)}
+.bm-door.east .bm-view{background-image:url(art/myth/court.png);background-position:73% center}
+.bm-host{position:absolute;top:54px;width:370px;height:370px;filter:drop-shadow(0 3px 11px #ffe19297)}
+.west .bm-host{background:center/contain no-repeat url(art/castle.png)}
+.east .bm-host,.bm-menu{background:url(art/myth/sage-poses.png) 0 0/300% 200%}
+.bm-door:after{content:"";background:linear-gradient(transparent 40%,#191329e6 77%,#171123);pointer-events:none;box-shadow:inset 0 0 33px 15px #26142f77}
+.bm-door strong,.bm-door small{position:absolute;z-index:1;bottom:112px;font:bold 62px Georgia,serif}
+.bm-door small{bottom:40px;color:#ffe7a8;font:34px var(--face)}
+.bm-door:hover{box-shadow:0 0 35px 17px #ffd07186}
+.bm-party{display:flex;align-items:center;justify-content:center;gap:19px;color:white}
+.bm-party .team-face{width:77px;height:77px}
+@keyframes bm-open{from{opacity:0;translate:0 37px}to{opacity:1;translate:0 0}}
+/* Four shrines, clockwise on the same coordinate scale as Dragon Isle */
+#di-land.bm-land{background:#313937}
+.bm-paving{position:absolute;inset:0;background:
+  radial-gradient(ellipse 47% 43% at 50% 50%,#d79d5220,#231e20a1),
+  url(art/myth/stone.png) 0 0/864px 638px repeat;
+  mask-image:linear-gradient(to right,transparent 4%,black 14% 86%,transparent 96%),
+             linear-gradient(to bottom,transparent 5%,black 17% 84%,transparent 95%);
+  mask-composite:intersect;opacity:.9}
+.bm-paving:before,.bm-paving:after{content:"";position:absolute;left:50%;top:50%;width:5330px;height:327px;
+  transform:translate(-50%,-50%) rotate(34deg);border-block:12px double #d7ad6d91;
+  box-shadow:inset 0 0 0 6px #442b18aa,0 0 0 3px #3926168c,inset 0 0 51px 19px #2f251c59;
+  background:#47362d3d;mask-image:linear-gradient(to right,transparent,black 7% 93%,transparent)}
+.bm-paving:after{transform:translate(-50%,-50%) rotate(-34deg)}
+.bm-arch,.bm-altar{filter:drop-shadow(8px 18px 18px #1e130adc)}
+.bm-arch{background:center/contain no-repeat url(art/myth/shrine.png),radial-gradient(ellipse 54% 44% at 50% 62%,#3e3026 24%,transparent)}
+.bm-altar{background:center/contain no-repeat url(art/myth/altar.png)}
+#di-mini.bm-mini{background-image:url(art/myth/mountain.png);box-shadow:0 0 0 4px #fcdd9b,0 0 0 10px #341e22,0 10px 21px 8px #171117ad}
+.bm-icon .bm-seal,.bm-caption{border:3px solid #ffdd92;color:#ffebb0;background:linear-gradient(#553635ef,#261b23f2);box-shadow:0 4px 6px #1d1421a3;text-shadow:0 2px 2px #351923}
+.bm-caption{border-radius:12px;font-family:Georgia,serif;font-weight:bold}
+.bm-seal{position:absolute;inset:0;display:grid;place-items:center;font:bold 33px Georgia,serif;border-radius:50%}
+.bm-icon.active .bm-seal,.bm-shrine.active .bm-caption{background:linear-gradient(#c94323,#720f17);color:#fff0c2;box-shadow:0 0 15px 3px #ffb639}
+.bm-icon.locked .bm-seal{background:#25232bdf;color:#cabdaf;border-color:#b7a58e}
+.bm-icon.done .bm-seal,.bm-shrine.done .bm-caption{background:#225146;color:#cefff5;border-color:#95e9c3}
+.bm-icon.di-pin .bm-seal{font-size:56px}
+.bm-mini .di-here{pointer-events:none;width:20px;box-shadow:0 0 13px 4px #90e3ff}
+.bm-shrine>i{position:absolute;left:-191px;top:-91px;width:382px;height:162px;border-radius:50%;border:6px double #fff1ac;background:radial-gradient(#ffea9966,#f79e4366);box-shadow:inset 0 0 26px #ffc957,0 0 31px #ff8026}
+.bm-shrine.active>i{animation:pulse 1.6s infinite}
+.bm-shrine.locked>i,.bm-shrine.done>i{opacity:.42}
+.bm-shrine.locked .bm-guardian{filter:grayscale(.85) brightness(.68) drop-shadow(0 5px 4px #170f14)}
+.bm-guardian{background:url(art/myth/guardians.png) 0 0/200% 200%;filter:drop-shadow(0 0 11px #ffc968)}
+.bm-g1{background-position:100% 0}
+.bm-g2{background-position:0 100%}
+.bm-g3{background-position:100% 100%}
+.bm-court{background:center/cover url(art/myth/court.png)}
+#game:has(.bm-land) .di-progress:not(.di-danger) .di-bar{width:301px}
+#game:has(.bm-land) .di-progress strong{font-size:34px;white-space:nowrap}
+#game:is(:has(.bm-court),:has(.bm-land)) :is(.di-hearts,.di-progress,#di-dock){background:linear-gradient(160deg,#342126ef,#171821ed);border-color:#e2ba71;border-width:3px;border-radius:26px;box-shadow:0 6px 8px #100b12b0}
+#game:has(.bm-court) .di-danger .di-bar i{background:linear-gradient(#ffe2a1,#fa6839 40%,#a42719)}
+.bm-sage.di-phase{background:linear-gradient(#bc722d,#681829);border-radius:15px}
+.bm-film video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:black}
+.bm-film button[hidden]{display:none}
+.bm-skip{color:#ffe6ae;border:2px solid #f6d599;border-radius:18px;background:#130f16d1;font-size:36px}
+#di-vanish.bm-throne{left:350px;top:129px;width:900px;height:711px;background:center/cover url(art/myth/throne.png);border:5px solid #f7d99e;border-radius:30px}
+.bm-gift{background:linear-gradient(transparent 33%,#171321cf 53%,#100e1a 75%),center -30px/100% auto no-repeat url(art/myth/gift.png),#100e1a;animation:bm-open .42s both}
+.bm-quote,.bm-credit{color:#ffd993;font-family:Georgia,serif}
+.bm-credit{letter-spacing:9px}
+.bm-note{filter:drop-shadow(0 0 11px #f7b432);animation:bm-song .93s both}
+.bm-found{opacity:.7}
+@keyframes bm-song{0%{opacity:0;translate:0 -238px;scale:.15}60%{opacity:1;scale:1.29}100%{translate:0 0;scale:1}}
+.bm-reveal{position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 48%,#130e1bbf),center/cover url(art/myth/sage.jpg)}
+.bm-reveal .bm-title{letter-spacing:6px}
+.reduced :is(.bm-note,.bm-door,.bm-gift,.bm-shrine.active>i){animation:none}
+/* Enemy cast, party status and resistance are anchored independently of world motion. */
+.bm-skill,.bm-control,.bm-resist{position:absolute;color:#fff1fa;text-align:center;pointer-events:none;background:#281324ed;text-shadow:0 2px 3px #140c1e;border:2px solid #e093d2;border-radius:17px}
+.bm-resist{right:27px;top:207px;color:#ffe9aa;border-color:#d7ac62;font-size:22px;padding:7px 13px}
+.bm-skill{left:515px;top:128px;width:570px;height:73px;overflow:hidden;box-shadow:0 4px 11px #16071b8a;line-height:64px}
+.bm-skill b{color:#f6a9ee;font-size:29px;margin-right:22px}
+.bm-skill strong{font-size:36px}
+.bm-skill small:not(:empty){color:#43102d;border-radius:10px;background:#ffdb8d;font-size:25px;padding:4px 12px;margin-left:18px;vertical-align:3px;text-shadow:none}
+.bm-skill i{position:absolute;bottom:0;left:0;width:100%;height:8px;background:#fa74ff;transform-origin:left}
+.bm-skill.fired{background:#6f135bf2;border-color:#ffb8ff}
+.bm-control{left:181px;top:135px;padding:10px 19px;background:#731561;font-size:33px;font-variant-numeric:tabular-nums;border-color:#ffdaf9}
+#di-hud:has(.bm-control:not([hidden])) .di-dose{top:217px!important}
+#di-team[data-control=Frozen] .portrait{filter:saturate(.45) brightness(1.45) drop-shadow(0 0 11px #faa6ff)}
+#di-team[data-control=Frozen] .di-members:after{content:"";position:absolute;inset:0 -14%;clip-path:polygon(0% 40%,22% 18%,33% 47%,53% 0,70% 35%,100% 15%,95% 92%,49% 100%,6% 91%);background:linear-gradient(68deg,#862be0b8,#ffd9ff45 44%,#fff 46%,#e889ff45 48%,#9831d7c9)}
+#di-team[data-control=Rooted] .di-members:after,#di-team[data-control=Pulled] .di-members:after,#di-team[data-control=Chilled] .di-members:after{content:"";position:absolute;inset:60% -13% 3%;border:5px solid #fd7bff;border-radius:50%;box-shadow:0 0 7px #540059,inset 0 0 12px #ffcbfd;transform:rotate(-14deg)}

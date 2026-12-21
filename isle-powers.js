@@ -334,7 +334,7 @@ window.IslePowers=(()=>{
    }
  }
  function step(p,r,dt,hit){
-   // The dragon has two complete health bars. Reward surviving between long
+   // The dragon has three complete health bars. Reward surviving between long
    // cooldowns without raising the damage of automatic projectiles.
    const partyFactor=C.factor[r.party.length-1];
    const impact=(m,n,quiet)=>hit(m,n*(m===p.boss?partyFactor:1),quiet===true);
@@ -356,6 +356,7 @@ window.IslePowers=(()=>{
      join(r,id);
      const dec=n=>n-dt<1e-8?0:n-dt;
      r.clocks[id]=dec(r.clocks[id]);r.second[id]=dec(r.second[id]);
+     if(p.control?.type==='Frozen')continue;
      if(!r.second[id]&&id==='asuka'&&!p.machine)castSecond(id,p,r);
      else if(!r.second[id]&&id!=='asuka'&&castSecond(id,p,r)&&id!=='saber')r.second[id]=secondary(id,r.ranks[id][1]);
      if(id==='asuka'&&p.machine)chase(p,r,dt,impact);

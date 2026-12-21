@@ -5,7 +5,7 @@ window.SnowJourney=(()=>{
  const chapters=['Bellbrook','Pinewood','Mirror Lake','Sky Guard'];
  const scenery=['mill','forest','lake','field'];
  const notesAt=[4,8];
- const state={wins:[0,0,0],entry:-1,slots:{},crown:false,taught:0};
+ const state={wins:[0,0,0],entry:-1,slots:{},crown:false,gift:false,taught:0};
  const allCounts=()=>[data.won,...state.wins];
  const lessons=()=>allCounts().slice(0,3);
  const unlocked=()=>parentMode||window.dragonLab||lessons().every(n=>n===8);
@@ -25,7 +25,9 @@ window.SnowJourney=(()=>{
      const ready=unlocked();
      state.taught=(old.taught&7)|((1<<Math.min(3,state.wins[2]))-1);
      if(allowed(old.entry)||old.entry===24&&ready)state.entry=old.entry;
-     state.crown=ready&&!!old.crown;
+     // Old crowns only recorded a dragon win, before Wukong existed.
+     state.gift=ready&&!!old.gift;
+     state.crown=state.gift;
      if(!data.hero&&(state.entry>=0||state.wins.some(Boolean))){
        data.hero='elsa';data.buddies=Team.deal(data.hero);save();
      }
@@ -38,11 +40,11 @@ window.SnowJourney=(()=>{
  function reset(){
    state.wins.fill(0);
    state.slots={};
-   state.crown=false;
+   state.crown=state.gift=false;
    main();
  }
  const active=()=>allowed(state.entry)||state.entry===24&&unlocked();
- const notes=()=>[data.won,...state.wins].flatMap(count=>notesAt.map(mark=>count>=mark));
+ const notes=()=>[data.won,...state.wins].flatMap(count=>notesAt.map(mark=>state.gift||count>=mark));
  function sound(i,el){
    if(!notes()[i])return wrong(el);
    audio.chime([0,1,2,0,2,3,2,0][i]);sparkle(...centerOf(el),9);
@@ -92,7 +94,7 @@ window.SnowJourney=(()=>{
    html+=at('<i></i>'+heading+(open?'':'<span>'+progress+'</span><b>'+done+' / 3</b>')+'<i></i>',329,552,1224,89,'j-bridge');
    for(const n of [3,4]){
      const guard=n===3,title=guard?chapters[3]:'Dragon Isle';
-     const sub=guard?'with '+Team.name(Team.buddy(3)):state.crown?'Dragon defeated!':'Find your friends';
+     const sub=guard?'with '+Team.name(Team.buddy(3)):state.crown?'Song restored!':'Find your friends';
      const label=!open?'Locked':guard?state.wins[2]+' / 8':Dragon.hasSave()?'Continue':state.crown?'Play again':'Play';
      const pic=at(bossArt(n),-14,-11,295,285,'j-boss');
      const status=at('<span>'+icon(open?guard&&state.wins[2]===8?'check':'play':'lock')+'</span>'+label,276,172,277,75,'j-access');
@@ -114,7 +116,7 @@ window.SnowJourney=(()=>{
    nav('dragon');here=state.entry=24;saveAll();
    Dragon.start();
  }
- function victory(){if(unlocked()&&screen==='dragon'){state.crown=true;saveAll()}}
+ function victory(){if(unlocked()&&screen==='dragon'){state.crown=state.gift=true;saveAll()}}
  function battlePrize(){
    return at(bossArt(3),669,316,272,255,'bob j-boss')+at(bossArt(4),966,315,270,255,'bob j-boss');
  }

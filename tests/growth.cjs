@@ -111,10 +111,10 @@ SkillBook.apply({});
 // Use actual phase transitions. Both kinds of arrow hit must leave existing controls intact.
 {
  const dragon=enemy(400,'dragon'),nearby=enemy(420),p={boss:dragon,shots:[],magic:[]};
- const r={maxLife:7250,life:7250,shift:0};
+ const r={party:['elsa']};SkyDragon.start(r);
  const hit=(m,n)=>m===dragon?SkyDragon.strike(p,r,n):m.hp-=n;
  for(let phase=1;phase<=3;phase++){
-   assert.equal(r.reborn?3:r.fury?2:1,phase);
+   assert.equal(r.bar,phase);Object.assign(dragon,{x:400,y:400});
    for(const frozen of [0,.23,2.4]){
      const previous=r.life;dragon.frozen=frozen;nearby.frozen=0;
      for(const target of [dragon,nearby]){
@@ -126,7 +126,7 @@ SkillBook.apply({});
    dragon.frozen=0;
    S.frostContact(S.blizzard(p,dragon,7,15),dragon,.1,()=>{});
    near(dragon.frozen,2.4);
-   if(phase<3){SkyDragon.strike(p,r,1e6);r.shift=0}
+   if(phase<3){SkyDragon.strike(p,r,1e6);SkyDragon.transition(p,r,3)}
  }
 }
 console.log('Levels 1-999, XP, active ward, rage timing, rocket damage, radiation switch, independent self-destruct and all three dragon phases passed');

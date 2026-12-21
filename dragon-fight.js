@@ -4,7 +4,15 @@ window.SkyDragon=(()=>{
  const previous=[725,1175,1740,2190,2625],legacyHealth=previous.map(h=>h*5),health=previous.map(h=>h*10),old=[580,940,1390,1750,2100];
  const sin=Math.sin,cos=Math.cos,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const fraction=(x,n)=>clamp(x/n,0,1);
- const maximum=Math.round(health.at(-1)*1.5);
+ const maximum=health.at(-1)*4;
+ const single=r=>r.myth&&r.seals<4;
+ const scales=r=>!r.myth?[1,2,4]:single(r)?[1+r.seals]:[2,3,4];
+ const capacity=(r,bar)=>r.baseLife*scales(r)[bar-1];
+ function start(r){
+   // A party can recruit more heroes after retreating. Keep the dragon's original scale.
+   r.baseLife ||= health[r.party.length-1];
+   r.bar=1;r.shift=0;r.life=r.maxLife=capacity(r,1);
+ }
  function rebirth(r){
    const was=r.maxLife;
    r.maxLife=Math.round(was*1.5);
@@ -26,39 +34,67 @@ window.SkyDragon=(()=>{
    r.life=Math.ceil(r.life*next/r.maxLife);
    r.maxLife=next;
  }
- const frequency=r=>r.reborn?4.8:r.fury?3.6:2.5;
+ function upgradeSeven(r){
+   // The old first bar covered both I and II. Preserve the fraction of the
+   // current stage and its ordinal, including a save made during a reveal.
+   r.v=8;r.myth=false;r.seals=0;r.cleared=r.crowns>0;r.bar=1;r.shift=0;
+   if(r.maxLife){
+     r.baseLife=r.reborn?Math.round(r.maxLife/1.5):r.maxLife;
+     r.bar=r.reborn?3:r.life<=r.maxLife/2?2:1;
+     const remaining=r.life/r.maxLife*(r.bar===2?2:1);
+     r.maxLife=capacity(r,r.bar);
+     r.life=Math.ceil(remaining*r.maxLife);
+   }
+   delete r.fury;delete r.reborn;
+ }
+ const frequency=r=>r.bar===2?4.8:r.bar===3?3.6:2.5;
  function strike(p,r,n,quiet=false){
    if(r.shift>0||!r.life)return;
+   if(p.boss.guard>0)n*=.5;
    r.life=Math.max(0,r.life-n);if(!quiet)p.boss.flash=.09;
-   const rising=r.fury&&!r.reborn&&r.life===0;
-   if(rising||!r.fury&&r.life<=r.maxLife/2){
-     r.reborn=rising;r.fury=true;r.shift=3;
-     r.life=rising?r.maxLife:Math.floor(r.maxLife/2);
-     if(rising){rebirth(r);r.life=r.maxLife;say('The dragon is back!')}
-     p.pattern=0;p.fire=1.15/frequency(r);p.bad=[];p.warnings=[];p.spawn=2;p.hit=2;
-     p.shots=[];p.call=null;p.chill=0;p.hud='';
-     Object.assign(p.boss,{frozen:0,poison:0,venom:0,root:0,slow:0,iceSlow:0,gravity:null,drift:null});
-     sfx('roar');
+   if(!r.life&&!single(r)&&r.bar<3){
+     r.shift=3;p.call=null;p.cue=0;p.hud='';p.bad=[];p.warnings=[];
+     sfx(r.myth?'summon':'roar');
    }
  }
+ // The first half fades the defeated body and its empty bar. At the
+ // midpoint install exactly one fresh body, then fade it in before combat.
+ function transition(p,r,dt){
+   const was=r.shift;
+   r.shift=Math.max(0,was-dt);
+   if(was>1.5&&r.shift<=1.5){
+     r.bar++;r.life=r.maxLife=capacity(r,r.bar);
+     p.pattern=0;p.fire=r.myth?.45:1.15/frequency(r);p.spawn=2;p.foes=[];p.wardenIn=13;
+     p.shots=[];p.magic=[];p.iceTrail=[];p.dancer=null;p.call=null;p.chill=0;p.hud='';
+     if(p.machine){p.machine.lock=null;p.machine.grab=null}
+     Object.assign(p.boss,{x:1251,y:460,frozen:0,poison:0,venom:0,root:0,slow:0,iceSlow:0,
+       gravity:null,drift:null,flash:0,guard:0,form:null,channel:null,pose:0,action:null,lift:0});
+     if(!r.myth)say('The dragon is back!');
+     sfx(r.bar===2&&!r.myth?'freeze':'cast');
+   }
+   if(!r.shift)p.hit=1.4;
+   return was>1.5&&r.shift<=1.5||!r.shift;
+ }
+ const opacity=r=>!r.shift?1:r.shift>1.5?fraction(r.shift-1.65,1.35):fraction(1.45-r.shift,1.3);
  function queue(p,r){
    const b=p.boss;
-   const moves=r.reborn?['nova','cross','dive','meteor','sweep','summon','fan','lanes']:
-     r.fury?['fan','meteor','sweep','dive','summon','cross']:['fan','meteor','beam','lanes'];
+   const ice=r.bar===2,advanced=r.bar>1;
+   const moves=ice?['nova','cross','dive','meteor','sweep','summon','fan','lanes']:
+     advanced?['fan','meteor','sweep','dive','summon','cross']:['fan','meteor','beam','lanes'];
    const kind=moves[p.pattern++%moves.length];
    const origin={x:b.x-136,y:b.y+38},a=Math.atan2(p.y-origin.y,p.x-origin.x);
    const add=(time,x=p.x,y=p.y,extra={})=>p.warnings.push({x,y,origin,a,kind,time,max:time,r:132,...extra});
    if(kind==='cross'||kind==='lanes'){
      add(1.57,p.x,p.y,{r:54});
-     if(p.pattern===4&&!r.fury)say('Look out for the red lines!');
+     if(p.pattern===4&&!advanced)say('Look out for the red lines!');
    }else if(kind==='nova'){
      for(let i=0;i<3;i++)add(1.08+i*.48,p.x,p.y,{rays:14,a:a+i*.16});
    }else if(kind==='fan'){
-     add(.95,p.x,p.y,{rays:r.fury?7:5});
-     if(r.fury)add(1.51,p.x,p.y,{rays:6});
+     add(.95,p.x,p.y,{rays:advanced?7:5});
+     if(advanced)add(1.51,p.x,p.y,{rays:6});
    }else if(kind==='meteor'){
      add(1.62);
-     if(r.fury){
+     if(advanced){
        const sign=p.x<800?1:-1;
        for(let i=1;i<=2;i++)add(1.62+.34*i,p.x+sign*i*257,clamp(p.y+((i===1)?109:-89),237,758));
      }
@@ -66,11 +102,11 @@ window.SkyDragon=(()=>{
      for(const x of [172,1428])add(1.52,x,p.y>480?266:710,{r:98});
    }else if(kind==='dive')add(1.65,p.x,p.y,{start:{x:b.x,y:b.y},r:164});
    else add(kind==='sweep'?1.38:1.68);
-   p.fire=(r.reborn?1.96:r.fury?2.2:2.75)+(r.party.length<3?(r.fury ? .48 : .6):0);
+   p.fire=(ice?1.96:advanced?2.2:2.75)+(r.party.length<3?(advanced ? .48 : .6):0);
    if(kind==='sweep'||kind==='dive'||kind==='nova')p.fire=Math.max(p.fire,kind==='sweep'?3.22:2.81);
    // Increase the cadence of new patterns, preserving each wind-up.
    p.fire/=frequency(r);
-   if(p.pattern===2)say('Watch out for fire!');
+   if(p.pattern===2&&!ice)say('Watch out for fire!');
  }
  // Identical center lines for warnings and collision checks.
  const lanes=w=>w.kind==='cross'?[w.y]:[w.y-257,w.y,w.y+257];
@@ -109,7 +145,7 @@ window.SkyDragon=(()=>{
      if(w.kind==='lanes'||w.kind==='cross'){
        if(lanes(w).some(y=>Math.abs(p.y-y)<w.r+12)||w.kind==='cross'&&Math.abs(p.x-w.x)<w.r+12)hurt();
      }else if(w.kind==='fan'||w.kind==='nova'){
-       for(let i=0;i<w.rays;i++)fireball(w.origin,ray(w,i),r.reborn?284:r.fury?252:217,w.kind==='nova'?23:29);
+       for(let i=0;i<w.rays;i++)fireball(w.origin,ray(w,i),r.bar===2?284:r.bar===3?252:217,w.kind==='nova'?23:29);
      }else if(w.kind==='summon'){
        spawn(w);
      }else if(w.kind==='meteor'||w.kind==='dive'){
@@ -151,35 +187,35 @@ window.SkyDragon=(()=>{
      }else if(w.kind==='fan'||w.kind==='nova'){
        if(!fire){
          for(let i=0;i<w.rays;i++)stroke(w.origin.x,w.origin.y,polar(w.origin,ray(w,i),231),7,'#ffeb92');
-         sprite('fire',w.origin.x,w.origin.y,99);
+         sprite(r.bar===2?'frost':'fire',w.origin.x,w.origin.y,99);
        }
      }else if(w.time>-.54){
        if(w.kind==='dive')stroke(w.start.x,w.start.y,w,70,'#fe375352');
        circle(w.x,w.y,w.r,fire?'#ff7a2ccc':w.kind==='summon'?'#9d49c992':'#fe37536a','#fff68c',6);
        circle(w.x,w.y,fraction(w.max-w.time,w.max)*w.r,null,'#912e59',6);
-       sprite(w.kind==='summon'?'guard':w.kind==='dive'?(r.reborn?'rebirth':'fury'):'fire',w.x,w.y,fire?149:91);
+       sprite(w.kind==='summon'?'guard':w.kind==='dive'?(r.bar===2?'rebirth':'fury'):r.bar===2?'frost':'fire',w.x,w.y,fire?149:91);
      }
    }
  }
  function draw(p,r,{circle,sprite,stroke,shadow,polar}){
    const c=p.ctx,b=p.boss,soft=data.reduced;
-   const base=r.reborn?496:r.fury?468:444,turn=r.shift>0?sin(r.shift*Math.PI/3):0;
+   const ice=r.bar===2,base=ice?496:r.bar===3?468:444,turn=r.shift>0?sin(r.shift*Math.PI/3):0;
    const y=b.y-32-turn*(soft?0:121),x=b.x;
    shadow(b,429,162);
    if(b.flash>0)circle(x,y,168,'#fff6b583');
-   if(r.fury){
+   if(r.bar>1){
      const aura=c.createRadialGradient(x,y,93,x,y,322);
-     aura.addColorStop(0,'#fff994e0');aura.addColorStop(.64,r.reborn?'#9616ffdf':'#ff432998');aura.addColorStop(1,'#ff6d2d00');
+     aura.addColorStop(0,ice?'#bdffffe0':'#fff994e0');aura.addColorStop(.64,ice?'#4987ffdf':'#ff432998');aura.addColorStop(1,'#ff6d2d00');
      circle(x,y,322,aura);
-     if(r.reborn){
+     if(ice){
        circle(x,y,224,null,'#ffe9a3',4);
        for(let i=0;i<7;i++){
          const a=i*Math.PI*2/7+(soft?0:p.flight*.75);
-         sprite('fire',x+224*cos(a),y+224*sin(a),52,a+Math.PI/2);
+         sprite('frost',x+224*cos(a),y+224*sin(a),52,a+Math.PI/2);
        }
      }
    }
-   if(r.reborn){
+   if(ice){
      c.save();c.translate(x,y);c.rotate(soft?0:p.flight*.29);
      for(let i=0;i<12;i++){
        c.rotate(Math.PI/6);
@@ -188,15 +224,15 @@ window.SkyDragon=(()=>{
      }
      c.restore();
    }
-   sprite(r.reborn?'rebirth':r.fury?'fury':'dragon',x,y,base);
-   if(r.fury){
+   sprite(ice?'rebirth':r.bar===3?'fury':'dragon',x,y,base);
+   if(r.bar>1){
      const n=soft?4:15;
      for(let i=0;i<n;i++){
        const a=i*2.4+(soft?0:p.flight*.43),d=203+turn*(42+i*8)+22*sin(a*4);
-       sprite(r.reborn?'sparkle':'fire',x+d*cos(a),y+d*sin(a),i%3?16:26,a);
+       sprite(ice?'sparkle':'fire',x+d*cos(a),y+d*sin(a),i%3?16:26,a);
      }
    }
    if(p.chill>0){circle(x,y,183,'#72deff33','#dbffff',6);sprite('frost',x-127,y-117,72)}
  }
- return {health,maximum,rebirth,upgrade,upgradeSix,frequency,strike,tick,draw,warnings};
+ return {health,maximum,rebirth,upgrade,upgradeSix,upgradeSeven,start,single,capacity,frequency,strike,transition,opacity,tick,draw,warnings};
 })();

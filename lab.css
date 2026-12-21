@@ -40,7 +40,8 @@
 #lab aside label{border-top:2px solid #ffffff25;margin:0 24px;padding:21px 0 0;gap:13px;justify-content:center;cursor:pointer}
 #lab h3{font-size:27px;color:#e8faff}
 #lab footer p{font-size:20px;color:#b9c1e1;margin-top:9px}
-#lab footer button{font-size:27px;padding:19px 25px}
+#lab footer button{font-size:25px;padding:19px 17px;white-space:nowrap}
+#lab footer>div:first-child{max-width:565px}
 #lab button.field,#lab button.apply{background:#86e7cf;color:#10364a}
 #lab button.boss{background:linear-gradient(#ffefac,#ffc868);color:#522743}
 #lab footer button:hover{filter:brightness(1.13)}

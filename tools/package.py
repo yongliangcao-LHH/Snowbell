@@ -30,7 +30,10 @@ def collect():
     for subdir, pattern in [('art','*.png'), ('art','*.svg'), ('voice','*.wav'), ('music','*.mp3')]:
         names.update(f'{subdir}/{file.name}' for file in (ROOT / subdir).glob(pattern)
                      if file.name not in LEGACY)
-    for role in ('ana','elsa','saber','asuka','lan','dragon'):
+    for file in ('mountain.png','court.png','guardians.png','spirits.png','sage-poses.png',
+                 'throne.png','sage.jpg','gift.png','ritual.mp4','stone.png','altar.png','shrine.png'):
+        names.add('art/myth/'+file)
+    for role in ('ana','elsa','saber','asuka','lan','dragon','wukong'):
         names.add(f'music/{role}.mp3')
     for name in sorted(names):
         path = (ROOT / name).resolve()

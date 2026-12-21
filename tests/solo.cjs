@@ -76,17 +76,17 @@ let source=read('dragon')
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
    run=fresh(order);run.party=order.slice(0,size);
    for(const id of run.party)run.ranks[id]=[rank,rank];
-   run.level=levelOf(run);run.life=run.maxLife=SkyDragon.health[size-1];
+   run.level=levelOf(run);SkyDragon.start(run);
    run.battle=true;setup();
    let p=scene;const dt=1/45;let elapsed=0,retries=0,casts=0;
-   while(elapsed<1300&&run.life>0){
+   while(elapsed<3600&&(run.life>0||run.shift>0)){
      if(run.hp<=0){
        run.arena={fallout:BattleSkills.fallout(p),x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
         elites:p.foes.filter(m=>m.elite).map(WildHunt.record),gems:p.gems,wardenIn:p.wardenIn};
        run.hp=MAX;run.shield=1;run.help=Math.min(2,run.help+1);retries++;setup();p=scene;
      }
      elapsed+=dt;
-     if(run.shift>0){run.shift=Math.max(0,run.shift-dt);if(!run.shift)p.hit=1.4;continue}
+     if(run.shift>0){SkyDragon.transition(p,run,dt);continue}
      run.elapsed+=dt;p.t+=dt;p.hit-=dt;p.flash-=dt;p.sound-=dt;p.cue-=dt;
      approach(p,point(312+179*Math.cos(p.t*1.37),500+248*Math.sin(p.t*1.37)),391*dt);
      formation(dt);enemyStep(dt);attack(dt);collect(dt);
@@ -94,7 +94,7 @@ let source=read('dragon')
        act('d-ult-'+order[0]);p.mode='active';casts++;
      }
    }
-   return {t:Math.round(elapsed),retries,casts,hp:run.hp,life:Math.ceil(run.life),fury:run.fury,reborn:run.reborn};
+   return {t:Math.round(elapsed),retries,casts,hp:run.hp,life:Math.ceil(run.life),bar:run.bar};
  }};`);
 vm.runInContext(source,context);
 for(const zone of ['field','palace','dragon']){
@@ -119,13 +119,13 @@ for(const rank of [0,2]){
  for(const id of names){
    const trials=Array.from({length:3},(_,i)=>context.Dragon.play([id,...names.filter(n=>n!==id)],1,i+1,rank));
    console.log(id,rank,'time, retries, casts',trials.map(v=>[v.t,v.retries,v.casts].join('/')).join(' '));
-   for(const v of trials)assert.ok(!v.life&&v.fury&&v.reborn&&v.casts>0,id+' needs review');
+   for(const v of trials)assert.ok(!v.life&&v.bar===3&&v.casts>0,id+' needs review');
  }
 }
 for(const size of [2,3,5]){
  for(const rank of [1,4]){
    const trials=['elsa','asuka','ana'].map(id=>context.Dragon.play([id,...names.filter(k=>k!==id)],size,2,rank));
-   for(const v of trials)assert.ok(!v.life&&v.fury&&v.reborn&&v.casts>0);
+   for(const v of trials)assert.ok(!v.life&&v.bar===3&&v.casts>0);
    console.log(size+' heroes, rank '+rank,trials.map(v=>[v.t,v.retries,v.casts].join('/')).join(' '));
  }
 }

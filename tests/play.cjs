@@ -14,8 +14,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const has=k=>E('!!keyEl('+JSON.stringify(k)+')');
  const check=async expr=>assert.ok(await E('Boolean('+expr+')'),expr);
  const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
- await open();await check('document.title.includes("v1.11.0")&&screen==="home"');
- await pic('home');await tap('settings');await check('modal.innerText.includes("v1.11.0")');await tap('resume');
+ await open();await check('document.title.includes("v1.12.0")&&screen==="home"');
+ await pic('home');await tap('settings');await check('modal.innerText.includes("v1.12.0")');await tap('resume');
  await tap('friends');
  for(const id of ['elsa','ana','saber','lan','asuka']){
    await tap('f-'+id);await tap('f-voice');await delay(240);
@@ -83,7 +83,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await parent();await tap('d-begin');
  };
  await setSave({x:2304,y:1790,phase:'play',gems:[{x:1940,y:1325,t:0}]});
- await check('readRun().v===7&&readRun().x===3456&&readRun().gems[0].x>1940');
+ await check('readRun().v===8&&readRun().x===3456&&readRun().gems[0].x>1940');
  await advance(40);await pic('team');
  await tap('d-pause');const time=await E('readRun().explored');await advance(80);
  await check('document.querySelectorAll(".di-line").length===6&&document.querySelector(".di-list").innerText.includes("Self-Destruct")');
@@ -155,23 +155,31 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  }
  await setSave({phase:'play',battle:true,life:1060,maxLife:2100});
  await tap('d-ult-elsa');await skip();await advance(7);
- await check('readRun().fury&&readRun().shift>0&&readRun().life===13125');
- await pic('phase-2');await advance(55);await check('!document.querySelector(".di-phase")');
- await advance(77);await pic('fury');
- await check('readRun().fury&&readRun().life<=13125');
+ await check('readRun().bar===1&&!readRun().shift&&readRun().life<13125');
+ const first={v:8,bar:1,baseLife:26250,myth:false,seals:0,cleared:false,phase:'play',battle:true,life:1,maxLife:26250,x:3456,y:955.5,charge:120};
+ await setSave(first);await tap('d-ult-elsa');await skip();await advance(7);
+ await check('readRun().bar===1&&readRun().shift>1.5&&!readRun().life&&!readRun().crowns');
+ await advance(18);await pic('phase-2');
+ await check('readRun().bar===2&&readRun().life===52500');
+ await advance(55);await check('!document.querySelector(".di-phase")');
+ await pic('ice-dragon');
  await setSave({phase:'play',party:['elsa'],battle:true,life:1,maxLife:580});
  await tap('d-ult-elsa');await skip();
- await check('readRun().reborn&&readRun().life===10875&&readRun().shift===3&&readRun().crowns===0');
+ await check('readRun().bar===2&&!readRun().life&&readRun().shift===3&&readRun().crowns===0');
  await advance(20);await pic('phase-3');await tap('d-pause');
  const shift=await E('readRun().shift');
  await tap('map');await parent();await tap('d-begin');
- await check('readRun().reborn&&readRun().life===10875&&readRun().shift==='+shift);
- await advance(58);await pic('rebirth');
+ await check('readRun().bar===2&&!readRun().life&&readRun().shift==='+shift);
+ await advance(58);await pic('fury');
+ await check('readRun().bar===3&&readRun().maxLife===29000&&readRun().life>0');
  console.log('Dragon Isle: v2/v3 saves, wardens, team cooldown, 5 ultimates, three phases OK');
  const last={v:4,x:3456,y:955.5,phase:'play',battle:true,life:1,maxLife:3625,reborn:true,charge:25};
  await setSave({...last,party:['elsa']});
  await tap('d-ult-elsa');await skip();
- await check('readRun().crowns===1&&!readRun().battle&&readWorld().crown');
+ await check('!readRun().crowns&&readRun().battle&&!readRun().life&&!readWorld().crown');
+ await advance(1,1);await advance(19,100);await check('!document.querySelector(".snow-summon")');
+ await advance(1,100);
+ await check('readRun().cleared&&!readRun().battle&&!readWorld().crown');
  const ids=[];
  for(let j=0;j<5;j++){
     await advance(1,5);
@@ -182,16 +190,13 @@ run(async({open,evaluate:E,call,delay,shot})=>{
     await advance(4,850);
  }
  assert.deepEqual(ids,['asuka','ana','saber','lan','elsa']);
- await delay(1770);assert.ok(await has('d-replay'));
- await pic('victory');await tap('d-replay');await advance(2,750);
- await E('document.querySelector(".su-skip").click()');
- await check('readRun().crowns===1&&readRun().party.length===1&&!!keyEl("d-explore")&&!game.inert');
- await tap('d-explore');await advance(4);await check('!!document.querySelector("#di-mini")');
+ await delay(1770);assert.ok(await has('d-next'));assert.ok(!await has('d-replay'));
+ await pic('portals');await tap('d-exit');await advance(4);await check('!!document.querySelector("#di-mini")');
  for(const hero of ['asuka','saber','lan','ana']){
    await E('SnowJourney.worlds();data.hero='+JSON.stringify(hero)+';data.buddies=Team.deal(data.hero);save()');
    const order=[hero,...['elsa','asuka','saber','lan','ana'].filter(id=>id!==hero)];
    await setSave({...last,order,party:[hero]});
-   await tap('d-ult-'+hero);await skip();
+   await tap('d-ult-'+hero);await skip();await advance(30);
    const seen=[];
    for(let i=0;i<5;i++){
      await advance(1,3);
@@ -200,7 +205,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    }
    assert.equal(new Set(seen).size,5);assert.equal(seen[4],hero);
    await E('document.querySelector(".su-skip").click()');
-   await check('readRun().crowns===1&&!!keyEl("d-replay")');
+   await check('!readRun().crowns&&!!keyEl("d-next")');
  }
  await E("SnowJourney.worlds();data.hero='asuka';data.buddies=Team.deal('asuka');save();SnowJourney.load(16,true);step(116)");
  await advance(13);await tap('td-spell1');await advance(13);
@@ -217,5 +222,5 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await check('!'+machine+'&&readWorld().slots[16].cool[1]>0');
  console.log('Unit-02: pursuit, meals, saved position, pause, warning and explosion OK');
  await open();await check('!parentMode&&Team.leader()==="asuka"&&!SnowJourney.unlocked()');
- console.log('Finale: solo win, all 5 full scenes, hero last, replay, skip, explore and separate saves OK');
+ console.log('Dragon finale, two-second hold, all 5 scenes, hero last, gates, skip, explore and separate saves OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

@@ -76,23 +76,23 @@ run(async({open,call,evaluate:E,delay})=>{
  console.log('Touch: migrated palace, guardian, invite, two upgrades, 8 stars and one potion OK');
 
  // The final cast kills an elite and the dragon on the same frame. One older
- // potion is already on the ground. Neither skip nor replay can double the loot.
+ // potion is already on the ground. Neither skip nor reopening can double the loot.
  await size(2);
  await load({phase:'play',battle:true,reborn:true,life:1,maxLife:3625,x:3456,y:955.5,
    arena:{gems:[{x:391,y:505,t:37,potion:true}],
      elites:[{x:1100,y:480,type:'hawk',hp:55,max:70,fire:2}]}});
- await tap('d-ult-elsa');await skip();await skip();
+ await tap('d-ult-elsa');await skip();await step(41);await skip();
  const victory=await E('readIsle()');
- assert.equal(victory.crowns,1);assert.equal(victory.wardens,1);
+ assert.equal(victory.crowns,0);assert.ok(victory.cleared);assert.equal(victory.wardens,1);
  assert.deepEqual(victory.gems.filter(g=>g.potion).map(g=>g.t).sort((a,b)=>a-b),[0,37]);
- await tap('d-replay');await skip();
+ await parent();await tap('d-begin');
  assert.deepEqual(await E('readIsle()'),victory);
- await tap('d-explore');await step(14);await tap('d-pause');
+ await tap('d-exit');await step(14);await tap('d-pause');
  const exit=await E('readIsle()');
  assert.equal(exit.gems.length,0);assert.ok(exit.charge>=10&&exit.charge<11);
  await tap('map');await parent();await tap('d-begin');await step(6);await tap('d-pause');
  const reload=await E('readIsle()');
- assert.equal(reload.crowns,1);assert.equal(reload.gems.length,0);
+ assert.equal(reload.crowns,0);assert.ok(reload.cleared);assert.equal(reload.gems.length,0);
  assert.ok(Math.abs(reload.charge-exit.charge-.25)<1e-6);
- console.log('Touch at 200%: two potions returned, replay, pickup once, save and reload OK');
+ console.log('Touch at 200%: two potions returned, reopening, pickup once, save and reload OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

@@ -141,8 +141,9 @@ window.IsleArt=(()=>{
    c.scale(1,1/.48);
    sprite('sparkle',0,-12,d*(1.21-u*.7));
  }
- function grasp(v,tools){
-   const {sprite,circle,stroke}=tools,g=v.grab;
+ function grasp(v,tools,p){
+   const {circle,stroke}=tools,g=v.grab;
+   const sprite=(kind,x,y,w,a)=>p.myth&&kind!=='sparkle'?MythArt.spirit(p.ctx,kind,x,y,w,false):tools.sprite(kind,x,y,w,a);
    const u=Math.min(1,g.t/(g.life||.72)),s=v.side,r=Math.min(1,u/.77);
    const mouth={x:v.x+21*s,y:v.y-99};
    const x=g.x+(mouth.x-g.x)*r,y=g.y+(mouth.y-g.y)*r-52*sin(Math.PI*r);
@@ -620,7 +621,7 @@ window.IsleArt=(()=>{
      if(e.t<0||e.kind==='spikes'||e.kind==='residue')continue;
      const u=e.t/e.life;
      c.save();c.translate(e.x,e.y);
-     c.globalAlpha=Math.min(1,(1-u)*5)*(soft ? .60 : 1);
+     c.globalAlpha=Math.min(1,(1-u)*5)*(soft ? .60 : 1)*(p.boss?.channel ? .42 : 1);
      if(e.kind==='ripple')ripple(c,e,u,soft,tools);
      else if(e.kind==='goldHit'){
        circle(0,0,38+70*u,null,'#fff795',10*(1-u)+1);sprite('sparkle',0,0,127*(1-u));
@@ -733,7 +734,7 @@ window.IsleArt=(()=>{
       }
       const wobble=soft?0:sin(t*(alert?31:14));
       sprite('unit',x+(alert?5*wobble:0),y-65-landing-Math.abs(wobble)*12,191,wobble*.09,side>0);
-      if(v.grab)grasp(v,tools);
+      if(v.grab)grasp(v,tools,p);
       if(alert)circle(x,y-64,92,'#ff21214e','#fff7a6',3);
    }
    c.restore();

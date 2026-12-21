@@ -158,8 +158,8 @@ for(let tier=0;tier<=4;tier++){
  const mean=(frames.at(-1)-frames[0])/120/(frames.length-1);
  close((1.2+2.8/(1+.08*Math.max(0,tier-1)))/mean,[2.6,2.6,3.2,3.75,4.8][tier],.04);
 }
-for(const [phase,freq] of [2.5,3.6,4.8].entries()){
- const r={party:Array(5),fury:phase>0,reborn:phase===2};
+for(const [phase,freq] of [2.5,4.8,3.6].entries()){
+ const r={party:Array(5),bar:phase+1};
  const p={x:740,y:460,boss:{x:1300,y:510,flash:0},flight:0,fire:0,warnings:[],pattern:0};
  const intervals=[],api={spawn(){},hurt(){},fireball(){},ring(){}};
  let old=-1;
@@ -171,7 +171,7 @@ for(const [phase,freq] of [2.5,3.6,4.8].entries()){
      old=f;
    }
  }
- close(intervals[0],[2.75,2.2,2.81][phase]/freq,.012);
+ close(intervals[0],[2.75,2.81,2.2][phase]/freq,.012);
  assert.ok(intervals.length>=6);
 }
 console.log('XP, 8 ranks, exact shield return, ice percentages at 3 frame rates, screen edges and measured boss cadences passed');

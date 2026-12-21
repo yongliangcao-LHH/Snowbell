@@ -30,8 +30,10 @@ run(async({open,call,evaluate:E,delay,shot})=>{
    await parent();await E('press("d-begin")');
  };
  const check=async s=>assert.ok(await E('Boolean('+s+')'),s);
+ await load('elsa',[2,2],{phase:'gate',x:3456,y:955.5,crowns:1});
+ await check('state().cleared&&state().phase==="portals"&&keyEl("d-next")&&keyEl("d-exit")');
  await load('saber',[10,6],{v:6,stars:296,phase:'choice',draft:'saber'});
- await check('state().v===7&&state().level===18&&state().bonus.saber===3&&!keyEl("d-pick0")&&!keyEl("d-pick1")');
+ await check('state().v===8&&state().level===18&&state().bonus.saber===3&&!keyEl("d-pick0")&&!keyEl("d-pick1")');
  await check('document.querySelector(".di-promotion").textContent.includes("Sun Shield · Lv. 8 MAX")');
  await pic('cap');
  await E('frame(47)');
@@ -135,9 +137,9 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.equal(await E('state().hp'),away);
  console.log('Isle detonation, fractional hearts, ground exposure after reload, moving out of the area passed');
  await load('elsa',[0,0],{v:6,battle:true,maxLife:5438,life:2719,reborn:true,x:3456,y:955.5});
- await check('state().maxLife===10875&&state().life===5438&&state().reborn');
+ await check('state().maxLife===29000&&state().life===14502&&state().bar===3');
  await E('press("d-pause");press("map")');await parent();await E('press("d-begin")');
- await check('state().maxLife===10875&&state().life===5438');
+ await check('state().maxLife===29000&&state().life===14502');
  await E(`SnowJourney.worlds();data.hero='saber';data.buddies=Team.deal(data.hero);save();SnowJourney.load(23,true);
    Guard.stop();Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,shield:true,powers:{hero:'saber',ward:{absorbed:50}},
      towers:Array(6).fill(null),live:{spawn:39,timer:2,clouds:[{index:-1,hp:310,travel:1800}],strike:.4,broken:true}});

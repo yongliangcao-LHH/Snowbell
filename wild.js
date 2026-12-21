@@ -59,7 +59,7 @@ window.WildHunt=(()=>{
  }
  function populate(p,r,dt){
    if(p.room)return;
-   const dragon=!!p.boss,phase=r.reborn?2:r.fury?1:0;
+   const dragon=!!p.boss,phase=r.bar===2?2:r.bar===3?1:0;
    p.wardenIn=Math.max(0,p.wardenIn-dt);
    const cap=dragon?[1,2,3][phase]:Math.min(3,2+Math.floor(r.elapsed/180));
    if(p.wardenIn>0||p.foes.filter(m=>m.elite).length>=cap)return;

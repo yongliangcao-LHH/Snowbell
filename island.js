@@ -11,6 +11,12 @@ window.SnowIsland=(()=>{
    {x:668,y:557},{x:3940,y:533},{x:642,y:2490},{x:3909,y:2505},
    {x:2304,y:637}
  ].map(project);
+ // The four stone rings on the mountain painting, clockwise from the northeast.
+ const shrines=[[1211,226],[1195,830],[355,833],[331,227],[768,512]]
+   .map(([x,y])=>({x:x*width/1536,y:y*height/1024}));
+ const sites=r=>r.myth?shrines:places;
+ const lords=['Hundred Eyes','Lotus Vision','Venom Lord','Lingji','Sun Wukong'];
+ const objective=r=>r.seals===4?'Return to the altar':(r.seals+1)+' / 4  ·  '+lords[r.seals];
  // Rescale the overworld only. A saved arena is always in screen coordinates.
  function migrate(p){
    const resize=p.v===3?g=>({x:g.x*width/5644,y:g.y*height/3762}):project;
@@ -22,9 +28,12 @@ window.SnowIsland=(()=>{
  }
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const inside=(x,y)=>({x:clamp(x,box.left,box.right),y:clamp(y,box.top,box.bottom)});
- const near=(p,i,extra=0)=>!!places[i]&&Math.hypot(p.x-places[i].x,p.y-places[i].y)<=(i===gate?203:164)+extra;
- const name=(r,i)=>i===gate?'Castle':Palace.name(r.order[i+1]);
- const available=(r,i)=>i===gate||!!places[i]&&!r.party.includes(r.order[i+1]);
+ function near(p,i,extra=0){
+   const q=sites(p)[i];
+   return !!q&&Math.hypot(p.x-q.x,p.y-q.y)<=(i===gate?203:164)+extra;
+ }
+ const name=(r,i)=>r.myth?(i===gate?'Altar':lords[i]):i===gate?'Castle':Palace.name(r.order[i+1]);
+ const available=(r,i)=>r.myth?i===r.seals:i===gate||!!places[i]&&!r.party.includes(r.order[i+1]);
  const castle='<img draggable="false" alt="" src="art/castle.png">';
  const mapW=348,mapH=232;
  const edge=[];
@@ -60,7 +69,27 @@ window.SnowIsland=(()=>{
    const land=$('#di-land'),markers=$('#di-markers'),mini=$('#di-mini');
    land.style.width=width+'px';land.style.height=height+'px';
    let spots='',pins='',targets='';
-   for(const [i,v] of places.entries()){
+   if(r.myth){
+     land.className='bm-land';mini.className='bm-mini';
+     let buildings='';
+     for(const [i,v] of shrines.entries()){
+       const done=i<r.seals,active=available(r,i),label=name(r,i);
+       const key='d-guide'+i,title=i===4?'Altar':(i+1)+' · '+label;
+       const num=done?'✓':i===4?'✦':String(i+1);
+       const status=active?' active':done?' done':' locked';
+       const seal='<span class="bm-seal">'+num+'</span>';
+       const art=i===4||done?'':at('',-158,-298,316,316,'bm-guardian bm-g'+i);
+       buildings+=i===4?at('',v.x-687,v.y-509,1374,1019,'bm-altar'):
+         at('',v.x-630,v.y-625,1260,840,'bm-arch');
+       spots+=at('<i></i>'+art+txt((done?'✓  ':active?'':'◆  ')+title,-184,50,368,59,32,'bm-caption'),v.x,v.y,0,0,'bm-shrine'+status);
+       targets+=btn(key,title,seal,v.x/width*mapW-27,v.y/height*mapH-27,54,54,'bm-icon'+status);
+       if(active)pins+=btn(key,title,'<span class="di-arrow"></span>'+seal,0,0,94,94,'di-pin bm-icon active');
+     }
+     // Native-size local relief stays sharp while the outer landscape and
+     // minimap share the continuous painting and the same world coordinates.
+     land.innerHTML='<img class="di-terrain" draggable="false" alt="" src="art/myth/mountain.png">'+
+       '<div class="bm-paving"></div>'+buildings+'<div id="di-towns"></div>';
+   }else for(const [i,v] of places.entries()){
       if(!available(r,i))continue;
       const art=i===gate?castle:Team.face(r.order[i+1]);
       const tag=name(r,i),sealed=i!==gate&&!r.rescued.includes(r.order[i+1]);
@@ -84,7 +113,8 @@ window.SnowIsland=(()=>{
  function update(p,r,dt){
    const cam=p.cam,ui=p.chart;
    // Raise the camera near the gate to keep the top of the castle below the HUD.
-   const gateDistance=Math.hypot(p.x-places[gate].x,p.y-places[gate].y);
+   const gateDistance=r.myth?Math.min(...shrines.map(q=>Math.hypot(p.x-q.x,p.y-q.y))):
+     Math.hypot(p.x-places[gate].x,p.y-places[gate].y);
    const lift=242*clamp((840-gateDistance)/605,0,1);
    const goalX=clamp(p.x-800,0,width-1600),goalY=clamp(p.y-524-lift,0,height-1000);
    const speed=dt&&!data.reduced?1-Math.exp(-8*dt):1;
@@ -101,10 +131,10 @@ window.SnowIsland=(()=>{
    place(ui.here,p.x*mapW/width-11,p.y*mapH/height-11);
    const taken=[];
    ui.pins.forEach((el,j)=>{
-      const i=Number(el.dataset.k.slice(-1)),dest=places[i];
-      ui.towns[j].style.visibility=near(p,i,75)?'hidden':'visible';
+      const i=Number(el.dataset.k.slice(-1)),dest=sites(r)[i];
+      if(!r.myth)ui.towns[j].style.visibility=near(p,i,75)?'hidden':'visible';
       el.classList.toggle('di-follow',p.nav===i);
-      ui.mini[j].classList.toggle('di-follow',p.nav===i);
+      ui.mini[r.myth?i:j].classList.toggle('di-follow',p.nav===i);
       const x=dest.x-cam.x,y=dest.y-cam.y;
       const visible=x>105&&x<1495&&y>50&&y<825&&!(x<414&&y>628);
       el.hidden=visible;
@@ -129,5 +159,5 @@ window.SnowIsland=(()=>{
       el.firstElementChild.style.transform='rotate('+Math.atan2(dest.y-p.y,dest.x-p.x)+'rad)';
    });
  }
- return {width,height,box,spawn,gate,places,migrate,inside,near,name,available,mount,update};
+ return {width,height,box,spawn,gate,places,shrines,sites,lords,objective,migrate,inside,near,name,available,mount,update};
 })();

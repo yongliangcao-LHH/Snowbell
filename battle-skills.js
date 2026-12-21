@@ -20,7 +20,8 @@ window.BattleSkills=(()=>{
  const rank=a=>Math.min(MAX_RANK,Math.max(0,a));
  const TALENT_MAX=15;
  const progress=lv=>Math.max(0,Math.min(1,(lv-1)/(TALENT_MAX-1)));
- const resist=m=>m.kind==='dragon'?C.resist/100:m.elite?Math.min(.6,Math.max(.2,m.resist??.2)):0;
+ const resist=m=>m.kind==='wukong'?Math.max(.9,(1+C.resist/100)/2):
+   m.kind==='dragon'?C.resist/100:m.elite?Math.min(.6,Math.max(.2,m.resist??.2)):0;
  const control=(m,key,seconds)=>{m[key]=Math.max(m[key]||0,seconds*(1-resist(m)))};
  const count=(id,a)=>V[id].count[rank(a)];
  const bounces=a=>L.hops[rank(a)];
@@ -47,7 +48,7 @@ window.BattleSkills=(()=>{
  // Refresh one timer regardless of how many petals cross the same target.
  function poison(m,lv){
    if(m.hp<=0)return;
-   m.poison=N.poison;m.venom=poisonRate(lv);
+   m.poison=N.poison*(m.kind==='wukong'?1-resist(m):1);m.venom=poisonRate(lv);
  }
  function tickPoison(m,dt,hit,dragonHP){
    if(!(m.poison>0)||dt<=0||m.hp<=0)return;
@@ -62,8 +63,10 @@ window.BattleSkills=(()=>{
  }
  function restoreAilments(m,saved){
    const time=(t,cap)=>Number.isFinite(t)?Math.max(0,Math.min(cap,t)):0;
-   m.frozen=time(saved?.frozen,180);
-   m.poison=Number.isFinite(saved?.venom)?time(saved.poison,N.poison):0;
+   const sage=m.kind==='wukong',scale=sage?1-resist(m):1;
+   const limit=sage?Math.max(Math.max(...E.duration)*E.chill/100,...E.spikes)*scale:180;
+   m.frozen=time(saved?.frozen,limit);
+   m.poison=Number.isFinite(saved?.venom)?time(saved.poison,N.poison*scale):0;
    m.venom=m.poison?Math.max(0,Math.min(1e6,saved.venom)):0;
  }
  // The healing petals reach enemies next to the protected hero or crystal.
@@ -322,8 +325,10 @@ window.BattleSkills=(()=>{
      }
      const direct=b.to;
      if(b.kind==='rose')touch(b,direct);
-     if(b.kind==='lance')freezeArrow(direct,b.rank);
-     hit(direct,b.damage,b.kind,b);
+     if(b.kind!=='lance'||direct.kind!=='wukong'){
+       if(b.kind==='lance')freezeArrow(direct,b.rank);
+       hit(direct,b.damage,b.kind,b);
+     }
      const radius=b.kind==='rocket'?(b.reach??rocketRadius(b.rank||0,b.rage)):b.kind==='lance'?E.radius[rank(b.rank||0)]:0;
      if(!radius)continue;
      // The switch is captured at launch. Older saved rage missiles always left a pool.
@@ -332,6 +337,7 @@ window.BattleSkills=(()=>{
      if(!b.rage||!p.magic.some(e=>e.kind==='burst'&&e.rage&&e.reach===radius&&e.t===0&&e.x===direct.x&&e.y===direct.y))
        p.magic.push({kind:b.kind==='rocket'?'burst':'chill',...point(direct),rage:b.rage,reach:radius,life:.42,t:0});
      for(const m of group)if(m!==direct&&!(m.hp<=0)&&range(m,direct)<=radius+m.r){
+       if(b.kind==='lance'&&m.kind==='wukong')continue;
        if(b.kind==='lance')freezeArrow(m,b.rank);
        hit(m,b.damage*(b.kind==='rocket'?A.splash:E.splash)/100,'splash',b);
      }

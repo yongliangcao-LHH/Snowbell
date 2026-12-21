@@ -73,7 +73,7 @@ if(window.dragonLab)window.DragonLab=(()=>{
    const same=original&&active===original[0]&&party.length===original.length&&party.every(id=>original.includes(id));
    if(live){
      keyEl('d-lab-apply').disabled=!same;
-     $('#lab-hint').textContent=same?'应用等级保留战场。进入原野或挑战巨龙会重开测试。':'换队后请选择新战场。取消可回到原来的战斗。';
+     $('#lab-hint').textContent=same?'应用等级保留战场。选择新战场会替换测试存档。':'换队后请选择新战场。取消可回到原来的战斗。';
    }
  }
  function panel(saved,inBattle){
@@ -99,7 +99,8 @@ if(window.dragonLab)window.DragonLab=(()=>{
     '<label><input type="checkbox" id="lab-ready" checked> 技能立即就绪</label></aside></div>'+
     '<footer><div><h3 id="lab-xp"></h3><p id="lab-hint">测试独立存档。战斗中点击左上角“调级”可随时返回。</p></div>'+
     '<div class="lab-bar">'+(live?control('cancel','取消')+control('apply','应用等级','apply'):saved?control('continue','继续上次'):'')+
-    control('field','进入原野','field')+control('dragon','挑战巨龙','boss')+'</div></footer></section>';
+    control('field','进入原野','field')+control('dragon','挑战巨龙','boss')+
+    control('mountain','黑神话','field')+control('sage','召唤悟空','boss')+'</div></footer></section>';
  }
  function mount(){
    for(const id of ids){

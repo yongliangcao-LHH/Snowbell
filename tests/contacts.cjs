@@ -89,7 +89,13 @@ console.log('Moving snow, late entry, exit, re-entry, last partial tick and 3 ta
  for(let i=0;i<12;i++)P.step(room,r,.02,hit);
  assert.ok(enemy.poison>4.7);close(enemy.venom,.2);close(enemy.root,2.35);close(enemy.x,686);
  const dragon=target(630,{kind:'dragon',poison:4,venom:.2,frozen:1});
- SkyDragon.strike({boss:dragon},{life:501,maxLife:1000},2);
+ const pFight={boss:dragon},run={life:501,maxLife:1000,bar:1,baseLife:1000};
+ SkyDragon.strike(pFight,run,2);
+ assert.equal(run.life,499);assert.equal(dragon.poison,4);assert.equal(dragon.frozen,1);
+ SkyDragon.strike(pFight,run,499);
+ assert.equal(run.life,0);assert.equal(run.shift,3);
+ SkyDragon.transition(pFight,run,1.5);
+ assert.equal(run.bar,2);assert.equal(run.life,2000);
  assert.equal(dragon.poison,0);assert.equal(dragon.frozen,0);
 }
 for(const b of [6,7]){

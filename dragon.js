@@ -34,9 +34,10 @@ window.Dragon=(()=>{
  const team=()=>run.party;
  const onMap=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=island.box.left&&x<=island.box.right&&y>=island.box.top&&y<=island.box.bottom;
  function fresh(order){
-   return {v:7,bonus:{},ward:null,explored:0,elapsed:0,wardenIn:16,wardens:0,spawned:0,elites:[],rescued:[],rooms:{},room:null,order,party:[order[0]],hp:MAX,charge:0,shield:0,help:0,stars:0,total:0,level:1,
+   return {v:8,bonus:{},ward:null,explored:0,elapsed:0,wardenIn:16,wardens:0,spawned:0,elites:[],rescued:[],rooms:{},room:null,order,party:[order[0]],hp:MAX,charge:0,shield:0,help:0,stars:0,total:0,level:1,
      ranks:Object.fromEntries(order.map(id=>[id,[0,0]])),phase:'play',draft:null,joined:false,
-     x:island.spawn.x,y:island.spawn.y,avoid:-1,nav:-1,battle:false,life:0,maxLife:0,shift:0,fury:false,reborn:false,crowns:0,gems:[]};
+     x:island.spawn.x,y:island.spawn.y,avoid:-1,nav:-1,battle:false,life:0,maxLife:0,shift:0,
+     baseLife:0,bar:1,cleared:false,myth:false,seals:0,crowns:0,gems:[]};
  }
  // Preserve old wave saves. Only resume an existing dragon fight if combat
  // had already begun. A complete team no longer starts the fight by itself.
@@ -76,7 +77,7 @@ window.Dragon=(()=>{
      delete p.warden;
      if(p.phase==='meet')p.phase='palace';
    }
-   p.reborn=!!(p.maxLife&&p.reborn);
+   if(p.v<8)p.reborn=!!(p.maxLife&&p.reborn);
    if(p.v===5){
      if(p.reborn)SkyDragon.rebirth(p);
      p.v=6;
@@ -90,9 +91,10 @@ window.Dragon=(()=>{
          if(Number.isFinite(m.fire))m.fire/=WildHunt.frequency(m.tier);
        }
      }
-     if(Number.isFinite(p.arena?.fire))p.arena.fire/=SkyDragon.frequency(p);
+     if(Number.isFinite(p.arena?.fire))p.arena.fire/=p.reborn?4.8:p.fury?3.6:2.5;
      p.v=7;
    }
+   if(p.v===7)SkyDragon.upgradeSeven(p);
    // Old ranks above eight remain hero levels, with no extra projectiles.
    p.bonus=Object.fromEntries(p.order.map(id=>{
      let bonus=valid(p.bonus?.[id],Number.MAX_SAFE_INTEGER)?p.bonus[id]:0;
@@ -101,7 +103,6 @@ window.Dragon=(()=>{
    }));
    p.charge=Math.min(p.charge,C.charge);p.shield=Math.min(p.shield,V.saber.cap);
    p.ward=p.ward&&p.party?.includes?.('saber')?BattleSkills.ward(p.ranks.saber[1],BattleSkills.ISLE_HIT,p.ward.absorbed,IslePowers.level(p,'saber')):null;
-   p.fury=p.reborn||!!p.maxLife&&p.life<=p.maxLife/2;
    p.wardenIn=Number.isFinite(p.wardenIn)?clamp(p.wardenIn,0,42):22;
    p.wardens=valid(p.wardens,1e6)?p.wardens:0;
    p.spawned=valid(p.spawned,1e6)?p.spawned:p.wardens;
@@ -110,14 +111,20 @@ window.Dragon=(()=>{
    p.rooms=p.rooms&&typeof p.rooms==='object'&&!Array.isArray(p.rooms)?p.rooms:{};
    p.room=Team.valid(p.room)?p.room:null;
    p.rescued=Array.isArray(p.rescued)?p.rescued.filter(Team.valid):[];
-   p.shift=p.fury&&Number.isFinite(p.shift)?clamp(p.shift,0,3):0;
+   p.shift=Number.isFinite(p.shift)?clamp(p.shift,0,3):0;
    p.explored=Number.isFinite(p.explored)?clamp(p.explored,0,600):0;
-   if(p.v!==7||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
+   if(p.v!==8||!Array.isArray(p.party)||p.party[0]!==p.order[0]||
       !p.party.every(Team.valid)||new Set(p.party).size!==p.party.length||
       !valid(p.stars,Number.MAX_SAFE_INTEGER)||!valid(p.total,Number.MAX_SAFE_INTEGER)||!valid(p.crowns,Number.MAX_SAFE_INTEGER)||
-      !onMap(p.x,p.y)||!['play','gate','palace','meet','choice','retry'].includes(p.phase)||
+      !onMap(p.x,p.y)||!['play','gate','palace','meet','choice','retry','portals','ritual','gift','won'].includes(p.phase)||
+      !valid(p.seals,4)||typeof p.myth!=='boolean'||!valid(p.bar,3)||!p.bar||
+      p.myth&&(!p.cleared||p.room||['palace','meet','gate','portals'].includes(p.phase))||
+      p.phase==='portals'&&(!p.cleared||p.battle||!island.near(p,island.gate))||
+      ['ritual','gift','won'].includes(p.phase)&&(!p.myth||p.seals!==4||p.battle||!island.near(p,4))||
       !valid(p.maxLife,SkyDragon.maximum)||!Number.isFinite(p.life)||p.life<0||p.life>p.maxLife||typeof p.battle!=='boolean'||
-      p.battle&&(!p.maxLife||!island.near(p,island.gate))||
+      p.maxLife&&(!SkyDragon.health.includes(p.baseLife)||p.maxLife!==SkyDragon.capacity(p,p.bar))||
+      p.shift&&(!p.maxLife||SkyDragon.single(p)||(p.shift>1.5?p.bar===3||p.life!==0:p.bar===1||p.life!==p.maxLife))||
+      p.battle&&(!p.maxLife||!island.near(p,p.myth?p.seals:island.gate))||
       p.phase==='gate'&&(!island.near(p,island.gate)||p.battle)||
       p.room&&(p.battle||p.party.includes(p.room)||p.rescued.includes(p.room)||!['play','retry'].includes(p.phase)||
         !island.near(p,p.order.indexOf(p.room)-1))||
@@ -138,7 +145,7 @@ window.Dragon=(()=>{
    if(!valid(p.avoid,4))p.avoid=-1;
    if(!Array.isArray(p.gems)||p.gems.length>512||p.gems.some(g=>!g||!Number.isFinite(g.x)||
       !Number.isFinite(g.y)||!Number.isFinite(g.t)))p.gems=[];
-   if(!p.hp)p.phase='retry';
+   if(!p.hp&&!(p.battle&&!p.life&&!p.shift))p.phase='retry';
    return p;
  }
  function read(){
@@ -150,8 +157,12 @@ window.Dragon=(()=>{
  }
  function reset(){cache=null;loaded=true;SnowSave.write(KEY)}
  const hasSave=()=>!!read();
+ function checkpoint(){
+   cache={...run};
+   SnowSave.write(KEY,cache);
+ }
  function save(){
-   if(!run||!scene||['menu','won','finale'].includes(scene.mode))return;
+   if(!run||!scene||!scene.foes||['menu','won','finale','portals','ritual','gift'].includes(scene.mode))return;
    const p=scene;
    const elites=p.foes.filter(m=>m.elite&&m.hp>0).map(WildHunt.record);
    const gems=p.gems.map(g=>({x:g.x,y:g.y,t:g.t,potion:!!g.potion,heal:!!g.heal}));
@@ -164,32 +175,42 @@ window.Dragon=(()=>{
       touched:p.foes.filter(m=>m.elite&&m.hp>0).map(m=>storm.inside.has(m))}:null;
    const record={surface,pulse,snow,ailments:p.boss&&BattleSkills.ailments(p.boss),fallout:BattleSkills.fallout(p),x:p.x,y:p.y,t:p.t,flight:p.flight,fire:p.fire,pattern:p.pattern,
       elites,gems,wardenIn:p.wardenIn,spawn:p.spawn,cleared:!!p.room&&p.guardian?.hp<=0};
-   if(p.boss)run.arena=record;
+   if(p.boss){
+     if(run.myth){
+       record.target={x:p.boss.x,y:p.boss.y};
+       if(p.control)record.control={...p.control};
+       // Never resume a dangerous cast without showing its full warning.
+       if(p.boss.channel&&p.warnings.some(w=>!w.fired)){
+         record.pattern=Math.max(0,p.pattern-1);record.fire=.38;
+       }
+     }
+     run.arena=record;
+   }
    else if(p.room)run.rooms[p.room]=record;
    else{
       run.x=p.x;run.y=p.y;run.nav=p.nav;run.wardenIn=p.wardenIn;
       run.elites=elites;run.gems=gems;run.surface=surface;run.pulse=pulse;run.snow=snow;run.fallout=record.fallout;
    }
-   cache={...run};
-   SnowSave.write(KEY,cache);
+   checkpoint();
  }
  function stop(){
-    save();cancelAnimationFrame(frame);SnowSummon.stop();audio.dragon(0);scene=null;run=null;pen=null;
+    save();cancelAnimationFrame(frame);scene?.endVideo?.();SnowSummon.stop();audio.dragon(0);scene=null;run=null;pen=null;
  }
  function start(){
     if(!SnowJourney.unlocked()||screen!=='dragon')return;
     preload();bg('haven');audio.dragon(1);
-    const p=read();
+    const p=read(),myth=p?.myth;
     scene={mode:'menu'};
     if(window.dragonLab){
       paint(DragonLab.panel(p,false));DragonLab.mount();return;
     }
     let html=at('',0,0,1600,1000,'di-sunset')+orb('map','Worlds',35,29,98,'map',true)+orb('settings','Settings',1465,29,98,'gear')+
-      txt('Dragon Isle',450,44,700,116,74,'banner')+
-      at('<img alt="The sky dragon" src="art/dragon.png">',889,132,670,677,'di-dragon bob')+
+      txt(myth?'Black Myth':'Dragon Isle',450,44,700,116,74,'banner')+
+      (myth?at('',889,132,670,670,'bm-menu di-dragon bob'):
+        at('<img alt="The sky dragon" src="art/dragon.png">',889,132,670,677,'di-dragon bob'))+
       Team.actor(Team.leader(),258,880,534,'enter princess')+
       at('',433,233,485,464,'di-panel')+
-      txt('Explore the island!',447,256,454,74,42,'di-text')+
+      txt(myth?(p.seals<4?'Seal '+(p.seals+1)+' of 4':'Sun Wukong'):'Explore the island!',447,256,454,74,42,'di-text')+
       at(Team.ids.filter(id=>id!==Team.leader()).map(id=>`<span>${Team.face(id)}</span>`).join(''),477,352,402,94,'di-friends')+
       at(icon('hand'),488,488,74,75)+txt('Tap to move',569,485,322,75,38,'di-text')+
       at(icon('star'),490,578,68,68)+txt('Auto attack',565,568,321,83,38,'di-text')+
@@ -201,7 +222,7 @@ window.Dragon=(()=>{
          btn('d-hero',label,'<span>'+icon(p?'replay':'star')+'</span>'+label,1041,841,400,94,'j-link');
     }
     paint(html);
-    if(!navigator.userActivation||navigator.userActivation.hasBeenActive)say('Explore the island!');
+    if(!myth&&(!navigator.userActivation||navigator.userActivation.hasBeenActive))say('Explore the island!');
  }
  function begin(restart){
     const hero=Team.leader();
@@ -209,11 +230,18 @@ window.Dragon=(()=>{
     setup();save();
  }
  function destination(i){
-    if(scene.boss||scene.room||!island.available(run,i))return;
-    const goal=island.places[i];
+    if(scene.boss||scene.room)return;
+    if(!island.available(run,i)){
+      if(run.myth){
+         scene.cue=1.6;scene.text=run.seals===4?'Follow the star':i<run.seals?'Seal collected':'Find seal '+(run.seals+1)+' first';
+         sfx('tap');
+      }
+      return;
+    }
+    const goal=island.sites(run)[i];
     scene.nav=i;scene.tx=goal.x;scene.ty=goal.y;scene.cue=0;if(run.avoid===i)run.avoid=-1;
     sfx('tap');
-    if(i===island.gate)say('The dragon lives in the castle!');
+    if(i===island.gate&&!run.myth&&!run.cleared)say('The dragon lives in the castle!');
     else say('Follow the map!');
  }
  function pointPlayer(p,x,y){
@@ -239,8 +267,8 @@ window.Dragon=(()=>{
       else if(!scene.boss&&!scene.room&&e.type==='pointerup'&&scene.mode==='active'){
          // Tap any visible part of a guest or the tall castle to walk to its feet.
          const x=pen.x+scene.cam.x,y=pen.y+scene.cam.y;
-         const i=island.places.findIndex((q,i)=>island.available(run,i)&&
-           Math.abs(q.x-x)<(i===island.gate?213:114)&&q.y-y<(i===island.gate?405:180)&&y-q.y<128);
+         const i=island.sites(run).findIndex((q,i)=>island.available(run,i)&&
+           Math.abs(q.x-x)<(i===island.gate?213:run.myth?170:114)&&q.y-y<(i===island.gate?405:run.myth?300:180)&&y-q.y<128);
          if(i!==-1)destination(i);
       }
       pen=null;
@@ -258,12 +286,16 @@ window.Dragon=(()=>{
  }
  function setup(){
    cancelAnimationFrame(frame);pen=null;
+   if(run.phase==='portals'||run.phase==='gate'&&run.cleared&&!run.maxLife)return portals();
+   if(run.phase==='ritual')return ritual();
+   if(run.phase==='gift')return gift();
+   if(run.phase==='won')return won();
    const boss=run.battle,room=run.room,fixed=!!(boss||room);
    const arena=boss?run.arena:room?run.rooms[room]:null;
    const x=fixed?(Number.isFinite(arena?.x)?clamp(arena.x,112,1488):391):run.x;
    const y=fixed?(Number.isFinite(arena?.y)?clamp(arena.y,242,778):505):run.y;
    const nav=!fixed&&valid(run.nav,4)?run.nav:-1;
-   scene={mode:'active',x,y,tx:island.places[nav]?.x??x,ty:island.places[nav]?.y??y,nav,
+   scene={mode:'active',myth:run.myth,x,y,tx:island.sites(run)[nav]?.x??x,ty:island.sites(run)[nav]?.y??y,nav,
      cam:{x:0,y:0},t:Number.isFinite(arena?.t)?arena.t:0,last:0,dtSave:0,foes:[],shots:[],bad:[],
      room,wardenIn:fixed?(Number.isFinite(arena?.wardenIn)?clamp(arena.wardenIn,0,30):13):run.wardenIn,
      gems:(fixed?(Array.isArray(arena?.gems)?arena.gems.filter(g=>g&&Number.isFinite(g.t)&&
@@ -271,8 +303,12 @@ window.Dragon=(()=>{
      moving:false,flash:0,attack:{},spirits:{},spawn:Number.isFinite(arena?.spawn)?clamp(arena.spawn,0,8):room?3:.65,hit:2,
      flight:Number.isFinite(arena?.flight)?arena.flight:0,
      fire:Number.isFinite(arena?.fire)?clamp(arena.fire,0,3.35):2.3/SkyDragon.frequency(run),pattern:valid(arena?.pattern,1e6)?arena.pattern:0,
-     boss:boss?{x:1251,y:460,r:138,kind:'dragon',flash:0}:null,
-     cue:boss?3.6:2.7,text:boss?'Watch out for fire!':room?'Rescue '+Team.name(room)+'!':'Tap to move',parry:0,sound:0,teamNodes:[],hud:''};
+     boss:boss?{x:1251,y:460,r:run.myth?97:138,kind:'dragon',flash:0}:null,
+     cue:run.myth?0:boss?3.6:2.7,text:boss?(run.bar===2?'Ice Dragon':'Watch out for fire!'):room?'Rescue '+Team.name(room)+'!':'Tap to move',parry:0,sound:0,teamNodes:[],hud:''};
+   if(run.myth){
+     MythArt.preload();
+     if(boss)MythFight.init(scene,run,arena);
+   }
    IslePowers.init(scene,run);
    const elites=fixed?(Array.isArray(arena?.elites)?arena.elites.filter(WildHunt.valid).slice(0,3):[]):run.elites;
    if(room){
@@ -302,7 +338,7 @@ window.Dragon=(()=>{
         fixed?{x:0,y:0}:{x:pulse.x-800,y:pulse.y-500};
      BattleSkills.shockwave(scene,pulse,pulse.damage,pulse.t,area,seen);
    }
-   paint((room?Palace.hall(room):boss?'':'<div id="di-land"></div>')+
+   paint((room?Palace.hall(room):boss?(run.myth?'<div class="bm-court"></div>':''):'<div id="di-land"></div>')+
      '<canvas id="di-stage" width="2560" height="1600"></canvas><div id="di-team"></div>'+
      (fixed?'':'<div id="di-markers"></div><div id="di-mini"></div>')+
      '<div id="di-hud"></div><div id="di-dialog"></div>');
@@ -313,13 +349,20 @@ window.Dragon=(()=>{
    const storm=scene.magic.find(e=>e.kind==='snow');
    if(storm)Object.assign(storm,scene.spirits.elsa);
    hud();audio.dragon(boss?2:1);
-   if(boss&&run.life===0)return victory();
+   if(run.myth){
+     SnowMusic.theme(boss&&run.seals===4?'wukong':boss?'dragon':Team.leader());
+     if(boss&&run.seals===4&&!arena&&run.phase==='play'){
+       scene.reveal=2.1;
+       $('#di-dialog').innerHTML='<div class="bm-reveal">'+txt('Sun Wukong',150,703,1300,120,91,'bm-title')+'</div>';
+     }
+   }
+   if(boss&&run.life===0&&!run.shift){render();return finishBattle()}
    if(run.phase==='choice')showUpgrade();
    else if(run.phase==='retry')lose();
    else if(run.phase==='meet')meet(run.draft);
    else if(run.phase==='palace')palace(run.draft);
    else if(run.phase==='gate')gate();
-   else say(boss?'Here comes the dragon!':room?"Let's help our friends!":'Explore the island!');
+   else if(!run.myth&&!run.shift)say(boss?'Here comes the dragon!':room?"Let's help our friends!":'Explore the island!');
    render();frame=requestAnimationFrame(tick);
  }
  function squad(){
@@ -349,7 +392,7 @@ window.Dragon=(()=>{
  }
  const meter=n=>'<span class="di-bar"><i style="width:'+clamp(n,0,100)+'%"></i></span>';
  function canCast(p){
-   return p.mode==='active'&&run.charge>=C.charge&&(!p.boss||!run.shift)&&
+   return p.mode==='active'&&!p.reveal&&p.control?.type!=='Frozen'&&run.charge>=C.charge&&(!p.boss||!run.shift)&&
      (p.boss||p.foes.some(m=>m.hp>0)||run.hp<MAX&&team().includes('ana'));
  }
  function dock(){
@@ -391,7 +434,7 @@ window.Dragon=(()=>{
    if(!team().includes(id)||!canCast(p))return;
    const finish=()=>{
      if(scene!==p||p.mode!=='casting')return;
-     if(p.boss&&!run.life)return victory();
+     if(p.boss&&!run.life&&!run.shift)return finishBattle();
      if(p.room&&p.guardian.hp<=0)return clearRoom();
      p.mode='active';p.last=0;hud();render();
    };
@@ -405,7 +448,14 @@ window.Dragon=(()=>{
      }else damage(foe,foe.hp);
    }
    p.foes=p.foes.filter(m=>m.hp>0);p.spawn=1.6;
-   if(p.boss){damage(p.boss,Math.floor(run.maxLife*portionOf(id)/100));p.fire=Math.max(p.fire,1.4)}
+   if(p.boss){
+      damage(p.boss,Math.floor(run.maxLife*portionOf(id)/100));p.fire=Math.max(p.fire,1.4);
+      if(run.myth){
+        p.boss.action=null;p.boss.lift=0;p.boss.pose=0;
+        p.boss.form=p.boss.channel=null;
+        if(id==='lan')p.control=null;
+      }
+   }
    if(id==='ana'){
       run.hp=Math.min(MAX,run.hp+V.ana.hearts);
       const lv=IslePowers.level(run,id);
@@ -419,6 +469,7 @@ window.Dragon=(()=>{
  }
  function hud(){
     const n=team().length,enemy=!!scene.boss,guardian=scene.guardian;
+    const sage=enemy&&run.myth&&run.seals===4;
     const progress=guardian?Math.max(0,guardian.hp/guardian.max):enemy?run.life/run.maxLife:Math.min(1,run.stars/needed());
     if(!$('#di-status')){
       const home=window.dragonLab?
@@ -429,26 +480,33 @@ window.Dragon=(()=>{
         '<div id="di-status"></div>'+'<div id="di-dock" class="di-panel" style="left:'+(enemy||guardian?235:420)+'px"></div>';
     }
     dock();
+    if(sage)MythArt.status(scene,run);
     const gain=scene.potionTime>0?scene.potionGain:0;
     const remaining=run.ward?Math.ceil((run.ward.limit-run.ward.absorbed)/BattleSkills.ISLE_HIT):0;
     const rage=Math.ceil(run.rage||0);
     const asuka=scene.teamNodes[team().indexOf('asuka')];
     if(asuka)asuka.classList.toggle('berserk',!!rage);
     const immune=IslePowers.invulnerable(scene,run);
-    const sig=[rage,Math.ceil(run.hp*50),scene.exposed,scene.promotion?.text,run.shield,remaining,immune,gain,scene.call?.map(c=>c.name).join('|'),run.fury,run.reborn,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    const sig=[rage,Math.ceil(run.hp*50),scene.exposed,scene.promotion?.text,run.shield,remaining,immune,gain,scene.call?.map(c=>c.name).join('|'),run.bar,run.shift>0,n,run.level,run.stars,Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
     const callLeft=scene.exposed?446:window.dragonLab?184:64,callRight=rage?1218:1536;
-    const title=guardian?'Guard '+guardian.tier+' / 4':enemy?(run.reborn?'III · Starfire':run.fury?'II · Fury':'I · Dragon'):'Lv. '+run.level;
+    const title=guardian?'Guard '+guardian.tier+' / 4':!enemy?'Lv. '+run.level:run.myth?
+      (SkyDragon.single(run)?island.lords[run.seals]:['','I','II','III'][run.bar]+' · Wukong'):
+      ['','I · Dragon','II · Ice Dragon','III · Fury'][run.bar];
+    const status=enemy&&run.bar>1?(run.myth?' bm-sage':run.bar===2?' di-ice':' di-fury'):'';
+    const reveal=run.myth?['','','II · Celestial Arts','III · 72 Changes'][run.bar]:
+      run.bar===2?'II · Ice Dragon   ×2 HP':'III · Fury   ×4 HP';
     const amount=enemy||guardian?Math.ceil(progress*100)+'%':run.stars+' / '+needed();
     $('#di-status').innerHTML=
       at(repeat(MAX,i=>BattleSkills.heartIcon(run.hp,i,svg(hearts)))+(remaining?'<span class="di-ward">'+pic('shield')+'<b>'+remaining+'</b></span>':run.shield||immune?'<span>'+pic('shield')+'</span>':''),135,26,392,87,'di-hearts di-panel')+
-      at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy||guardian?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy||guardian?'di-danger'+(enemy&&run.fury?' di-fury':''):''))+
+      at('<strong>'+title+'</strong>'+meter(progress*100)+'<b>'+(enemy||guardian?'':icon('star'))+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy||guardian?'di-danger'+status:''))+
+      (run.myth&&!enemy?txt('✦  '+island.objective(run),32,window.dragonLab?212:143,387,57,28,'bm-caption'):'')+
       (rage?txt('RAGE · '+rage+'s',1234,127,260,56,32,'rage-clock'):'')+
       (scene.exposed?txt('☢  −'+V.asuka.player+'% / s',235,122,194,55,29,'di-dose'):'')+
       (scene.promotion?at(pic(scene.promotion.icon)+'<span>'+scene.promotion.text+'</span>',440,204,720,78,'di-promotion enter'):'')+
       (gain?txt(gain===true?'Full!':'+'+gain+'s',724,723,152,60,36,'di-potion-gain'):'')+
-      (enemy&&run.shift>0?txt(run.reborn?'III · Starfire   ×1.5 HP':'Phase 2 · Dragon Fury',376,248,848,128,63,'di-phase enter'):
-       scene.call?at(scene.call.map(({color,name})=>'<span class="center di-call enter" style="--call:'+color+'">'+name+'</span>').join(''),
+      (enemy&&run.shift>0?(run.shift<=1.5?txt(reveal,270,196,840,108,56,'di-phase enter'+status):''):
+       scene.call&&!(sage&&run.bar===3)?at(scene.call.map(({color,name})=>'<span class="center di-call enter" style="--call:'+color+'">'+name+'</span>').join(''),
          callLeft,129,callRight-callLeft,62,'di-casts'+(scene.call.length>2||callRight-callLeft<900?' many':'')):
        scene.cue>0&&(guardian||enemy||scene.y-scene.cam.y>480)?txt(scene.text,526,guardian?265:enemy?132:289,548,69,35,'banner di-cue'):'');
  }
@@ -458,6 +516,7 @@ window.Dragon=(()=>{
  }
  function resume(){
    scene.mode='active';run.phase='play';scene.hit=2;scene.hud='';scene.cue=0;
+   scene.reveal=0;
    $('#di-dialog').innerHTML='';hud();save();
  }
  function stay(){
@@ -511,6 +570,7 @@ window.Dragon=(()=>{
    SnowMusic.feature(id,5.2);say(Team.greet(id));sfx('win');
  }
  function gate(){
+   if(run.cleared&&!run.maxLife){stay();save();return portals()}
     stay();run.phase='gate';scene.mode='gate';save();
     panel(at('',300,130,1000,737,'di-panel')+
        txt('Ready for the dragon?',330,161,940,98,63,'di-text')+
@@ -523,11 +583,15 @@ window.Dragon=(()=>{
  function encounter(){
     const p=scene;
     if(run.avoid>=0&&!island.near(p,run.avoid,96))run.avoid=-1;
-    for(const i of island.places.keys()){
+    for(const i of island.sites(run).keys()){
        // Cross the north road without interrupting an explicit trip to another palace.
        if(p.nav>=0&&p.nav!==i)continue;
        if(i===run.avoid||!island.available(run,i)||!island.near(p,i))continue;
-       if(i===island.gate)gate();else palace(run.order[i+1]);
+       if(run.myth){
+         stay();save();
+         if(i===4&&!run.maxLife)ritual();
+         else enterMythBattle();
+       }else if(i===island.gate)gate();else palace(run.order[i+1]);
        return true;
     }
     return false;
@@ -537,12 +601,14 @@ window.Dragon=(()=>{
    // elapsed time, XP or a full party can never trigger it.
    if(scene.mode!=='gate'||run.battle||!island.near(scene,island.gate))return;
    save();run.battle=true;run.phase='play';run.help=0;
-   if(!run.maxLife){run.shift=0;run.fury=false;run.reborn=false;run.maxLife=SkyDragon.health[team().length-1];run.life=run.maxLife}
+   if(!run.maxLife)SkyDragon.start(run);
    setup();save();
  }
  function backToIsland(){
-   if(scene.mode!=='won')save();
-   run.avoid=run.room?run.order.indexOf(run.room)-1:island.gate;
+   if(scene.mode==='won'){
+     Object.assign(run,run.isleState||island.places[4],{myth:false,seals:0,isleState:null});
+   }else save();
+   run.avoid=run.myth?run.seals:run.room?run.order.indexOf(run.room)-1:island.gate;
    run.battle=false;run.room=null;run.phase='play';run.nav=-1;
    if(!run.hp)run.hp=MAX;
    setup();save();
@@ -647,23 +713,105 @@ window.Dragon=(()=>{
       (scene.boss||scene.room?big('d-explore','Explore',800,629,325,89,'undo','alt'):orb('map','Worlds',742,614,116,'map',true)));
     say("Let's try again.");
  }
+ function portals(){
+   cancelAnimationFrame(frame);pen=null;
+   run.phase='portals';run.nav=-1;checkpoint();
+   scene={mode:'portals'};audio.dragon(0);SnowMusic.theme(Team.leader());
+   const door=(key,side,label,hint,x)=>btn(key,label,
+     '<span class="bm-view"></span><span class="bm-host"></span><strong>'+label+'</strong><small>'+hint+'</small>',x,197,529,634,'bm-door '+side);
+   paint('<section class="bm-portals">'+txt('The castle gates are open',210,44,1180,110,70,'bm-title')+
+     door('d-exit','west','Dragon Isle','←   Castle exit',220)+
+     door('d-next','east','Black Myth','Enter the mountain   →',851)+
+     at(team().map(id=>Team.face(id)).join('')+'<b>Lv. '+run.level+'</b>',350,863,900,92,'bm-party')+'</section>');
+ }
+ function enterMountain(sage=false){
+   // World coordinates, clouds, loot and damage zones belong to a single map.
+   // All heroes, ranks, bonus levels, charge and cooldowns stay on the same run.
+   run.isleState=Object.fromEntries(['x','y','gems','elites','surface','pulse','snow','fallout','spawned','wardenIn']
+     .map(k=>[k,run[k]]));
+   Object.assign(run,{myth:true,seals:sage?4:0,phase:'play',nav:-1,avoid:-1,battle:false,arena:null,
+     gems:[],elites:[],surface:[],pulse:null,snow:null,fallout:[],spawned:0,help:0,bar:1,
+     x:island.width/2,y:island.height/2+365});
+   if(sage){Object.assign(run,island.shrines[4]);return ritual()}
+   setup();save();
+ }
+ function ritual(){
+   cancelAnimationFrame(frame);pen=null;run.phase='ritual';checkpoint();
+   audio.stopVoice();audio.dragon(0);SnowMusic.silence();MythArt.preload();
+   const p=scene={mode:'ritual'};
+   paint('<section class="bm-film"><video playsinline poster="art/myth/throne.png" aria-label="Sun Wukong"></video>'+
+      big('d-play-film','Play',800,709,304,101)+
+      btn('d-skip','Skip film','Skip »',1353,44,199,77,'bm-skip')+'</section>');
+   const video=$('.bm-film video'),play=keyEl('d-play-film');
+   video.volume=data.mute?0:data.vol.music;
+   play.hidden=true;
+   let closed=false,playing=false;
+   p.endVideo=()=>{
+      closed=true;video.onended=video.onerror=null;
+      video.pause();video.removeAttribute('src');video.load();
+   };
+   p.complete=()=>{
+      if(scene!==p||closed)return;
+      p.endVideo();enterMythBattle();
+   };
+   p.play=()=>{
+      if(closed||document.hidden)return;
+      play.hidden=true;
+      video.play().catch(()=>{
+         if(!closed&&!document.hidden)play.hidden=false;
+      });
+   };
+   p.visibility=()=>{
+      if(document.hidden){playing=!video.paused;video.pause()}
+      else if(playing)p.play();
+      else play.hidden=false;
+   };
+   video.onended=p.complete;
+   video.onerror=()=>{play.hidden=true;keyEl('d-skip').textContent='Continue »'};
+   video.src='art/myth/ritual.mp4';p.play();
+ }
+ function enterMythBattle(){
+   if(!run.myth||!island.near(run,run.seals))return;
+   run.battle=true;run.phase='play';run.help=0;run.nav=-1;
+   if(!run.maxLife)SkyDragon.start(run);
+   setup();save();
+ }
+ function finishBattle(){
+   if(run.myth)return victory();
+   // Keep the exact lethal frame on screen, including the empty health meter.
+   const p=scene;
+   cancelAnimationFrame(frame);pen=null;p.mode='hold';p.hold=2;
+   $('#di-stage').classList.add('bm-freeze');
+   save();frame=requestAnimationFrame(tick);
+ }
  function victory(){
-   cancelAnimationFrame(frame);audio.dragon(0);SnowMusic.theme(Team.leader());sfx('win');
+   cancelAnimationFrame(frame);pen=null;audio.dragon(0);SnowMusic.theme(Team.leader());sfx('win');
    returnDrops();
-   run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=run.shift=0;run.fury=run.reborn=false;
-   run.crowns++;run.avoid=island.gate;run.nav=-1;
-   scene.x=run.x;scene.y=run.y;scene.nav=-1;scene.gems=run.gems;scene.boss=null;scene.wardenIn=run.wardenIn;scene.foes=[];
-   scene.iceTrail=[];scene.magic=[];
-   for(const m of run.elites)WildHunt.spawn(scene,run,m);
-   // Commit victory once before any animation. Replay and Skip never touch rewards.
-   save();SnowJourney.victory();finale();
+   run.phase='play';run.battle=false;run.hp=MAX;run.arena=null;run.life=run.maxLife=run.shift=0;
+   run.bar=1;run.help=0;run.avoid=run.myth?run.seals:island.gate;run.nav=-1;
+   if(SkyDragon.single(run)){
+     run.seals++;checkpoint();setup();save();
+     scene.cue=2.6;scene.text=run.seals===4?'Altar unlocked!':'Seal '+run.seals+' of 4';
+     sparkle(scene.x-scene.cam.x,scene.y-scene.cam.y,28);
+     return;
+   }
+   if(run.myth){
+     run.crowns++;
+     run.giftNotes=SnowJourney.notes().map((n,i)=>n?-1:i).filter(i=>i>=0);
+     run.phase='gift';
+   }else{
+     run.cleared=true;run.phase='portals';
+   }
+   // Reopening the game resumes at the next interactive scene, never on a
+   // dead target. Skipping or replaying the sequence cannot duplicate loot.
+   checkpoint();finale();
  }
  function finale(){
    const current=scene;
    scene.mode='finale';pen=null;timerClear();
    const cast=Team.ids.filter(id=>id!==Team.leader()).concat(Team.leader());
    const active=()=>scene===current&&scene.mode==='finale';
-   const finish=()=>{if(active())won()};
+   const finish=()=>{if(active())run.myth?gift():portals()};
    const playNext=()=>{
      if(!active())return;
      const id=cast.shift();
@@ -674,12 +822,29 @@ window.Dragon=(()=>{
      }
      if(!SnowSummon.play(id,null,playNext,finish))finish();
    };
-   paint(at('',0,0,1600,1000,'di-sunset')+
-     '<div id="di-vanish"><img src="art/dragon-rebirth.png" alt="Sky Dragon"></div>');
+   paint(run.myth?'<div class="bm-court"></div><div id="di-vanish" class="bm-throne"></div>':
+     at('',0,0,1600,1000,'di-sunset')+'<div id="di-vanish"><img src="art/dragon-fury.png" alt="Sky Dragon"></div>');
    playNext();
  }
+ function gift(){
+   timerClear();audio.dragon(0);SnowMusic.theme('wukong');
+   const current=scene={mode:'gift'};
+   const missing=run.giftNotes||[],notes=missing.length?missing:[0,1,2,3,4,5,6,7];
+   const message=missing.length?'Take the last notes. Bring your song home.':'Your song is whole. Let it ring across the valley!';
+   paint('<section class="bm-gift">'+
+     txt('SUN WUKONG',326,491,948,63,38,'bm-credit')+
+     txt('“You stood together. You have earned my respect.”',60,557,1480,86,50,'bm-title')+
+     txt(message,80,644,1440,64,40,'bm-quote')+
+     repeat(8,i=>at(icon('note'),423+96*i,752-18*Math.sin(i*1.26),76,76,notes.includes(i)?'bm-note':'bm-found',
+       'animation-delay:'+(0.4+.19*notes.indexOf(i))+'s'))+
+     big('d-gift','Continue',800,863,372,99)+'</section>');
+   SnowJourney.victory();
+   notes.forEach((i,j)=>later(820+190*j,()=>{if(scene===current)audio.chime([0,1,2,0,2,3,2,0][i])}));
+   later(6400,()=>{if(scene===current)won()});
+ }
  function won(){
-   scene.mode='won';
+   timerClear();scene={mode:'won'};run.phase='won';checkpoint();
+   audio.dragon(0);SnowMusic.theme(Team.leader());
    let body=at('',0,0,1600,1000,'di-sunset')+txt('We saved the valley!',318,86,964,124,72,'banner')+
      at(icon('star'),705,225,190,190,'shiny bob');
    const lineup=Team.ids.filter(id=>id!==Team.leader());lineup.splice(2,0,Team.leader());
@@ -718,7 +883,7 @@ window.Dragon=(()=>{
    const action=k.slice('d-lab-'.length);
    if(action==='continue'&&m==='menu'&&hasSave())return begin(false);
    if(action==='cancel'&&m==='lab')return resume();
-   if(!['apply','field','dragon'].includes(action))return DragonLab.edit(action);
+   if(!['apply','field','dragon','mountain','sage'].includes(action))return DragonLab.edit(action);
    const cfg=DragonLab.read();
    if(action==='apply'){
      if(m!=='lab'||team()[0]!==cfg.party[0]||team().length!==cfg.party.length||team().some(id=>!cfg.party.includes(id)))return;
@@ -741,7 +906,11 @@ window.Dragon=(()=>{
    run.party=cfg.party;run.level=levelOf(run);run.rescued=run.party.slice(1);
    if(action==='dragon'){
      Object.assign(run,island.places[island.gate]);
-     run.battle=true;run.life=run.maxLife=SkyDragon.health[team().length-1];
+     run.battle=true;SkyDragon.start(run);
+   }else if(action==='mountain'||action==='sage'){
+     run.cleared=true;Object.assign(run,island.places[4]);
+     if(cfg.ready)primeTest();
+     return enterMountain(action==='sage');
    }
    if(cfg.ready)primeTest();
    setup();save();
@@ -749,9 +918,15 @@ window.Dragon=(()=>{
  function act(k){
    if(!scene||!SnowJourney.unlocked())return;
    const m=scene.mode;
+   if(m==='hold')return;
    if(window.dragonLab&&(k.startsWith('d-lab')||k==='d-fresh'))return labAction(k);
    if(parentMode&&k==='d-hero'&&m==='menu')return SnowFriends.pick('parent-run');
    if(k==='d-replay'&&m==='won')return finale();
+   if(k==='d-exit'&&m==='portals')return backToIsland();
+   if(k==='d-next'&&m==='portals')return enterMountain();
+   if(k==='d-skip'&&m==='ritual')return scene.complete();
+   if(k==='d-play-film'&&m==='ritual')return scene.play();
+   if(k==='d-gift'&&m==='gift')return won();
    if(k==='d-begin'&&m==='menu')return begin(false);
    if(k==='d-fresh'&&['menu','retry','won'].includes(m))return parentMode?SnowFriends.pick('parent-run'):begin(true);
    if(k==='d-enter'&&m==='palace')return enterRoom();
@@ -789,7 +964,8 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     const p=scene;
     if(p.foes.length>=(p.boss?26:p.room?5:57))return;
     const n=p.boss?4:p.room?0:Math.min(3,Math.floor((run.level-1)/3));
-    const kind=reinforcement?'guard':pick([['spark','spark','wing'],['spark','wing','guard','spark'],['mage','wing','spark','guard'],['guard','spark','mage','wing','wing'],['spark','wing']][n]);
+    const kind=run.myth?['guard','wing','spark','mage'][run.spawned++%4]:
+      reinforcement?'guard':pick([['spark','spark','wing'],['spark','wing','guard','spark'],['mage','wing','spark','guard'],['guard','spark','mage','wing','wing'],['spark','wing']][n]);
     let xy;
     if(reinforcement)xy=point(reinforcement.x,reinforcement.y);
     else if(p.boss||p.room){
@@ -850,20 +1026,20 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
    }
    if(scene.sound<=0){sfx('pop');scene.sound=.22}
  }
- function fireball(o,angle,speed,r){
-   scene.bad.push({...point(o.x,o.y),angle,speed,r,age:0});
+ function fireball(o,angle,speed,r,style){
+   scene.bad.push({...point(o.x,o.y),angle,speed,r,style,age:0});
  }
  function enemyStep(dt){
    const p=scene,n=team().length-1;
    if((p.spawn-=dt)<=0){
      const rate=p.room?5.8:p.boss?[4.8,4.1,3.65,3.2,2.85][n]:
         Math.max(.43,1.25/(1+n*.21+Math.min(run.level-1,24)*.06));
-     const count=p.room?1:p.boss?2+(run.reborn?1:0):2+roll(3);
+     const count=p.room?1:p.boss?2+(run.bar===2?1:0):2+roll(3);
      for(let j=0;j<count;j++)spawn();
      p.spawn=rate*(.78+Math.random()*.42)/(!p.boss&&!p.room&&n>0?1.35:1);
    }
    if(!p.boss&&!p.room)p.foes=p.foes.filter(m=>m.elite||dist(m,p)<1540);
-   WildHunt.populate(p,run,dt);
+   if(!run.myth)WildHunt.populate(p,run,dt);
    for(let i=0;i<p.foes.length;i++){
       const m=p.foes[i];
       m.flash-=dt;m.slow-=dt;
@@ -894,10 +1070,13 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
    }
    for(const b of p.bad){
       b.x+=dt*Math.cos(b.angle)*b.speed;b.y+=dt*Math.sin(b.angle)*b.speed;b.age+=dt;
-      if(dist(b,p)<b.r+23){b.age=11;hurt()}
+      if(dist(b,p)<b.r+23){
+        if(b.style==='lance')MythFight.afflict(p,run,'Frozen');
+        b.age=11;hurt();
+      }
    }
    p.bad=p.bad.filter(b=>b.age<10&&dist(b,p)<1700);
-   if(p.boss)SkyDragon.tick(p,run,dt,{hurt,fireball,ring,spawn});
+   if(p.boss)(run.myth?MythFight:SkyDragon).tick(p,run,dt,{hurt,fireball,ring,spawn});
  }
  function targets(){
     const live=scene.foes.filter(m=>m.hp>0);
@@ -909,6 +1088,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     p.parry-=dt;
     p.focusRoses=!!p.boss&&team().length===1;
     for(const id of team()){
+       if(p.control?.type==='Frozen')break;
        const a=run.ranks[id][0],lead=id===run.order[0];
        const amount=BattleSkills.power(id,a,IslePowers.level(run,id))*(lead?C.lead/100:1);
        if(id==='saber'){
@@ -970,20 +1150,31 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
  function tick(now){
     const p=scene;
     if(!p||p.mode==='won'||p.mode==='menu')return;
-    const dt=p.last?clamp((now-p.last)/1000,0,.074):0;
+    const elapsed=p.last?Math.max(0,(now-p.last)/1000):0,dt=Math.min(elapsed,.074);
     p.last=now;frame=requestAnimationFrame(tick);
+    if(p.mode==='hold'){
+      if(!document.hidden&&!modal.firstChild&&(p.hold-=elapsed)<=1e-8)victory();
+      return;
+    }
     if(p.mode!=='active'||modal.firstChild||document.hidden||!dt)return;
+    if(p.reveal){
+      const panel=$('.bm-reveal');
+      p.reveal=Math.max(0,p.reveal-dt);
+      if(panel)panel.style.opacity=Math.min(1,p.reveal/.7);
+      if(!p.reveal){panel?.remove();hud()}
+      return;
+    }
     if(!p.boss&&!p.room&&p.t<5&&p.t+dt>=5&&run.level===1){p.cue=2.5;p.text='Collect the stars!';say(p.text)}
     if(p.boss&&run.shift>0){
-      run.shift=Math.max(0,run.shift-dt);
       pen=null;stay();p.moving=false;
-      if(!run.shift){p.hit=1.4;save()}
+      if(SkyDragon.transition(p,run,dt)){formation(0);save()}
       hud();render();return;
     }
     if(p.promotion&&(p.promotion.time-=dt)<=0)p.promotion=p.promotion.next||null;
     p.t+=dt;p.hit-=dt;p.flash-=dt;p.sound-=dt;p.cue-=dt;
     if(pen?.drag)pointPlayer(p,pen.x,pen.y);
-    p.moving=approach(p,point(p.tx,p.ty),391*dt)>4;
+    const speed=p.control?MythFight.movement(p):1;
+    p.moving=speed>0&&approach(p,point(p.tx,p.ty),391*dt*speed)>4;
     run.elapsed=Math.min(1200,run.elapsed+dt);
     if(!p.boss&&!p.room){
       run.explored=Math.min(600,run.explored+dt);
@@ -993,7 +1184,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     if(p.boss&&run.shift>0)save();
     p.fx=p.fx.filter(f=>(f.time-=dt)>0);
     hud();render();
-    if(p.boss&&run.life<=0)return victory();
+    if(p.boss&&run.life<=0&&!run.shift)return finishBattle();
     if(p.room&&p.guardian.hp<=0)return clearRoom();
     if(run.hp<=0)return lose();
     if(!p.boss&&!p.room){
@@ -1028,17 +1219,21 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
        circle(g.x,g.y,27,'#ffec815c');sprite('star',g.x,g.y,44,.19*Math.sin(t*6)*sway);
     }
     const erupting=p.magic.some(e=>e.kind==='bomb'&&e.t<2.8);
-    if(p.boss){
+    if(p.boss&&!run.myth){
+       c.save();c.globalAlpha=SkyDragon.opacity(run);
        if(!erupting)SkyDragon.warnings(p,run,{circle,sprite,stroke,polar});
        SkyDragon.draw(p,run,{circle,sprite,stroke,shadow,polar});
        if(p.boss.frozen>0||p.boss.root>0)IsleArt.seal(p,p.boss,{sprite,stroke});
+       c.restore();
     }
     for(const m of p.foes){
        const pad=m.elite?350:m.w;
        if(m.x<p.cam.x-pad||m.y<p.cam.y-pad||m.x>p.cam.x+1600+pad||m.y>p.cam.y+1000+pad)continue;
        shadow(m,m.w,m.w*.39);
        if(m.slow>0)circle(m.x,m.y,m.r+13,'#b9faff99','#e2ffff',4);
-       sprite(m.kind,m.x,m.y+(m.frozen?0:sway*4*Math.sin(t*4+m.phase)),m.w,0,m.x>p.x);
+       const y=m.y+(m.frozen?0:sway*4*Math.sin(t*4+m.phase));
+       if(run.myth)MythArt.spirit(c,m.kind,m.x,y,m.w*1.25,m.x>p.x);
+       else sprite(m.kind,m.x,y,m.w,0,m.x>p.x);
        if(m.elite&&!erupting)WildHunt.draw(p,m,{circle,sprite,stroke});
        if(m.frozen>0||m.root>0)IsleArt.seal(p,m,{circle,sprite,stroke});
        if(m.flash>0)sprite('sparkle',m.x-9,m.y,45);
@@ -1070,23 +1265,41 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     IsleArt.blades(p,p,{circle,sprite,stroke});
     IsleArt.effects(p,{circle,sprite,stroke});
     if(erupting){
-       if(p.boss)SkyDragon.warnings(p,run,{circle,sprite,stroke,polar});
+       if(p.boss&&!run.myth)SkyDragon.warnings(p,run,{circle,sprite,stroke,polar});
        for(const m of p.foes)if(m.elite)WildHunt.draw(p,m,{circle,sprite,stroke});
     }
-    if(p.boss?.poison>0)IsleArt.poison(p,p.boss,p.tools);
+    if(p.boss?.poison>0&&!run.shift)IsleArt.poison(p,p.boss,p.tools);
     for(const m of p.foes)if(m.poison>0&&IslePowers.visible(p,m))IsleArt.poison(p,m,p.tools);
     for(const e of p.fx){
        c.globalAlpha=e.time/e.d;circle(e.x,e.y,e.r*(1-e.time/e.d),e.color+'48',e.color,7);c.globalAlpha=1;
     }
     IsleArt.shots(p,{circle,sprite,stroke});
+    // Keep the face, staff and attack markers legible above Unit-02 and
+    // allied area spells. The party itself still stands in front of this layer.
+    if(p.boss&&run.myth){
+       c.save();c.globalAlpha=SkyDragon.opacity(run);
+       MythArt.warnings(p,run,p.tools);
+       MythArt.draw(p,run,{circle,sprite,stroke,shadow});
+       if(p.boss.frozen>0||p.boss.root>0)IsleArt.seal(p,p.boss,p.tools);
+       c.restore();
+    }
     for(const b of p.bad){
+       if(b.style){MythArt.projectile(p,b);continue}
+       if(p.boss&&!run.myth&&run.bar===2){
+          circle(b.x,b.y,b.r+2,'#355ffff0','#d5ffff',3);
+          sprite('frost',b.x,b.y,b.r*2.16,b.angle);continue;
+       }
        circle(b.x,b.y,b.r+2,'#ff315a72','#fff78d',3);
        sprite('fire',b.x,b.y,b.r*2.16,b.angle+Math.PI/2);
     }
     c.restore();
  }
  window.addEventListener('pagehide',save);
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&scene?.mode==='active')pause()});
+ document.addEventListener('visibilitychange',()=>{
+    if(scene?.mode==='hold')scene.last=0;
+    if(scene?.mode==='ritual')scene.visibility();
+    if(document.hidden&&scene?.mode==='active')pause();
+ });
  function retune(){
    if(!run||!scene||!scene.attack){loaded=false;return}
    run.charge=Math.min(run.charge,C.charge);
