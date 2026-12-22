@@ -1,6 +1,6 @@
 # 雪铃谷 · Snowbell Valley — The Lost Song
 
-**[下载游戏 · Download v1.12.0 ZIP](https://github.com/yongliangcao-LHH/Snowbell/releases/download/v1.12.0/Snowbell_v1.12.0.zip)** · [中文](#中文) · [English](#english) · [更新记录 · Changelog](CHANGELOG.md)
+**[下载游戏 · Download v1.13.0 ZIP](https://github.com/yongliangcao-LHH/Snowbell/releases/download/v1.13.0/Snowbell_v1.13.0.zip)** · [中文](#中文) · [English](#english) · [更新记录 · Changelog](CHANGELOG.md)
 
 ## 中文
 
@@ -12,7 +12,7 @@
 2. 双击 `Play Snowbell.exe`，点 **New Game**，选好主角后点 **Play**。游戏采用英文界面和配音，支持鼠标和触屏，无需联网或登录。
 3. 下次从同一文件夹启动，点 **Continue** 继续冒险。进度保存在本机，更新时请保留原来的路径和浏览器。
 
-打完巨龙的三条血，在城堡选 **Dragon Isle** 返回龙岛，或选 **Black Myth** 带原队进入山门。从右上角开始，顺时针挑战四位首领，再回中央祭坛召唤孙悟空。点 **Skip** 可跳过影片。赢得悟空认可后，打开 **My Song** 就能听到完整旋律。
+打完巨龙的三条血，在城堡选 **Dragon Isle** 返回龙岛，或选 **Black Myth** 带原队进入山门。从右上角开始，顺时针挑战四位首领。读完每位首领的赠言，点 **Return** 收下印记。集齐四印，回中央祭坛召唤孙悟空。点 **Skip** 可跳过影片。赢得悟空认可后，点 **Continue** 接受祝福，补齐 **My Song** 的音符。
 
 想先试试战斗，可以打开 `Snowbell Parent.exe` 直接体验塔防和龙岛。`Snowbell Dragon Lab.exe` 提供中文调试面板，可以搭配队伍、调整等级和技能，点“黑神话”或“召唤悟空”可分别试玩新地图和最终战。三个入口的进度分别保存。详见[家长试玩说明](家长试玩说明.txt)。
 
@@ -26,6 +26,6 @@ Eight notes are missing from the song of Snowbell Valley. Pick a hero with your 
 2. Double-click `Play Snowbell.exe`, choose **New Game**, pick a hero, and select **Play**. The game runs offline with English text and voices. Use a mouse or touchscreen. No account is required.
 3. Next time, open the same launcher and select **Continue**. Progress is saved locally, so keep the same folder path and browser when updating.
 
-After the dragon’s third health bar, choose **Dragon Isle** to return or **Black Myth** to take the same team through the mountain gate. Start at the top right and defeat the four guardians clockwise. Return to the central altar to summon Sun Wukong. Select **Skip** to go straight to the fight. Earn his respect to complete **My Song**.
+After the dragon’s third health bar, choose **Dragon Isle** to return or **Black Myth** to take the same team through the mountain gate. Start at the top right and defeat the four guardians clockwise. Read each guardian’s farewell and select **Return** to collect a seal. Take all four seals to the central altar to summon Sun Wukong. Select **Skip** to go straight to the fight. Once you earn his respect, select **Continue** to receive his blessing and complete **My Song**.
 
 To try the battles right away, open `Snowbell Parent.exe`. To experiment with teams, levels, and skills, open `Snowbell Dragon Lab.exe` and use its Chinese-language controls. The “黑神话” and “召唤悟空” buttons take you to the mountain and the final encounter. Each launcher keeps a separate save.

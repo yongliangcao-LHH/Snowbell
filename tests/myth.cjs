@@ -20,6 +20,9 @@ run(async({open,call,evaluate:E,delay,shot})=>{
    window.watch=()=>{
      const start=IslePowers.init;
      IslePowers.init=(scene,run)=>{window.p=scene;window.r=run;start(scene,run)};
+     const paint=IsleArt.terrain;
+     window.draws=0;
+     IsleArt.terrain=p=>{draws++;paint(p)};
    };
    window.hitBoss=()=>{SkyDragon.strike(p,r,1e8);frame(2)};
    window.walk=i=>{
@@ -33,6 +36,30 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  `});
  const check=async expr=>assert.ok(await E('!!('+expr+')'),expr+' on '+await E('game.innerText.slice(0,220)'));
  const start=async()=>{await open('?mode=parent');await E('watch();press("begin");frame(2)')};
+ const music=async id=>{
+   const playing='recordedAudio.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0)';
+   for(let j=0;j<40&&!await E(playing);j++){await delay(75);await E('frame()')}
+   await check(playing);
+ };
+ async function empty(name){
+   await E('hitBoss();window.before=draws;frame(25)');
+   await check('read().battle&&p.mode==="hold"&&r.shift>1.5&&!r.life&&$(".bm-countdown")&&!$(".snow-summon")');
+   await pic(name);
+   await E('frame(33)');
+   await check('p.mode==="hold"&&r.shift>0&&r.shift<.06&&!r.life&&draws===before&&!keyEl("d-accept")');
+   await E('frame()');
+ }
+ const farewell=async i=>{
+   await check('read().phase==="farewell"&&read().battle&&read().seals==='+i+'&&!read().crowns&&!!keyEl("d-accept")&&!$(".snow-summon")');
+   await E('frame(100,100);Dragon.act("d-explore")');
+   await check('read().phase==="farewell"&&!SnowJourney.notes().every(Boolean)&&!$(".bm-gift")');
+   await pic('farewell-'+i);
+   if(i===1||i===4){
+     await start();
+     await check('read().phase==="farewell"&&!!keyEl("d-accept")&&!read().crowns&&!SnowJourney.notes().every(Boolean)');
+   }
+   await E('press("accept");Dragon.act("d-accept")');
+ };
  await start();
  await E(`SnowJourney.worlds();Object.assign(r,SnowIsland.places[4],{battle:true,party:r.order,cleared:false,bar:3,baseLife:26250,life:1,maxLife:105000});
     for(const id of r.party)r.ranks[id]=[4,4];
@@ -50,13 +77,17 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.deepEqual(await E('[r.party,r.ranks,r.bonus,r.level]'),team);
  await check('r.myth&&r.seals===0&&$("#di-land").offsetWidth===6912&&$("#di-land").offsetHeight===4608');
  await check('document.querySelectorAll(".bm-mini .bm-icon").length===5&&$(".bm-altar")&&getComputedStyle($(".bm-paving")).backgroundImage.includes("stone.png")');
+ await check('[...document.querySelectorAll(".bm-mini .bm-badge")].map((a,i)=>a.querySelector(".bm-emblem.bm-g"+i)&&a.textContent).join("")==="1234"&&$(".di-pin .bm-g0")');
+ await music('mountain');
  await pic('mountain');
  await E('press("guide2");frame(2)');await check('p.nav===-1&&!r.battle');
  await E('Object.assign(p,SnowIsland.shrines[3]);p.tx=p.x;p.ty=p.y;frame(14)');
  await check('!r.battle&&!r.seals');await pic('locked');
  for(let i=0;i<4;i++){
-   await E('walk('+i+');frame(11)');
+   await E('walk('+i+');frame(27)');
    await check('r.battle&&r.seals==='+i+'&&r.maxLife==='+26250*(1+i));
+   await music(i===3?'lingji':'mountain');
+   await check('p.warnings.length&&p.warnings.every(w=>w.seal==='+i+')');
    await pic('guardian-'+i);
    if(i===1){
      await E('press("pause");press("explore");frame(5)');
@@ -65,7 +96,10 @@ run(async({open,call,evaluate:E,delay,shot})=>{
      const life=await E('read().life');await start();
      await check('r.myth&&r.battle&&r.seals===1&&r.life<='+life);
    }
-   await E('hitBoss()');await check('r.myth&&!r.battle&&r.seals==='+(i+1)+'&&!r.shift&&!r.crowns');
+   await empty('hold-'+i);
+   await farewell(i);
+   await check('r.myth&&!r.battle&&r.seals==='+(i+1)+'&&!r.shift&&!r.crowns');
+   await music('mountain');
  }
  await pic('return-to-altar');
  const film=async()=>{
@@ -78,9 +112,16 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await pic('sage-reveal');await E('frame(49)');await delay(500);await E('frame(10)');
  await pic('sage-staff');await E('frame(21)');
  await check('recordedAudio.some(a=>a.src.endsWith("wukong.mp3")&&a.volume>.75&&!a.paused)');
- await E('hitBoss();frame(61)');await check('r.bar===2&&r.maxLife===78750');
+ await empty('sage-ii');await check('r.bar===2&&r.life===118125&&r.maxLife===118125&&p.mode==="active"');
  await E('frame(21)');await pic('sage-fire');await E('frame(65)');await pic('sage-clones');
- await E('hitBoss();frame(63)');await check('r.bar===3&&r.maxLife===105000');
+ // Isolate movement from healing, fallout and automatic shield renewal.
+ await E(`p.boss.frozen=p.boss.root=0;p.warnings=[];p.pattern=4;p.fire=0;p.hit=10;p.protect=0;p.dancer=null;
+   p.magic=[];p.shots=[];r.rage=0;
+   r.hp=6;r.ward=null;r.shield=0;r.second.saber=r.second.ana=8;frame();p.tx=1400;p.ty=730;frame(10)`);
+ await pic('golden-eyes');
+ await check('!$(".bm-locked").hidden&&$(".bm-locked strong").textContent==="Golden Eyes"');
+ await E('frame(20);p.tx=p.x;p.ty=p.y');await check('r.hp===5');
+ await empty('sage-iii');await check('r.bar===3&&r.life===157500&&r.maxLife===157500');
  await check('p.boss.kind==="wukong"&&BattleSkills.resist(p.boss)===.9');
  for(let i=0;i<19;i++){
    await E('p.hit=9;for(let j=0;j<130&&p.pattern<'+(i+1)+';j++)frame();frame(10)');
@@ -99,16 +140,38 @@ run(async({open,call,evaluate:E,delay,shot})=>{
      await E('p.tx=p.x');
    }
  }
- await E('hitBoss();document.querySelector(".su-skip").click()');
- await check('read().phase==="gift"&&read().crowns===1&&!!keyEl("d-gift")&&SnowJourney.notes().every(Boolean)');
+ await empty('sage-final');
+ await farewell(4);
+ await check('read().phase==="won"&&read().crowns===1&&!!keyEl("d-replay")&&SnowJourney.notes().every(Boolean)&&!$(".snow-summon")');
  if(preview)await delay(2260);
  await pic('gift');
- await E('press("gift")');await check('!!keyEl("d-replay")&&read().crowns===1');
- await pic('myth-won');
- await E('press("replay");document.querySelector(".su-skip").click();press("gift")');
- await check('read().crowns===1&&!game.inert');
+ await E('press("replay")');await check('!!keyEl("d-accept")&&!$(".snow-summon")');
+ await E('press("accept")');
+ await check('read().crowns===1&&!game.inert&&!!keyEl("d-replay")');
  await start();await check('read().phase==="won"&&SnowJourney.notes().every(Boolean)');
  await E('press("explore");frame(3)');await check('!r.myth&&!r.battle&&r.cleared&&r.party.length===5');
+ // Return to an older, partly cleared second bar. Finish it with a manual
+ // ultimate, close during the transition and resume only the time left.
+ await E(`SnowJourney.worlds();Object.assign(r,SnowIsland.shrines[4],{
+   v:8,myth:true,seals:4,battle:true,bar:2,maxLife:78750,life:5250,charge:120,
+   arena:{x:391,y:505,target:{x:1100,y:430},fire:1.9}
+ });localStorage.setItem('parent/snowbell/isle/1',JSON.stringify(r))`);
+ await open('?mode=parent');await E('watch();press("begin")');
+ await check('r.v===9&&r.life===7875&&r.maxLife===118125');
+ await E('frame(2);press("ult-asuka");$(".su-skip").click();frame(40)');
+ await check('p.mode==="hold"&&r.bar===2&&r.shift>.99&&r.shift<1.01');
+ await start();
+ await check('p.mode==="hold"&&r.bar===2&&r.shift>.9&&r.shift<1&&!r.life');
+ await E('frame(18,50)');await check('r.bar===2&&!r.life');
+ await E('frame()');await check('r.bar===3&&r.life===157500&&p.mode==="active"');
+ // Verify an actual Ice Volley missile takes two hearts after the cast ends.
+ await E(`r.second.saber=r.second.ana=9;r.ward=null;r.shield=0;r.hp=6;
+     p.hit=0;p.fire=0;p.tx=p.x;p.ty=p.y;
+     for(let j=0;j<65&&!p.bad.some(b=>b.style==='lance');j++)frame()`);
+ await check('p.bad.some(b=>b.style==="lance"&&b.power===2)');
+ await E(`const dart=p.bad.find(b=>b.style==='lance');p.bad=[dart];p.boss.form=null;
+   Object.assign(dart,{x:p.x,y:p.y});frame()`);
+ await check('r.hp===4&&p.control?.type==="Frozen"');
  // Exercise natural video completion separately, using a seek instead of waiting four minutes.
  await open('?mode=lab');await E('watch();press("lab-sage")');
  for(let k=0;k<70&&!await E('document.querySelector("video")?.readyState>=2');k++)await delay(100);

@@ -751,10 +751,10 @@
     });
   }
 
-  function dragon(phase = 0) {
+  function dragon(phase = 0, theme) {
     const value = phase === 1 || phase === 2 ? phase : 0;
+    if(value)SnowMusic.theme(theme||(value===2?'dragon':Team.leader()));
     if (dragonPhase === value) return;
-    if(value)SnowMusic.theme(value===2?'dragon':Team.leader());
     dragonPhase = value;
     if (value) battleMode = false;
     dragonBar = 0;

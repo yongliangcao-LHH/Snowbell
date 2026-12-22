@@ -17,7 +17,7 @@ run(async({open,call,evaluate:E})=>{
        if(skip)skip.click();
        else if(keyEl('d-next'))tap('next');
        else if(keyEl('d-skip'))tap('skip');
-       else if(keyEl('d-gift'))tap('gift');
+       else if(keyEl('d-accept'))tap('accept');
        else if(keyEl('d-pick0'))tap('pick0');
        else if(keyEl('d-retry')){tap('retry');retries++}
        else if(document.querySelector('.bm-mini')){

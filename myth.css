@@ -36,7 +36,7 @@
 .bm-altar{background:center/contain no-repeat url(art/myth/altar.png)}
 #di-mini.bm-mini{background-image:url(art/myth/mountain.png);box-shadow:0 0 0 4px #fcdd9b,0 0 0 10px #341e22,0 10px 21px 8px #171117ad}
 .bm-icon .bm-seal,.bm-caption{border:3px solid #ffdd92;color:#ffebb0;background:linear-gradient(#553635ef,#261b23f2);box-shadow:0 4px 6px #1d1421a3;text-shadow:0 2px 2px #351923}
-.bm-caption{border-radius:12px;font-family:Georgia,serif;font-weight:bold}
+.bm-caption.center{display:flex;align-items:center;justify-content:center;gap:14px;border-radius:12px;font-family:Georgia,serif;font-weight:bold}
 .bm-seal{position:absolute;inset:0;display:grid;place-items:center;font:bold 33px Georgia,serif;border-radius:50%}
 .bm-icon.active .bm-seal,.bm-shrine.active .bm-caption{background:linear-gradient(#c94323,#720f17);color:#fff0c2;box-shadow:0 0 15px 3px #ffb639}
 .bm-icon.locked .bm-seal{background:#25232bdf;color:#cabdaf;border-color:#b7a58e}
@@ -48,9 +48,23 @@
 .bm-shrine.locked>i,.bm-shrine.done>i{opacity:.42}
 .bm-shrine.locked .bm-guardian{filter:grayscale(.85) brightness(.68) drop-shadow(0 5px 4px #170f14)}
 .bm-guardian{background:url(art/myth/guardians.png) 0 0/200% 200%;filter:drop-shadow(0 0 11px #ffc968)}
+.bm-emblem{display:block;background:url(art/myth/seals.png) 0 0/200% 200%}
 .bm-g1{background-position:100% 0}
 .bm-g2{background-position:0 100%}
 .bm-g3{background-position:100% 100%}
+.bm-badge{position:absolute;inset:-16%;display:grid;place-items:center;filter:drop-shadow(0 3px 3px #1e1020)}
+.bm-badge i{position:absolute;inset:0}
+.bm-badge b{position:relative;display:grid;place-items:center;width:49%;aspect-ratio:1;color:#fff6da;background:#332233;border:2px solid #ffdc91;border-radius:50%;font:bold 29px/1 Georgia,serif;text-shadow:0 2px 2px #240c14}
+.di-pin .bm-badge{inset:-10%}
+.di-pin .bm-badge b{font-size:44px;border-width:3px}
+.bm-caption .bm-badge{position:relative;inset:auto;width:66px;height:66px}
+.bm-caption .bm-badge b{font-size:25px}
+.active .bm-badge{filter:drop-shadow(0 0 4px #ffc557) drop-shadow(0 3px 4px #380e08)}
+.active .bm-badge b{background:linear-gradient(#d74823,#780d15);border-color:#fff7b0}
+.locked .bm-badge i{filter:saturate(.45) brightness(.78)}
+.locked .bm-badge b{border-color:#d0b793}
+.done .bm-badge b{background:#155446;color:#c6ffe6;border-color:#cdffda;font-size:23px}
+.bm-icon.di-follow .bm-badge{filter:drop-shadow(0 0 7px #fff3ad) drop-shadow(0 0 11px #ffa600)}
 .bm-court{background:center/cover url(art/myth/court.png)}
 #game:has(.bm-land) .di-progress:not(.di-danger) .di-bar{width:301px}
 #game:has(.bm-land) .di-progress strong{font-size:34px;white-space:nowrap}
@@ -60,7 +74,25 @@
 .bm-film video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:black}
 .bm-film button[hidden]{display:none}
 .bm-skip{color:#ffe6ae;border:2px solid #f6d599;border-radius:18px;background:#130f16d1;font-size:36px}
-#di-vanish.bm-throne{left:350px;top:129px;width:900px;height:711px;background:center/cover url(art/myth/throne.png);border:5px solid #f7d99e;border-radius:30px}
+#di-stage.bm-rest{visibility:hidden}
+#di-stage.bm-rest~#di-team{opacity:.72}
+#di-stage.bm-rest~#di-hud :is(button,#di-dock,.bm-resist,.rage-clock){display:none}
+.bm-body{will-change:transform,opacity}
+.bm-body>div{position:absolute;inset:0}
+.bm-body .bm-aura{inset:-30%;background:radial-gradient(closest-side,#fffadae0,#ffac33a1 42%,transparent 89%);animation:bm-glow 1.5s ease-in-out infinite alternate}
+@keyframes bm-glow{to{transform:scale(1.23);opacity:.58}}
+.bm-countdown{display:grid;place-content:center;justify-items:center;gap:14px;font-size:44px;border:3px solid #f6ce84;border-radius:24px;background:linear-gradient(#3e2022f5,#160e1af5);box-shadow:0 6px 12px #15081680}
+.bm-countdown>div{width:490px;height:7px;background:#735447;border-radius:5px;overflow:hidden}
+.bm-countdown i{display:block;height:100%;background:linear-gradient(90deg,#e38939,#fff8bb);transform-origin:left;will-change:transform}
+.bm-farewell{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 33%,#ffbc6670,transparent 36%,#130f20a6 76%),center/cover url(art/myth/court.png);animation:bm-open .42s both}
+.bm-farewell.bm-throne{background:center -40px/cover no-repeat url(art/myth/throne.png)}
+.bm-veil{position:absolute;inset:0;background:linear-gradient(transparent 35%,#18101b8a 45%,#171321eb 55%,#100e1a 79%)}
+.bm-farewell .bm-credit{display:flex;align-items:center;justify-content:center;gap:38px}
+.bm-farewell .bm-credit:before,.bm-farewell .bm-credit:after{content:"";width:168px;height:2px;background:linear-gradient(90deg,transparent,#e9b569)}
+.bm-farewell .bm-credit:after{transform:rotate(180deg)}
+.bm-trophies{display:flex;align-items:center;justify-content:center;gap:32px}
+.bm-trophies i{width:91px;height:91px;filter:drop-shadow(0 0 9px #ef963b80)}
+.bm-trophies .dim{opacity:.43;filter:grayscale(1)}
 .bm-gift{background:linear-gradient(transparent 33%,#171321cf 53%,#100e1a 75%),center -30px/100% auto no-repeat url(art/myth/gift.png),#100e1a;animation:bm-open .42s both}
 .bm-quote,.bm-credit{color:#ffd993;font-family:Georgia,serif}
 .bm-credit{letter-spacing:9px}
@@ -69,7 +101,7 @@
 @keyframes bm-song{0%{opacity:0;translate:0 -238px;scale:.15}60%{opacity:1;scale:1.29}100%{translate:0 0;scale:1}}
 .bm-reveal{position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 48%,#130e1bbf),center/cover url(art/myth/sage.jpg)}
 .bm-reveal .bm-title{letter-spacing:6px}
-.reduced :is(.bm-note,.bm-door,.bm-gift,.bm-shrine.active>i){animation:none}
+.reduced :is(.bm-note,.bm-door,.bm-gift,.bm-farewell,.bm-aura,.bm-shrine.active>i){animation:none}
 /* Enemy cast, party status and resistance are anchored independently of world motion. */
 .bm-skill,.bm-control,.bm-resist{position:absolute;color:#fff1fa;text-align:center;pointer-events:none;background:#281324ed;text-shadow:0 2px 3px #140c1e;border:2px solid #e093d2;border-radius:17px}
 .bm-resist{right:27px;top:207px;color:#ffe9aa;border-color:#d7ac62;font-size:22px;padding:7px 13px}
@@ -79,6 +111,9 @@
 .bm-skill small:not(:empty){color:#43102d;border-radius:10px;background:#ffdb8d;font-size:25px;padding:4px 12px;margin-left:18px;vertical-align:3px;text-shadow:none}
 .bm-skill i{position:absolute;bottom:0;left:0;width:100%;height:8px;background:#fa74ff;transform-origin:left}
 .bm-skill.fired{background:#6f135bf2;border-color:#ffb8ff}
+.bm-skill.bm-locked{background:#521b12f5;border-color:#ffc462}
+.bm-locked i{background:#ffac27}
+#di-hud:has(.bm-locked:not([hidden])) .di-casts{display:none}
 .bm-control{left:181px;top:135px;padding:10px 19px;background:#731561;font-size:33px;font-variant-numeric:tabular-nums;border-color:#ffdaf9}
 #di-hud:has(.bm-control:not([hidden])) .di-dose{top:217px!important}
 #di-team[data-control=Frozen] .portrait{filter:saturate(.45) brightness(1.45) drop-shadow(0 0 11px #faa6ff)}

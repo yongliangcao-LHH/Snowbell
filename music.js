@@ -4,7 +4,8 @@
 window.SnowMusic=(()=>{
  const tracks={
    elsa:[.1903,116.6],ana:[.2406,179.6],asuka:[.1669,78.6],
-   saber:[.1456,77.7],lan:[.0399,62.6],dragon:[.2935,12.6],wukong:[.1084,0]
+   saber:[.1456,77.7],lan:[.0399,62.6],dragon:[.2935,12.6],
+   mountain:[.18985,0],lingji:[.19987,0],wukong:[.1084,0]
  };
  const base=document.currentScript.src,players=new Map();
  let themeId=null,guest=null,remaining=0,active=null,unlocked=false,master=.45,silent=false;

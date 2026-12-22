@@ -16,7 +16,11 @@ window.SnowIsland=(()=>{
    .map(([x,y])=>({x:x*width/1536,y:y*height/1024}));
  const sites=r=>r.myth?shrines:places;
  const lords=['Hundred Eyes','Lotus Vision','Venom Lord','Lingji','Sun Wukong'];
- const objective=r=>r.seals===4?'Return to the altar':(r.seals+1)+' / 4  ·  '+lords[r.seals];
+ function seal(i,done=false){
+   if(i===gate)return '<span class="bm-seal">✦</span>';
+   return '<span class="bm-badge"><i class="bm-emblem bm-g'+i+'"></i><b>'+(done?'✓':i+1)+'</b></span>';
+ }
+ const objective=r=>r.seals===4?'✦  Return to the altar':seal(r.seals)+lords[r.seals];
  // Rescale the overworld only. A saved arena is always in screen coordinates.
  function migrate(p){
    const resize=p.v===3?g=>({x:g.x*width/5644,y:g.y*height/3762}):project;
@@ -75,15 +79,14 @@ window.SnowIsland=(()=>{
      for(const [i,v] of shrines.entries()){
        const done=i<r.seals,active=available(r,i),label=name(r,i);
        const key='d-guide'+i,title=i===4?'Altar':(i+1)+' · '+label;
-       const num=done?'✓':i===4?'✦':String(i+1);
        const status=active?' active':done?' done':' locked';
-       const seal='<span class="bm-seal">'+num+'</span>';
+       const badge=seal(i,done);
        const art=i===4||done?'':at('',-158,-298,316,316,'bm-guardian bm-g'+i);
        buildings+=i===4?at('',v.x-687,v.y-509,1374,1019,'bm-altar'):
          at('',v.x-630,v.y-625,1260,840,'bm-arch');
-       spots+=at('<i></i>'+art+txt((done?'✓  ':active?'':'◆  ')+title,-184,50,368,59,32,'bm-caption'),v.x,v.y,0,0,'bm-shrine'+status);
-       targets+=btn(key,title,seal,v.x/width*mapW-27,v.y/height*mapH-27,54,54,'bm-icon'+status);
-       if(active)pins+=btn(key,title,'<span class="di-arrow"></span>'+seal,0,0,94,94,'di-pin bm-icon active');
+       spots+=at('<i></i>'+art+txt((i===gate?active?'✦  ':'◆  ':badge)+label,-184,50,368,59,32,'bm-caption'),v.x,v.y,0,0,'bm-shrine'+status);
+       targets+=btn(key,title,badge,v.x/width*mapW-27,v.y/height*mapH-27,54,54,'bm-icon'+status);
+       if(active)pins+=btn(key,title,'<span class="di-arrow"></span>'+badge,0,0,94,94,'di-pin bm-icon active');
      }
      // Native-size local relief stays sharp while the outer landscape and
      // minimap share the continuous painting and the same world coordinates.

@@ -2,6 +2,7 @@
 window.MythArt=(()=>{
  const TAU=Math.PI*2,{sin,cos}=Math,art={},dyed={};
  const order=['guard','wing','spark','mage'];
+ const colors=['#ff4524','#00dbcb','#ac55ff','#ffaf23'];
  const effects={Frozen:'Freeze',Rooted:'Root',Pulled:'Pull',Chilled:'Slow'};
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const point=(o,a,r)=>({x:o.x+r*cos(a),y:o.y+r*sin(a)});
@@ -9,20 +10,81 @@ window.MythArt=(()=>{
  function preload(){
    if(art.sage)return;
    function load(key,src){
-     const img=art[key]=new Image();img.src=src;
+     const img=art[key]=new Image();
+     if(key==='seals')img.onload=()=>{
+       // Cache a combat-size sheet. Fine gold edges otherwise shimmer on small missiles.
+       const sheet=document.createElement('canvas');
+       sheet.width=sheet.height=320;
+       const g=sheet.getContext('2d');
+       g.imageSmoothingQuality='high';g.drawImage(img,0,0,320,320);
+       art.seals=sheet;
+     };
+     img.src=src;
    }
-   for(const [id,name] of [['sage','sage-poses'],['lord','guardians'],['yao','spirits']])load(id,'art/myth/'+name+'.png');
+   for(const [id,name] of [['sage','sage-poses'],['lord','guardians'],['yao','spirits'],['seals','seals']])load(id,'art/myth/'+name+'.png');
    for(const id of Team.ids)load(id,Team.src(id));
  }
  function tile(c,key,i,x,y,size,mirror=false){
    const img=art[key];
-   if(!img?.complete||!img.naturalWidth)return;
-   const cols=key==='sage'?3:2,w=img.naturalWidth/cols,h=img.naturalHeight/2;
+   if(!img?.width||img.complete===false)return;
+   const cols=key==='sage'?3:2,w=img.width/cols,h=img.height/2;
    c.save();c.translate(x,y);if(mirror)c.scale(-1,1);
    c.drawImage(img,(i%cols)*w,Math.floor(i/cols)*h,w,h,-size/2,-size/2,size,size);
    c.restore();
  }
  function spirit(c,kind,x,y,size,mirror=false){tile(c,'yao',order.indexOf(kind),x,y,size,mirror)}
+ // Animate a single sprite and the time bar while the combat canvas is idle.
+ // The save clock drives both, including after a tab switch or reload.
+ function interlude(p,r){
+   const i=r.seals,sage=i===4,b=p.boss,size=sage?349:320+i*17;
+   const next=sage?['','II   ·   Celestial Arts','III   ·   72 Changes','Sun Wukong'][r.bar]:'Seal '+(i+1)+' of 4';
+   const pose=sage?'bm-menu':'bm-guardian bm-g'+i;
+   $('#di-stage').classList.add('bm-rest');
+   $('#di-hud').inert=true;
+   $('#di-dialog').innerHTML=at('<div class="bm-aura"></div><div class="'+pose+'"></div>',
+     b.x-size/2,clamp(b.y,295,665)-size/2-24,size,size,'bm-body','scale:'+(b.facing===1?-1:1)+' 1')+
+     at('<strong>'+next+'</strong><div><i></i></div>',485,807,630,126,'bm-countdown bm-title');
+   p.body=$('.bm-body');p.timer=$('.bm-countdown i');
+   advance(p,r.shift);
+   if(sage&&r.bar===2&&window.requestIdleCallback){
+     const forms=Team.ids.filter(id=>!dyed[id]);
+     const warm=()=>{
+       if(p.mode!=='hold'||!forms.length)return;
+       bake(forms.shift());
+       if(forms.length)requestIdleCallback(warm);
+     };
+     requestIdleCallback(warm);
+   }
+ }
+ function advance(p,left){
+   p.timer.style.transform='scaleX('+(1-left/3)+')';
+   if(data.reduced)return;
+   p.body.style.opacity=Math.min(1,left/.55);
+   p.body.style.transform='translateY('+(left-3)*14+'px)';
+ }
+ function resume(p){
+   $('#di-dialog').replaceChildren();p.body=p.timer=null;
+   $('#di-stage').classList.remove('bm-rest');
+   $('#di-hud').inert=false;
+ }
+ const words=[
+   'A hundred eyes, and you still surprised me!',
+   'Even in the mist, you saw the way through.',
+   'My sting was sharp, but your courage was stronger.',
+   'Take the last seal to the altar and let the mountain hear you.',
+   'You stood together. You have earned my respect.'
+ ];
+ function farewell(i){
+   const sage=i===4;
+   const portrait=sage?'':at('',500,16,600,600,'bm-guardian bm-g'+i);
+   const seals=repeat(4,j=>'<i class="bm-emblem bm-g'+j+(j>i?' dim':'')+'"></i>');
+   return '<section class="bm-farewell'+(sage?' bm-throne':'')+'">'+portrait+
+     '<div class="bm-veil"></div>'+
+     txt(SnowIsland.lords[i].toUpperCase(),150,525,1300,66,38,'bm-credit')+
+     txt('“'+words[i]+'”',60,598,1480,94,i===3?43:50,'bm-title')+
+     at(seals,500,716,600,94,'bm-trophies')+
+     big('d-accept',sage?'Continue':'Return',800,848,370,101,sage?'play':'undo')+'</section>';
+ }
  function status(p,r){
    if(!p.castPanel){
      $('#di-hud').insertAdjacentHTML('beforeend',
@@ -35,16 +97,19 @@ window.MythArt=(()=>{
      p.resistance=res;
      $('.bm-resist').textContent='RES '+res+'% · Ice Arrow Immune';
    }
-   const cast=p.boss.channel,box=p.castPanel,control=p.control;
+   const cast=p.boss.channel||p.warnings.find(w=>w.kind==='eyes'),box=p.castPanel,control=p.control;
    box.hidden=!cast||!!r.shift;
    if(!box.hidden){
      if(cast!==p.lastCast){
        p.lastCast=cast;
-       box.firstElementChild.textContent='72  ✦  '+Team.name(cast.id);
-       box.querySelector('strong').textContent=cast.name;
-       box.querySelector('small').textContent=effects[cast.control]||'';
+       const locked=cast.kind==='eyes';
+       box.classList.toggle('bm-locked',locked);
+       box.firstElementChild.textContent=locked?'':'72  ✦  '+Team.name(cast.id);
+       box.querySelector('strong').textContent=locked?'Golden Eyes':cast.name;
+       box.querySelector('small').textContent=locked?'Locked on':effects[cast.control]||'';
      }
-     const progress=1-clamp(cast.warning.time/cast.warning.max,0,1);
+     const w=cast.warning||cast;
+     const progress=1-clamp(w.time/w.max,0,1);
      box.lastElementChild.style.transform='scaleX('+progress+')';
      box.classList.toggle('fired',progress===1);
    }
@@ -60,7 +125,7 @@ window.MythArt=(()=>{
  }
  // Bake the violet enemy palette once per sprite. The original party shares
  // neither the sheet nor the blend mode, even on a simultaneous cast.
- function echo(c,key,x,y,size,a=0){
+ function bake(key){
    if(!dyed[key]){
      const hero=Team.ids.includes(key);
      if(hero&&!art[key]?.naturalWidth)return;
@@ -76,10 +141,19 @@ window.MythArt=(()=>{
      g.fillStyle=tint;g.fillRect(0,0,w,w);
      dyed[key]=canvas;
    }
+ }
+ function echo(c,key,x,y,size,a=0){
+   bake(key);
+   if(!dyed[key])return;
    c.save();c.translate(x,y);c.rotate(a);c.drawImage(dyed[key],-size/2,-size/2,size,size);c.restore();
  }
  function projectile(p,b){
    const {circle,stroke}=p.tools;
+   if(b.seal!=null){
+     stroke(b.x,b.y,point(b,b.angle+Math.PI,b.r*2.5),b.r*.75,colors[b.seal]+'ae');
+     tile(p.ctx,'seals',b.seal,b.x,b.y,b.r*2.45);
+     return;
+   }
    stroke(b.x,b.y,point(b,b.angle+Math.PI,b.r*2.5),b.r*.66,'#da44ff88');
    circle(b.x,b.y,b.r+3,'#57096f','#ffadfb',3);
    echo(p.ctx,b.style,b.x,b.y,b.r*2.05,b.angle+Math.PI/2);
@@ -96,15 +170,17 @@ window.MythArt=(()=>{
  function warnings(p,r,{circle,sprite,stroke}){
    const c=p.ctx;
    for(const w of p.warnings){
-     const {from:o,to:q,kind:k,r:radius,echo:id}=w;
+     const {from:o,to:q,kind:k,r:radius,echo:id,seal}=w;
+     if(k==='eyes')continue;
      const fired=w.time<=0,u=1-clamp(w.time/w.max,0,1),t=progress(w);
-     const edge=id?'#ffddfd':'#ffdf86',color=id?'#ee21ff':'#ff5028',ink=id?'#400239':'#851720';
+     const edge=id?'#ffddfd':'#ffdf86',color=id?'#ee21ff':colors[seal]||'#ff5028',ink=id?'#400239':'#571523';
      c.save();
      if(w.shape==='burst'){
        if(!fired)for(let j=0;j<w.n;j++){
          const a=ray(w,j),dest=point(o,a,120+95*u);
          stroke(o.x,o.y,dest,id?16:10,ink+'b3');stroke(o.x,o.y,dest,id?8:4,id?color:edge);
          if(id)echo(c,id,dest.x,dest.y,62,a+Math.PI/2);
+         else if(seal!=null)tile(c,'seals',seal,dest.x,dest.y,51);
          else circle(dest.x,dest.y,7,'#fff2ab');
        }
      }else if(w.shape==='line'){
@@ -119,12 +195,15 @@ window.MythArt=(()=>{
          }
          stroke(o.x,o.y,q,fired?17:6,ink);
          stroke(o.x,o.y,along(w,u),fired?12:5,edge);
-         if(fired&&['eyes','laser','sword','gaze'].includes(k)){
+         if(fired&&['laser','sword','gaze'].includes(k)){
            stroke(o.x,o.y,q,radius*1.22,edge);
            stroke(o.x,o.y,q,16,'#ffffed');
          }
        }
-       if(k==='staff'&&fired)staff(c,stroke,w);
+       if(seal!=null){
+         const v=along(w,k==='cross'?.5:k==='dash'&&fired?t:Math.min(.68,248/(Math.hypot(q.x-o.x,q.y-o.y)||1)));
+         tile(c,'seals',seal,v.x,v.y,fired?103:81);
+       }else if(k==='staff'&&fired)staff(c,stroke,w);
        if(k==='clone'){
          const a=along(w),back=along(w,Math.max(0,t-.3));
          if(fired)stroke(back.x,back.y,a,93,'#ffb72d82');
@@ -185,7 +264,8 @@ window.MythArt=(()=>{
            stroke(v.x,v.y,point(v,j*TAU/6+p.flight+Math.PI,63),7,edge);
          }
        }else if(id)echo(c,id,q.x,q.y,fired?radius*1.14:Math.min(83,radius));
-       else if(k==='lotus'||k==='slam')sprite(k==='lotus'?'rose':'fire',q.x,q.y,fired?135:67);
+       else if(seal!=null)tile(c,'seals',seal,q.x,q.y,Math.min(radius*1.5,fired?156:99));
+       else if(k==='slam')sprite('fire',q.x,q.y,fired?135:67);
      }
      c.restore();
    }
@@ -196,7 +276,7 @@ window.MythArt=(()=>{
    const size=sage?349:320+r.seals*17;
    shadow(b,size,101);
    const glow=c.createRadialGradient(x,y,36,x,y,218);
-   glow.addColorStop(0,b.form?'#ef70ffc4':'#ff9c32b0');glow.addColorStop(1,'#ff613300');
+   glow.addColorStop(0,b.form?'#ef70ffc4':sage?'#ff9c32b0':colors[r.seals]+'a0');glow.addColorStop(1,'#ff613300');
    circle(x,y,218,glow);
    if(b.guard>0)circle(x,y,152,'#a721fb48','#ffb7f9',7);
    if(!sage)tile(c,'lord',r.seals,x,y,size,b.facing===1);
@@ -221,12 +301,15 @@ window.MythArt=(()=>{
      }
      tile(c,'sage',b.pose||0,x,y,size,b.facing===1);
      for(const w of p.warnings)if(w.kind==='eyes'){
-       const q=w.from;
-       circle(q.x,q.y,w.time>0?6:13,'#fff5b3','#ff8610',3);
-       if(w.time<=0){
-         stroke(q.x,q.y,w.to,15,'#fa5a1b');
-         stroke(q.x,q.y,w.to,7,'#fffadd');
+       const charge=clamp(w.time/w.max,0,1),fired=w.fired;
+       for(const side of [-1,1]){
+         const ox=x+b.facing*(26+side*6.2),oy=y-76;
+         stroke(ox,oy,p,fired?26:8,fired?'#fa5a1b':'#ac2918a8');
+         stroke(ox,oy,p,fired?11:3,'#fffadd');
+         circle(ox,oy,fired?13:7,'#fff5b3','#ff8610',3);
        }
+       circle(p.x,p.y,87+45*charge,fired?'#ff831965':null,'#ffdf75',6);
+       circle(p.x,p.y,96+45*charge,null,'#dd3e18',4);
      }
    }
    if(b.flash>0)sprite('sparkle',x+55,y-6,70,p.t);
@@ -236,5 +319,5 @@ window.MythArt=(()=>{
       echo(c,p.control.type==='Rooted'?'rose':p.control.type==='Pulled'?'moon':'frost',p.x+83,p.y-63,58);
    }
  }
- return {preload,spirit,projectile,warnings,draw,status};
+ return {preload,spirit,projectile,warnings,draw,status,interlude,advance,resume,farewell};
 })();

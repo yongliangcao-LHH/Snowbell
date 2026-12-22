@@ -4,9 +4,9 @@ window.SkyDragon=(()=>{
  const previous=[725,1175,1740,2190,2625],legacyHealth=previous.map(h=>h*5),health=previous.map(h=>h*10),old=[580,940,1390,1750,2100];
  const sin=Math.sin,cos=Math.cos,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const fraction=(x,n)=>clamp(x/n,0,1);
- const maximum=health.at(-1)*4;
+ const maximum=health.at(-1)*6;
  const single=r=>r.myth&&r.seals<4;
- const scales=r=>!r.myth?[1,2,4]:single(r)?[1+r.seals]:[2,3,4];
+ const scales=r=>!r.myth?[1,2,4]:single(r)?[1+r.seals]:[2,4.5,6];
  const capacity=(r,bar)=>r.baseLife*scales(r)[bar-1];
  function start(r){
    // A party can recruit more heroes after retreating. Keep the dragon's original scale.
@@ -47,25 +47,43 @@ window.SkyDragon=(()=>{
    }
    delete r.fury;delete r.reborn;
  }
+ function upgradeEight(r){
+   r.v=9;
+   if(!r.myth||r.seals!==4||!r.maxLife||r.bar<2||r.bar>3||
+      r.maxLife!==r.baseLife*(r.bar+1)||!Number.isFinite(r.life))return;
+   // The old reveal installed the next bar halfway through its three seconds.
+   // Resume the remaining time with the previous, empty bar still on screen.
+   if(r.shift>0&&r.shift<=1.5&&r.life===r.maxLife){
+     r.bar--;r.life=0;
+   }else r.life*=1.5;
+   r.maxLife=capacity(r,r.bar);
+ }
  const frequency=r=>r.bar===2?4.8:r.bar===3?3.6:2.5;
  function strike(p,r,n,quiet=false){
    if(r.shift>0||!r.life)return;
    if(p.boss.guard>0)n*=.5;
    r.life=Math.max(0,r.life-n);if(!quiet)p.boss.flash=.09;
-   if(!r.life&&!single(r)&&r.bar<3){
+   if(!r.life&&(r.myth||r.bar<3)){
      r.shift=3;p.call=null;p.cue=0;p.hud='';p.bad=[];p.warnings=[];
-     sfx(r.myth?'summon':'roar');
+     sfx(!r.myth?'roar':single(r)||r.bar===3?'note':'summon');
    }
  }
- // The first half fades the defeated body and its empty bar. At the
- // midpoint install exactly one fresh body, then fade it in before combat.
+ // The dragon changes at the midpoint. Mountain fights keep the empty
+ // bar for the whole interval, including the last bar before a farewell.
  function transition(p,r,dt){
    const was=r.shift;
-   r.shift=Math.max(0,was-dt);
-   if(was>1.5&&r.shift<=1.5){
+   if(!was)return false;
+   r.shift=was-dt<=1e-8?0:was-dt;
+   if(r.myth&&(single(r)||r.bar===3))return !r.shift;
+   const change=r.myth?!r.shift:was>1.5&&r.shift<=1.5;
+   if(change){
      r.bar++;r.life=r.maxLife=capacity(r,r.bar);
      p.pattern=0;p.fire=r.myth?.45:1.15/frequency(r);p.spawn=2;p.foes=[];p.wardenIn=13;
      p.shots=[];p.magic=[];p.iceTrail=[];p.dancer=null;p.call=null;p.chill=0;p.hud='';
+     if(r.myth){
+       p.control=null;p.controlGrace=0;p.fx=[];p.swords=[];p.exposed=false;
+       p.boss.facing=p.x<1251?-1:1;
+     }
      if(p.machine){p.machine.lock=null;p.machine.grab=null}
      Object.assign(p.boss,{x:1251,y:460,frozen:0,poison:0,venom:0,root:0,slow:0,iceSlow:0,
        gravity:null,drift:null,flash:0,guard:0,form:null,channel:null,pose:0,action:null,lift:0});
@@ -73,7 +91,7 @@ window.SkyDragon=(()=>{
      sfx(r.bar===2&&!r.myth?'freeze':'cast');
    }
    if(!r.shift)p.hit=1.4;
-   return was>1.5&&r.shift<=1.5||!r.shift;
+   return change||!r.shift;
  }
  const opacity=r=>!r.shift?1:r.shift>1.5?fraction(r.shift-1.65,1.35):fraction(1.45-r.shift,1.3);
  function queue(p,r){
@@ -234,5 +252,5 @@ window.SkyDragon=(()=>{
    }
    if(p.chill>0){circle(x,y,183,'#72deff33','#dbffff',6);sprite('frost',x-127,y-117,72)}
  }
- return {health,maximum,rebirth,upgrade,upgradeSix,upgradeSeven,start,single,capacity,frequency,strike,transition,opacity,tick,draw,warnings};
+ return {health,maximum,rebirth,upgrade,upgradeSix,upgradeSeven,upgradeEight,start,single,capacity,frequency,strike,transition,opacity,tick,draw,warnings};
 })();

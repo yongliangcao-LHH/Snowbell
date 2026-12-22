@@ -14,8 +14,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const has=k=>E('!!keyEl('+JSON.stringify(k)+')');
  const check=async expr=>assert.ok(await E('Boolean('+expr+')'),expr);
  const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
- await open();await check('document.title.includes("v1.12.0")&&screen==="home"');
- await pic('home');await tap('settings');await check('modal.innerText.includes("v1.12.0")');await tap('resume');
+ await open();await check('document.title.includes("v1.13.0")&&screen==="home"');
+ await pic('home');await tap('settings');await check('modal.innerText.includes("v1.13.0")');await tap('resume');
  await tap('friends');
  for(const id of ['elsa','ana','saber','lan','asuka']){
    await tap('f-'+id);await tap('f-voice');await delay(240);
@@ -83,7 +83,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await parent();await tap('d-begin');
  };
  await setSave({x:2304,y:1790,phase:'play',gems:[{x:1940,y:1325,t:0}]});
- await check('readRun().v===8&&readRun().x===3456&&readRun().gems[0].x>1940');
+ await check('readRun().v===9&&readRun().x===3456&&readRun().gems[0].x>1940');
  await advance(40);await pic('team');
  await tap('d-pause');const time=await E('readRun().explored');await advance(80);
  await check('document.querySelectorAll(".di-line").length===6&&document.querySelector(".di-list").innerText.includes("Self-Destruct")');

@@ -19,7 +19,8 @@ window.MythFight=(()=>{
  const spells=heroForms.flatMap(id=>echoes[id].map(name=>({id,name})));
  // One shared party hitbox. A short recovery prevents multiple projectiles
  // from refreshing a freeze indefinitely. Lan's protection also blocks control.
- const durations={Frozen:.96,Rooted:1.12,Chilled:1.6,Pulled:1.56};
+ const changePower=2;
+ const durations={Frozen:.96*changePower,Rooted:1.12*changePower,Chilled:1.6*changePower,Pulled:1.56*changePower};
  const controls={frost:'Frozen',spike:'Frozen',bite:'Rooted',wind:'Rooted',pull:'Pulled',chill:'Chilled'};
  function afflict(p,r,type){
    if(p.controlGrace>0||window.IslePowers?.invulnerable(p,r))return;
@@ -64,8 +65,10 @@ window.MythFight=(()=>{
  function cast(p,r){
    const b=p.boss,from=point(b),target=point(p),a=angle(from,target),i=p.pattern++;
    const sage=r.seals===4;
+   // A warning or a missile can outlive its caster's current form.
+   let power=1,seal=sage?null:r.seals;
    const add=(kind,delay,extra={})=>{
-     const w={kind,from,to:target,a,time:delay,max:delay,duration:.29,r:110,...extra};
+     const w={kind,from,to:target,a,time:delay,max:delay,duration:.29,r:110,power,seal,...extra};
      p.warnings.push(w);
      return w;
    };
@@ -76,9 +79,6 @@ window.MythFight=(()=>{
      line('cross',width,delay,{from:{x:0,y:q.y},to:{x:1600,y:q.y},echo:col});
      line('cross',width,delay,{from:{x:q.x,y:0},to:{x:q.x,y:1000},echo:col});
    };
-   function transform(form,length){
-     b.form=form;b.formTime=length;
-   }
    // One named attack per warning. The timer and collision share this snapshot.
    let kind;
    if(!sage)kind=lords[r.seals][i%lords[r.seals].length];
@@ -88,6 +88,7 @@ window.MythFight=(()=>{
      const cycle=spells.length+animals.length*2,step=i%cycle;
      if(step<spells.length){
        const {id,name}=spells[step];
+       power=changePower;
        const before=p.warnings.length;
        let rest=1.58;
        switch(name){
@@ -126,17 +127,18 @@ window.MythFight=(()=>{
            rest=1.92;break;
          }
          case 'Full Moon':
-           zone('pull',{x:800,y:490},173,1.12,{echo:'moon',duration:1.56});rest=2.86;break;
+           zone('pull',{x:800,y:490},173,1.12,{echo:'moon',duration:durations.Pulled});rest=1.3+durations.Pulled;break;
        }
        const first=p.warnings.slice(before).reduce((a,b)=>a.max<=b.max?a:b);
-       transform(id,rest);
+       b.form=id;b.formTime=rest;
        b.channel={name,id,icon:first.echo,warning:first,control:first.kind==='burst'&&first.echo==='lance'?'Frozen':controls[first.kind]};
        b.facing=target.x<from.x?-1:1;p.fire=rest;sfx('cast');return;
      }
      const index=step-spells.length;
      if(index%2===0){
        const k=index/2;
-       transform(animals[k],1.29);
+       b.form=animals[k];b.formTime=1.29;power=changePower;
+       if(b.form.startsWith('lord'))seal=Number(b.form.at(-1));
        kind=['slam','gaze','dash','lotus','swing','cross','fan','ring'][k];
      }else kind=magic[(i+Math.floor(i/cycle))%magic.length];
    }
@@ -165,14 +167,7 @@ window.MythFight=(()=>{
          line('clone',56,.78+(sign+1)*.19,{from:origin,to:end,duration:.38});
        }
        break;
-     case 'eyes':{
-       const facing=target.x<from.x?-1:1;
-       for(const eye of [-1,1]){
-         const origin={x:b.x+facing*(26+eye*6.2),y:b.y-100};
-         line('eyes',34,.81,{from:origin,to:polar(origin,angle(origin,target)+eye*.055,2000),duration:.47});
-       }
-       break;
-     }
+     case 'eyes':add('eyes',.81,{shape:'lock',duration:.47});break;
      case 'fan':burst(5+r.seals);break;
      case 'ring':burst(11+r.seals*2,true);break;
      case 'laser':line('laser',66,1.01);break;
@@ -193,6 +188,12 @@ window.MythFight=(()=>{
  const along=(w,t=progress(w))=>({x:w.from.x+(w.to.x-w.from.x)*t,y:w.from.y+(w.to.y-w.from.y)*t});
  function resolve(w,p,r,dt,{hurt,ring,fireball}){
    const b=p.boss,t=progress(w);
+   if(w.kind==='eyes'){
+     b.facing=p.x<b.x?-1:1;
+     // Two rays converge on the party, but there is just one impact.
+     if(w.time<=0&&!w.fired){w.fired=true;sfx('cast');hurt(w.power,true)}
+     return;
+   }
    if(w.kind==='leap'&&w.time>0){
      const u=clamp(1-w.time/w.max,0,1);
      Object.assign(b,along(w,u));b.lift=Math.sin(u*Math.PI)*219;b.pose=u<.7?2:5;
@@ -203,13 +204,13 @@ window.MythFight=(()=>{
    if(w.kind==='dash'||w.kind==='clone'){
      const q=along(w);
      if(w.kind==='dash'){Object.assign(b,q);b.pose=1}
-     if(lineDistance(p,w.prev||w.from,q)<w.r+18)hurt();
+     if(lineDistance(p,w.prev||w.from,q)<w.r+18)hurt(w.power);
      w.prev=q;return;
    }
    if(w.kind==='leap'){b.lift=0;b.pose=3;Object.assign(b,w.to)}
    if(w.kind==='staff'||w.kind==='swing')b.pose=3;
    if(w.kind==='wind'){
-     if(dist(along(w),p)<w.r+18){afflict(p,r,controls[w.kind]);hurt()}return;
+     if(dist(along(w),p)<w.r+18){afflict(p,r,controls[w.kind]);hurt(w.power)}return;
    }
    if(w.kind==='pull'){
      if(first&&dist(p,w.to)<576)afflict(p,r,controls[w.kind]);
@@ -218,23 +219,23 @@ window.MythFight=(()=>{
        p.x+=(w.to.x-p.x)*f;p.y+=(w.to.y-p.y)*f;
      }
    }
-   if(!first&&!['eyes','fire','frost','pull','swing'].includes(w.kind))return;
+   if(!first&&!['fire','frost','pull','swing'].includes(w.kind))return;
    if(w.kind==='burst'){
-     for(let j=0;j<w.n;j++)fireball(w.from,ray(w,j),w.echo?343:219+23*r.seals,23,w.echo);
+     for(let j=0;j<w.n;j++)fireball(w.from,ray(w,j),w.echo?343:219+23*r.seals,23,w);
    }else if(w.kind==='guard'){
-     b.guard=1.48;ring(b,'#f284ff',180);
+     b.guard=1.48*w.power;ring(b,'#f284ff',180);
    }else if(w.kind==='heal'){
      // Only the two active heals, never the rose poison or a regeneration aura.
-     r.life=Math.min(r.maxLife,r.life+r.maxLife*.0025);ring(b,'#ed99ff',196);
+     r.life=Math.min(r.maxLife,r.life+r.maxLife*.0025*w.power);ring(b,'#ed99ff',196);
    }else if(w.shape==='cone'){
-     if(dist(w.from,p)<w.r&&Math.cos(angle(w.from,p)-w.a)>Math.cos(w.spread))hurt();
+     if(dist(w.from,p)<w.r&&Math.cos(angle(w.from,p)-w.a)>Math.cos(w.spread))hurt(w.power);
    }else if(w.shape==='line'){
-     if(lineDistance(p,w.from,w.to)<w.r+14)hurt();
+     if(lineDistance(p,w.from,w.to)<w.r+14)hurt(w.power);
    }else{
      if(first)ring(w.to,w.echo?'#f894ff':'#ffb553',w.r);
      if(dist(w.to,p)<w.r+14){
        if(w.kind!=='pull'&&controls[w.kind])afflict(p,r,controls[w.kind]);
-       hurt();
+       hurt(w.power);
      }
    }
  }
@@ -249,8 +250,7 @@ window.MythFight=(()=>{
    if(b.form&&(b.formTime-=d)<=0){b.form=null;b.channel=null}
    if((b.poseTime-=d)<=0)b.pose=0;
    if((p.fire-=d)<=0)cast(p,r);
-   // The body follows a marked path during its attack. Reposition only
-   // between wind-ups so a safe dodge never changes into a tracking hit.
+   // Only Golden Eyes can track the party after the wind-up starts.
    if(!b.action&&!p.warnings.some(w=>w.time>0||w.kind==='fire'||w.kind==='eyes')){
      const a=angle(b,p),near=dist(b,p),sage=r.seals===4;
      const speed=(sage?595:112+25*r.seals)*d*(1-(b.iceSlow||0));

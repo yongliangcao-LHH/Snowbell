@@ -33,7 +33,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await load('elsa',[2,2],{phase:'gate',x:3456,y:955.5,crowns:1});
  await check('state().cleared&&state().phase==="portals"&&keyEl("d-next")&&keyEl("d-exit")');
  await load('saber',[10,6],{v:6,stars:296,phase:'choice',draft:'saber'});
- await check('state().v===8&&state().level===18&&state().bonus.saber===3&&!keyEl("d-pick0")&&!keyEl("d-pick1")');
+ await check('state().v===9&&state().level===18&&state().bonus.saber===3&&!keyEl("d-pick0")&&!keyEl("d-pick1")');
  await check('document.querySelector(".di-promotion").textContent.includes("Sun Shield · Lv. 8 MAX")');
  await pic('cap');
  await E('frame(47)');
