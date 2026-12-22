@@ -63,18 +63,18 @@ window.SkyDragon=(()=>{
    if(r.shift>0||!r.life)return;
    if(p.boss.guard>0)n*=.5;
    r.life=Math.max(0,r.life-n);if(!quiet)p.boss.flash=.09;
-   if(!r.life&&(r.myth||r.bar<3)){
+   if(!r.life){
      r.shift=3;p.call=null;p.cue=0;p.hud='';p.bad=[];p.warnings=[];
      sfx(!r.myth?'roar':single(r)||r.bar===3?'note':'summon');
    }
  }
- // The dragon changes at the midpoint. Mountain fights keep the empty
- // bar for the whole interval, including the last bar before a farewell.
+ // The first two dragon bars refill at the midpoint. Every final bar
+ // stays empty for the full interval before the victory sequence.
  function transition(p,r,dt){
    const was=r.shift;
    if(!was)return false;
    r.shift=was-dt<=1e-8?0:was-dt;
-   if(r.myth&&(single(r)||r.bar===3))return !r.shift;
+   if(!r.life&&(single(r)||r.bar===3))return !r.shift;
    const change=r.myth?!r.shift:was>1.5&&r.shift<=1.5;
    if(change){
      r.bar++;r.life=r.maxLife=capacity(r,r.bar);

@@ -1,7 +1,7 @@
 /* Dragon transitions and the two doors out of the castle */
 .di-ice{background:linear-gradient(#34588f,#132e69);border-color:#c7fbff;box-shadow:0 0 24px #7aecff;text-shadow:0 4px 0 #182748}
 .di-ice .di-bar i{background:linear-gradient(#deffff,#3bd4ff 55%,#6064e9)}
-#game:has(.bm-freeze) *,#game:has(.bm-freeze) *:before,#game:has(.bm-freeze) *:after{animation-play-state:paused!important;pointer-events:none!important}
+.bm-dragon{background:center/contain no-repeat url(art/dragon-fury.png)}
 .bm-portals,.bm-film,.bm-gift,.bm-court{position:absolute;inset:0;overflow:hidden;background:#100f16}
 .bm-portals{background:linear-gradient(#130f27a3,#09091eca),center/cover url(art/haven.png)}
 .bm-title{font-family:Georgia,serif;font-weight:bold;color:#fff0c9;text-shadow:0 4px 4px #221129}

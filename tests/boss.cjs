@@ -48,7 +48,9 @@ for(const [i,base] of dragon.health.entries()){
  next(3,base*4);
  assert.deepEqual(run(21).moves,['fan','meteor','sweep','dive','summon','cross']);
  assert.ok(count>=23&&reinforcements>=2);
- dragon.strike(p,r,1e6);assert.equal(r.life,0);assert.equal(r.shift,0);
+ dragon.strike(p,r,1e6);assert.equal(r.life,0);assert.equal(r.shift,3);
+ assert.equal(dragon.transition(p,r,2.99),false);assert.equal(r.life,0);
+ assert.equal(dragon.transition(p,r,.01),true);assert.equal(r.bar,3);assert.equal(r.shift,0);
  r.myth=true;
  for(r.seals=0;r.seals<=4;r.seals++){
    dragon.start(r);
@@ -128,7 +130,25 @@ function cast(bar,pattern,frames=25){
  }
  return {p,r,hits,shots};
 }
-assert.deepEqual(cast(2,4).hits,[[1,true]]);
+for(const [bar,pattern] of [[2,4],[3,24]]){
+ const before=cast(bar,pattern,32);
+ assert.deepEqual(before.hits,[]);
+ assert.equal(before.p.warnings[0].max,1.62);
+ assert.equal(before.p.warnings[0].duration,.94);
+ const after=cast(bar,pattern,51);
+ assert.deepEqual(after.hits,[[1,true]]);
+ assert.equal(after.p.warnings[0].kind,'eyes');
+ assert.equal(after.p.boss.pose,4);
+ assert.equal(cast(bar,pattern,52).p.warnings.length,0);
+}
+for(const [bar,pattern] of [[2,2],[2,7],[3,22]]){
+ const {p}=cast(bar,pattern,1);
+ const clones=p.warnings.filter(w=>w.kind==='clone');
+ assert.equal(clones.length,6);
+ assert.equal(new Set(clones.map(w=>JSON.stringify(w.from))).size,6);
+ assert.equal(new Set(clones.map(w=>w.max)).size,3);
+ assert.ok(clones.every(w=>w.from.x>=136&&w.from.x<=1464&&w.from.y>=284&&w.from.y<=733&&w.power===1));
+}
 for(const i of [0,7,8,12,31,33]){
  const {shots}=cast(3,i);
  assert.ok(shots.length>0&&shots.every(w=>w.power===2));

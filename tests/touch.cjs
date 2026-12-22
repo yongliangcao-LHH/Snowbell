@@ -54,12 +54,12 @@ run(async({open,call,evaluate:E,delay})=>{
 
  const order=['elsa','asuka','ana','saber','lan'];
  const load=async data=>{
-   const save={...start,order,charge:25,v:4,...data};
+   const save={...start,order,charge:25,v:4,stars:0,...data};
    await E('localStorage.setItem("parent/snowbell/isle/1",'+JSON.stringify(JSON.stringify(save))+')');
    await parent();await tap('d-begin');
  };
  const skip=async()=>{await step(5);await tap('.su-skip')};
- // One carried star and eight drops clear level 2 with three stars to spare.
+ // The leader keeps one star. Four of eight drops finish her level.
  await load({stars:1,rooms:{asuka:{elites:[{x:1185,y:495,hp:10,max:145,type:'nova'}]}},phase:'meet',draft:'asuka',x:1002,y:835.5});
  assert.equal(await E('readIsle().charge'),120);
  await tap('d-enter');await tap('d-ult-elsa');await skip();
@@ -72,6 +72,8 @@ run(async({open,call,evaluate:E,delay})=>{
  assert.equal(progress.total,8);assert.equal(progress.gems.length,0);
  assert.ok(progress.charge>=5&&progress.charge<6);
  assert.deepEqual(progress.party,['elsa','asuka']);
+ assert.deepEqual(progress.stars,{elsa:0,asuka:4});
+ assert.deepEqual(progress.turns,['asuka','elsa']);assert.equal(progress.draft,'elsa');
  await tap('d-pick0');await tap('map');
  console.log('Touch: migrated palace, guardian, invite, two upgrades, 8 stars and one potion OK');
 
@@ -81,7 +83,7 @@ run(async({open,call,evaluate:E,delay})=>{
  await load({phase:'play',battle:true,reborn:true,life:1,maxLife:3625,x:3456,y:955.5,
    arena:{gems:[{x:391,y:505,t:37,potion:true}],
      elites:[{x:1100,y:480,type:'hawk',hp:55,max:70,fire:2}]}});
- await tap('d-ult-elsa');await skip();await step(41);await skip();
+ await tap('d-ult-elsa');await skip();await step(61);await skip();
  const victory=await E('readIsle()');
  assert.equal(victory.crowns,0);assert.ok(victory.cleared);assert.equal(victory.wardens,1);
  assert.deepEqual(victory.gems.filter(g=>g.potion).map(g=>g.t).sort((a,b)=>a-b),[0,37]);

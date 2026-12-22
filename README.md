@@ -1,6 +1,6 @@
 # 雪铃谷 · Snowbell Valley — The Lost Song
 
-**[下载游戏 · Download v1.13.0 ZIP](https://github.com/yongliangcao-LHH/Snowbell/releases/download/v1.13.0/Snowbell_v1.13.0.zip)** · [中文](#中文) · [English](#english) · [更新记录 · Changelog](CHANGELOG.md)
+**[下载游戏 · Download v1.14.0 ZIP](https://github.com/yongliangcao-LHH/Snowbell/releases/download/v1.14.0/Snowbell_v1.14.0.zip)** · [中文](#中文) · [English](#english) · [更新记录 · Changelog](CHANGELOG.md)
 
 ## 中文
 
@@ -11,6 +11,8 @@
 1. 确认电脑已安装 Chrome 或 Microsoft Edge。下载上方 ZIP，完整解压到一个固定文件夹。
 2. 双击 `Play Snowbell.exe`，点 **New Game**，选好主角后点 **Play**。游戏采用英文界面和配音，支持鼠标和触屏，无需联网或登录。
 3. 下次从同一文件夹启动，点 **Continue** 继续冒险。进度保存在本机，更新时请保留原来的路径和浏览器。
+
+龙岛和黑神话里，主角和伙伴轮流获得星星。每个人按自己的等级升级，低等级伙伴需要的星星更少。点暂停可查看每个人的等级和星星，以及下一颗星轮到谁。
 
 打完巨龙的三条血，在城堡选 **Dragon Isle** 返回龙岛，或选 **Black Myth** 带原队进入山门。从右上角开始，顺时针挑战四位首领。读完每位首领的赠言，点 **Return** 收下印记。集齐四印，回中央祭坛召唤孙悟空。点 **Skip** 可跳过影片。赢得悟空认可后，点 **Continue** 接受祝福，补齐 **My Song** 的音符。
 
@@ -25,6 +27,8 @@ Eight notes are missing from the song of Snowbell Valley. Pick a hero with your 
 1. Make sure Chrome or Microsoft Edge is installed. Download the ZIP above and extract the entire folder where you plan to keep the game.
 2. Double-click `Play Snowbell.exe`, choose **New Game**, pick a hero, and select **Play**. The game runs offline with English text and voices. Use a mouse or touchscreen. No account is required.
 3. Next time, open the same launcher and select **Continue**. Progress is saved locally, so keep the same folder path and browser when updating.
+
+On Dragon Isle and in Black Myth, heroes take turns collecting stars. Heroes at lower levels need fewer stars to level up, so new friends can catch up. Pause to see each hero’s level, star progress, and who gets the next star.
 
 After the dragon’s third health bar, choose **Dragon Isle** to return or **Black Myth** to take the same team through the mountain gate. Start at the top right and defeat the four guardians clockwise. Read each guardian’s farewell and select **Return** to collect a seal. Take all four seals to the central altar to summon Sun Wukong. Select **Skip** to go straight to the fight. Once you earn his respect, select **Continue** to receive his blessing and complete **My Song**.
 

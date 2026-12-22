@@ -64,10 +64,11 @@ run(async({call,open,evaluate:E,delay,shot})=>{
  await check('round.level===30&&round.ward.limit===690&&BattleSkills.xpCost(round.level)===846');
  await E('press("");press("all");press("preset-30");setLabValue("lv-saber",65);setLabValue("lv-ana",8);setLabValue("b-ana",8)');
  await pic('lab-party');
- await E('press("field");advance(3);round.stars=1200;press("")');
+ await check('$("#lab-xp").textContent.includes("Saber升级需 4101 颗星")');
+ await E('press("field");advance(3);round.stars.saber=1200;press("")');
  await check('state().party.length===5&&state().level===159&&state().ranks.ana.join()==="0,7"');
  await open('?mode=lab');await E('press("continue");advance(1)');
- await check('state().stars===1200&&state().level===159');
+ await check('state().stars.saber===1200&&state().level===159');
  await E('observe();press("");press("preset-15");press("dragon");advance(20)');
  await pic('lab-combo');
  await check('round.party.length===5&&round.rage>0&&round.ward.limit===540&&round.level===71');

@@ -39,7 +39,9 @@ run(async({open,evaluate:E,call})=>{
    await E(`SnowJourney.worlds();Dragon.reset();data.hero='${hero}';data.buddies=Team.deal(data.hero);save();SnowJourney.act('j-zone4');tap('begin');step()`);
    assert.deepEqual(await E('readRun().party'),[hero]);
    for(const i of [0,2,3,1]){
-     await E(`tap('guide${i}')`);
+     // A guardian's drops may open another hero's upgrade before the map
+     // is interactive. Confirm it before choosing the next destination.
+     await E(`if(keyEl('d-pick0'))tap('pick'+(readRun().level%2));tap('guide${i}')`);
      const start=await until('enter',i);
      const id=start.save.order[i+1],count=start.save.party.length;
      assert.equal(start.save.draft,id);
@@ -52,7 +54,13 @@ run(async({open,evaluate:E,call})=>{
        await E('tap("later");tap("guide0");step();step()');
        assert.ok(await E('!!keyEl("d-join")&&!keyEl("d-enter")'));
      }
-     await E('tap("join");tap("pick0");step()');
+     const before=await E('readRun()');
+     await E('tap("join");tap("pick0")');
+     const after=await E('readRun()');
+     assert.deepEqual(after.turns,[id,...before.turns]);
+     assert.deepEqual(after.stars,{...before.stars,[id]:0});
+     assert.equal(after.level,before.level+1);
+     await E('step()');
      const joined=await E('readRun().party');
      assert.ok(joined.length===count+1&&joined.includes(id));
      seen.add(id);

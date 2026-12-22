@@ -32,15 +32,37 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  const check=async s=>assert.ok(await E('Boolean('+s+')'),s);
  await load('elsa',[2,2],{phase:'gate',x:3456,y:955.5,crowns:1});
  await check('state().cleared&&state().phase==="portals"&&keyEl("d-next")&&keyEl("d-exit")');
+ // A shared balance split mid-round must resume with Ana. Picking up 25
+ // more stars in one frame yields eleven per hero, including the leader.
+ const party=['elsa','asuka','ana'];
+ await load('elsa',[3,2],{v:9,party,stars:8,total:8,myth:false,bar:1,seals:0,
+   gems:Array.from({length:25},()=>({x:3456,y:2685,t:.1}))});
+ assert.deepEqual(await E('state().stars'),{elsa:3,asuka:3,ana:2});
+ assert.deepEqual(await E('state().turns'),['ana','elsa','asuka']);
+ await E('press("d-pause")');
+ await check('$(".di-modal").textContent.includes("Next star → Ana")&&$(".di-xp").textContent==="3 / 30"');
+ await pic('star-turns');
+ await parent();await E('press("d-begin");frame(6)');
+ await check('state().draft==="asuka"&&state().total===33&&state().phase==="choice"');
+ assert.deepEqual(await E('state().stars'),{elsa:11,asuka:6,ana:11});
+ await parent();await E('press("d-begin")');
+ await check('state().draft==="asuka"&&state().stars.asuka===6');
+ for(let i=0;i<4;i++)await E('press("d-pick0");frame(2)');
+ const balanced=await E('state()');
+ assert.deepEqual(balanced.stars,{elsa:11,asuka:0,ana:0});
+ assert.deepEqual(balanced.turns,party);
+ assert.deepEqual(party.map(id=>balanced.ranks[id]),[[3,2],[2,0],[2,0]]);
+ assert.equal(balanced.level,10);
+ console.log('Shared balance migration, mid-turn and mid-choice reload, batch pickup and catch-up passed');
  await load('saber',[10,6],{v:6,stars:296,phase:'choice',draft:'saber'});
- await check('state().v===9&&state().level===18&&state().bonus.saber===3&&!keyEl("d-pick0")&&!keyEl("d-pick1")');
+ await check('state().v===10&&state().level===18&&state().bonus.saber===3&&!keyEl("d-pick0")&&!keyEl("d-pick1")');
  await check('document.querySelector(".di-promotion").textContent.includes("Sun Shield · Lv. 8 MAX")');
  await pic('cap');
  await E('frame(47)');
- await check('state().ranks.saber.join()==="7,7"&&state().level===19&&state().bonus.saber===4&&state().stars===2&&!keyEl("d-pick1")');
+ await check('state().ranks.saber.join()==="7,7"&&state().level===19&&state().bonus.saber===4&&state().stars.saber===2&&!keyEl("d-pick1")');
  await pic('mastery');
  await E('press("d-pause");press("map")');await parent();await E('press("d-begin");frame(3)');
- await check('state().level===19&&state().bonus.saber===4&&state().stars===2');
+ await check('state().level===19&&state().bonus.saber===4&&state().stars.saber===2');
  await load('ana',[1,7],{phase:'choice',draft:'ana'});
  await check('!keyEl("d-pick1")&&!keyEl("d-pick0")&&state().ranks.ana.join()==="2,7"&&state().phase==="play"');
  await check('document.querySelector(".di-promotion").textContent.includes("Rose Ring")');
@@ -53,7 +75,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  console.log('Legacy overflow levels, both single-choice paths, passive upgrade and reload passed');
  await load('elsa',[1,7],{hp:5,gems:[{x:3456,y:2685,heal:true,t:.5},{x:3710,y:2675,heal:true,t:1}]});
  await E('frame(4);press("d-pause")');
- await check('state().hp===6&&state().gems.length===1&&state().gems[0].heal&&state().stars===0');
+ await check('state().hp===6&&state().gems.length===1&&state().gems[0].heal&&state().stars.elsa===0');
  await E('press("d-resume");frame(2)');await pic('red-potion');
  await E('press("d-guide0");frame(45)');await pic('ice-trail');
  await E('press("d-pause")');await check('state().gems.some(g=>g.heal)');

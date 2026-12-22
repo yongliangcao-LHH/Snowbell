@@ -33,7 +33,7 @@ let source=read('dragon')
    collect(.05);
    if(run.hp!==MAX||p.gems.length!==2)throw Error('Red potion consumed early or failed to expire');
    run.hp=MAX-1;collect(.05);
-   if(run.hp!==MAX||p.gems.length!==1||run.stars!==0)throw Error('Red potion overflow');
+   if(run.hp!==MAX||p.gems.length!==1||run.stars[order[0]]!==0)throw Error('Red potion overflow');
    run.hp=MAX-2;collect(.05);
    if(run.hp!==MAX-1||p.gems.length)throw Error('Red potion repeated');
    p.gems=[{x:p.x,y:p.y,t:.3,potion:true}];run.charge=41;
@@ -52,9 +52,38 @@ let source=read('dragon')
      if(run.gems.length!==1||run.gems[0].t!==37||!run.gems[0].potion)throw Error('Reward lost at exit');
    }
    return [healing,count,Math.round(after*100),held,...capped,...rounded,...batch];
+ },share(order,size,counts){
+   run=fresh(order,order.slice(0,size));setup();
+   const p=scene;
+   for(const count of counts){
+     p.gems=Array.from({length:count},()=>({x:p.x,y:p.y,t:.3}));
+     collect(.01);
+   }
+   return [run.stars,run.turns,run.total];
+ },mobs(order,myth,boss){
+   run=fresh(order,order.slice(0,3));run.level=7;run.explored=180;
+   setup();
+   const p=scene,stats={};
+   let mage;
+   run.myth=myth;p.spawn=p.wardenIn=60;
+   if(boss)p.boss={};
+   for(let j=0;j<4;j++){
+     Math.random=()=>[.86,.35,.61,.12][j]; // guard, wing, spark, mage at level 7
+     spawn();
+     const m=p.foes.pop();
+     stats[m.kind]=[m.hp,m.max,m.power,m.speed];
+     if(m.kind==='mage')mage=m;
+   }
+   if(boss)return {stats};
+   const m=mage;
+   p.foes=[m];p.hit=0;m.x=p.x;m.y=p.y;
+   enemyStep(.01);const contact=MAX-run.hp;
+   run.hp=MAX;p.hit=0;m.fire=0;m.x=p.x+100;m.y=p.y;
+   for(let i=0;i<8;i++)enemyStep(.05);
+   return {stats,contact,fire:MAX-run.hp};
  },wild(order,size,seed){
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-   run=fresh(order);run.party=order.slice(0,size);
+   run=fresh(order,order.slice(0,size));
    setup();
    const p=scene,dt=1/60;
    // Count new arrivals away from edges before kills or the population cap.
@@ -74,7 +103,7 @@ let source=read('dragon')
    return {wardens,arrivals,fights,cap:p.foes.length};
  },play(order,size,seed,rank){
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-   run=fresh(order);run.party=order.slice(0,size);
+   run=fresh(order,order.slice(0,size));
    for(const id of run.party)run.ranks[id]=[rank,rank];
    run.level=levelOf(run);SkyDragon.start(run);
    run.battle=true;setup();
@@ -104,6 +133,31 @@ for(const zone of ['field','palace','dragon']){
  }
 }
 console.log('3% healing drops, +1 heart, expiry, energy thresholds and full charge passed');
+for(let n=1;n<=5;n++){
+ const party=names.slice(0,n);
+ for(const counts of [[1],[1,1,1,1,1,1,1],[7],[5,2,18,2,1,9]]){
+   const turns=party.slice(),stars=Object.fromEntries(party.map(id=>[id,0]));
+   const total=counts.reduce((a,b)=>a+b,0);
+   for(let i=0;i<total;i++){
+     const id=turns.shift();stars[id]++;turns.push(id);
+   }
+   assert.deepEqual(JSON.parse(JSON.stringify(context.Dragon.share(names,n,counts))),[stars,turns,total]);
+ }
+}
+console.log('Star pickup order and conservation for parties of 1 to 5 passed');
+for(const boss of [false,true]){
+ const isle=context.Dragon.mobs(names,false,boss),myth=context.Dragon.mobs(names,true,boss);
+ assert.equal(Object.keys(isle.stats).length,boss?2:4);
+ assert.equal(Object.keys(myth.stats).length,4);
+ for(const kind of Object.keys(isle.stats)){
+   const [hp,max,power,speed]=isle.stats[kind];
+   assert.deepEqual(Array.from(myth.stats[kind]),[hp*3,max*3,power*3,speed]);
+ }
+ if(boss){
+   for(const [kind,base] of [['mage',8],['guard',15]])assert.equal(myth.stats[kind][0],(base+2)*1.9*3);
+ }else assert.deepEqual([isle.contact,isle.fire,myth.contact,myth.fire],[1,1,3,3]);
+}
+console.log('Mountain field and arena mobs: 3x HP, contact and mage fireballs passed');
 for(const n of [1,2,3,4,5]){
  const trials=Array.from({length:12},(_,i)=>context.Dragon.wild(names,n,i+1));
  for(const trial of trials){

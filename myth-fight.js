@@ -160,14 +160,24 @@ window.MythFight=(()=>{
        b.action=zone(kind,from,267,.74,{duration:.43});break;
      case 'fire':
        add(kind,.85,{shape:'cone',r:850,spread:.38,duration:1.01});p.fire=2.01;break;
-     case 'clones':
-       for(const sign of [-1,1]){
-         const origin=inside({x:target.x+sign*486,y:target.y+sign*227});
+     case 'clones':{
+       // Move the whole ring near a wall so none of the six origins overlap.
+       const x=clamp(target.x,670,930),y=clamp(target.y,475,542);
+       for(let j=0;j<6;j++){
+         const theta=TAU*j/6;
+         const origin={x:x+520*Math.cos(theta),y:y+215*Math.sin(theta)};
          const end=inside(polar(origin,angle(origin,target),dist(origin,target)+137));
-         line('clone',56,.78+(sign+1)*.19,{from:origin,to:end,duration:.38});
+         line('clone',56,.78+(j%3)*.19,{from:origin,to:end,duration:.38});
        }
+       p.fire=1.66;
        break;
-     case 'eyes':add('eyes',.81,{shape:'lock',duration:.47});break;
+     }
+     case 'eyes':{
+       const eyes=add('eyes',1.62,{shape:'lock',duration:.94});
+       // Finish both rays before another pose or transformation can take over.
+       p.fire=eyes.max+eyes.duration+.12;
+       break;
+     }
      case 'fan':burst(5+r.seals);break;
      case 'ring':burst(11+r.seals*2,true);break;
      case 'laser':line('laser',66,1.01);break;

@@ -11,6 +11,14 @@ window.MythArt=(()=>{
    if(art.sage)return;
    function load(key,src){
      const img=art[key]=new Image();
+     if(key==='sage')img.onload=()=>{
+       // Cache the casting pose with the same dark palette and rim as Asuka's rage.
+       const body=art.eyes=document.createElement('canvas');
+       const size=body.width=body.height=img.naturalWidth/3;
+       const g=body.getContext('2d');
+       g.filter='grayscale(1) brightness(.31) contrast(1.4) drop-shadow(0 0 8px #ff2448)';
+       g.drawImage(img,size,size,size,size,0,0,size,size);
+     };
      if(key==='seals')img.onload=()=>{
        // Cache a combat-size sheet. Fine gold edges otherwise shimmer on small missiles.
        const sheet=document.createElement('canvas');
@@ -36,15 +44,17 @@ window.MythArt=(()=>{
  // Animate a single sprite and the time bar while the combat canvas is idle.
  // The save clock drives both, including after a tab switch or reload.
  function interlude(p,r){
-   const i=r.seals,sage=i===4,b=p.boss,size=sage?349:320+i*17;
-   const next=sage?['','II   ·   Celestial Arts','III   ·   72 Changes','Sun Wukong'][r.bar]:'Seal '+(i+1)+' of 4';
-   const pose=sage?'bm-menu':'bm-guardian bm-g'+i;
+   const dragon=!r.myth,i=r.seals,sage=r.myth&&i===4,b=p.boss,size=dragon?468:sage?349:320+i*17;
+   const next=dragon?'Sky Dragon':sage?['','II   ·   Celestial Arts','III   ·   72 Changes','Sun Wukong'][r.bar]:'Seal '+(i+1)+' of 4';
+   const pose=dragon?'bm-dragon':sage?'bm-menu':'bm-guardian bm-g'+i;
+   const y=dragon?b.y-32:clamp(b.y,295,665)-24;
    $('#di-stage').classList.add('bm-rest');
    $('#di-hud').inert=true;
    $('#di-dialog').innerHTML=at('<div class="bm-aura"></div><div class="'+pose+'"></div>',
-     b.x-size/2,clamp(b.y,295,665)-size/2-24,size,size,'bm-body','scale:'+(b.facing===1?-1:1)+' 1')+
+     b.x-size/2,y-size/2,size,size,'bm-body','scale:'+(b.facing===1?-1:1)+' 1')+
      at('<strong>'+next+'</strong><div><i></i></div>',485,807,630,126,'bm-countdown bm-title');
    p.body=$('.bm-body');p.timer=$('.bm-countdown i');
+   if(dragon)p.finaleMove={x:800-b.x,y:495-y,scale:620/size-1};
    advance(p,r.shift);
    if(sage&&r.bar===2&&window.requestIdleCallback){
      const forms=Team.ids.filter(id=>!dyed[id]);
@@ -59,6 +69,12 @@ window.MythArt=(()=>{
  function advance(p,left){
    p.timer.style.transform='scaleX('+(1-left/3)+')';
    if(data.reduced)return;
+   if(p.finaleMove){
+     // Ease into the position and scale of the dragon in the team finale.
+     const {x,y,scale}=p.finaleMove,t=(1+cos(Math.PI*left/3))/2;
+     p.body.style.transform='translate('+x*t+'px,'+y*t+'px) scale('+(1+scale*t)+')';
+     return;
+   }
    p.body.style.opacity=Math.min(1,left/.55);
    p.body.style.transform='translateY('+(left-3)*14+'px)';
  }
@@ -270,6 +286,35 @@ window.MythArt=(()=>{
      c.restore();
    }
  }
+ // Source coordinates relative to the centre of the 512px casting pose.
+ const pupils=[[-42,-110,.32],[-26,-112,-.32]];
+ function goldenEyes(c,p,b,w,x,y,size,circle,stroke){
+   const fired=w.fired,charge=clamp(w.time/w.max,0,1);
+   c.save();c.translate(x,y);c.scale(-b.facing,1);
+   if(art.eyes)c.drawImage(art.eyes,-size/2,-size/2,size,size);
+   else tile(c,'sage',4,0,0,size);
+   c.restore();
+   const scale=size/512;
+   for(const [dx,dy] of pupils){
+     const ox=x-b.facing*dx*scale,oy=y+dy*scale;
+     stroke(ox,oy,p,fired?16:5,fired?'#f32c16':'#d71a34b0');
+     stroke(ox,oy,p,fired?6:2,fired?'#ffe892':'#ff9562');
+   }
+   // Paint both eyes over the rays, even when one beam crosses the other eye.
+   c.save();c.translate(x,y);c.scale(-b.facing*scale,scale);
+   for(const [dx,dy,tilt] of pupils){
+     const glow=c.createRadialGradient(dx,dy,0,dx,dy,14);
+     glow.addColorStop(0,'#ff1233');glow.addColorStop(1,'#ff001600');
+     circle(dx,dy,14,glow);
+     c.beginPath();c.ellipse(dx,dy,7,4.6,tilt,0,TAU);
+     c.lineWidth=2;c.strokeStyle='#690013';c.stroke();
+     c.fillStyle='#ff0a2c';c.fill();
+     circle(dx-1,dy-1,2.5,'#fff4cc');
+   }
+   c.restore();
+   circle(p.x,p.y,87+45*charge,fired?'#ff831965':null,'#ffdf75',6);
+   circle(p.x,p.y,96+45*charge,null,'#dd3e18',4);
+ }
  function draw(p,r,{circle,stroke,sprite,shadow}){
    const c=p.ctx,b=p.boss,sage=r.seals===4,n=data.reduced?0:1;
    const x=b.x,y=b.y-(b.lift||0)*n-24+sin(p.flight*3.5)*n*4;
@@ -299,18 +344,9 @@ window.MythArt=(()=>{
        }
        c.restore();
      }
-     tile(c,'sage',b.pose||0,x,y,size,b.facing===1);
-     for(const w of p.warnings)if(w.kind==='eyes'){
-       const charge=clamp(w.time/w.max,0,1),fired=w.fired;
-       for(const side of [-1,1]){
-         const ox=x+b.facing*(26+side*6.2),oy=y-76;
-         stroke(ox,oy,p,fired?26:8,fired?'#fa5a1b':'#ac2918a8');
-         stroke(ox,oy,p,fired?11:3,'#fffadd');
-         circle(ox,oy,fired?13:7,'#fff5b3','#ff8610',3);
-       }
-       circle(p.x,p.y,87+45*charge,fired?'#ff831965':null,'#ffdf75',6);
-       circle(p.x,p.y,96+45*charge,null,'#dd3e18',4);
-     }
+     const eyes=p.warnings.find(w=>w.kind==='eyes');
+     if(eyes)goldenEyes(c,p,b,eyes,x,y,size,circle,stroke);
+     else tile(c,'sage',b.pose||0,x,y,size,b.facing===1);
    }
    if(b.flash>0)sprite('sparkle',x+55,y-6,70,p.t);
    if(p.chill>0){circle(x,y,140,'#2299ff30','#c2f2ff',4);sprite('frost',x-93,y-94,71)}

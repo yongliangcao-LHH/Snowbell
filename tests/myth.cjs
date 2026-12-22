@@ -61,20 +61,27 @@ run(async({open,call,evaluate:E,delay,shot})=>{
    await E('press("accept");Dragon.act("d-accept")');
  };
  await start();
- await E(`SnowJourney.worlds();Object.assign(r,SnowIsland.places[4],{battle:true,party:r.order,cleared:false,bar:3,baseLife:26250,life:1,maxLife:105000});
+ await E(`SnowJourney.worlds();Object.assign(r,SnowIsland.places[4],{v:9,stars:0,battle:true,party:r.order,cleared:false,bar:3,baseLife:26250,life:1,maxLife:105000});
     for(const id of r.party)r.ranks[id]=[4,4];
     localStorage.setItem('parent/snowbell/isle/1',JSON.stringify(r))`);
  await start();
- await E('frame(25)');await check('p.mode==="hold"&&read().life===0&&!read().crowns');
+ await E('frame(25)');await check('p.mode==="hold"&&read().life===0&&!read().crowns&&$(".bm-dragon")');
  await pic('hold');
- await E('frame(42);document.querySelector(".su-skip").click()');
+ const remaining=await E('window.dispatchEvent(new Event("pagehide"));r.shift');
+ const location=await E('[p.boss.x,p.boss.y]');
+ await start();
+ assert.deepEqual(await E('[p.boss.x,p.boss.y]'),location);
+ await check('p.mode==="hold"&&Math.abs(r.shift-('+remaining+'-.05))<.001&&$(".bm-dragon")&&!$(".snow-summon")');
+ await E('window.before=draws;for(let j=0;j<60&&r.shift>.051;j++)frame()');
+ await check('p.mode==="hold"&&!$(".snow-summon")&&draws===before&&r.bar===3&&!r.life');
+ await E('frame(2);document.querySelector(".su-skip").click()');
  await check('!!keyEl("d-exit")&&!!keyEl("d-next")&&!keyEl("d-replay")&&!read().crowns');
  await pic('doors');
- const team=await E('[read().party,read().ranks,read().bonus,read().level]');
+ const team=await E('[read().party,read().ranks,read().bonus,read().level,read().stars,read().turns]');
  await E('press("exit");frame(2);press("guide4");frame(3)');
  await check('!!keyEl("d-next")');
  await E('press("next");frame(4)');
- assert.deepEqual(await E('[r.party,r.ranks,r.bonus,r.level]'),team);
+ assert.deepEqual(await E('[r.party,r.ranks,r.bonus,r.level,r.stars,r.turns]'),team);
  await check('r.myth&&r.seals===0&&$("#di-land").offsetWidth===6912&&$("#di-land").offsetHeight===4608');
  await check('document.querySelectorAll(".bm-mini .bm-icon").length===5&&$(".bm-altar")&&getComputedStyle($(".bm-paving")).backgroundImage.includes("stone.png")');
  await check('[...document.querySelectorAll(".bm-mini .bm-badge")].map((a,i)=>a.querySelector(".bm-emblem.bm-g"+i)&&a.textContent).join("")==="1234"&&$(".di-pin .bm-g0")');
@@ -113,14 +120,19 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await pic('sage-staff');await E('frame(21)');
  await check('recordedAudio.some(a=>a.src.endsWith("wukong.mp3")&&a.volume>.75&&!a.paused)');
  await empty('sage-ii');await check('r.bar===2&&r.life===118125&&r.maxLife===118125&&p.mode==="active"');
- await E('frame(21)');await pic('sage-fire');await E('frame(65)');await pic('sage-clones');
+ await E('frame(21)');await pic('sage-fire');
+ await E('for(let j=0;j<140&&p.pattern<3;j++)frame();frame(6)');
+ await check('p.warnings.filter(w=>w.kind==="clone"&&!w.fired).length===6');
+ await pic('sage-clones');
  // Isolate movement from healing, fallout and automatic shield renewal.
  await E(`p.boss.frozen=p.boss.root=0;p.warnings=[];p.pattern=4;p.fire=0;p.hit=10;p.protect=0;p.dancer=null;
    p.magic=[];p.shots=[];r.rage=0;
    r.hp=6;r.ward=null;r.shield=0;r.second.saber=r.second.ana=8;frame();p.tx=1400;p.ty=730;frame(10)`);
  await pic('golden-eyes');
  await check('!$(".bm-locked").hidden&&$(".bm-locked strong").textContent==="Golden Eyes"');
- await E('frame(20);p.tx=p.x;p.ty=p.y');await check('r.hp===5');
+ await E('frame(19)');await check('r.hp===6&&!$(".bm-locked").hidden');
+ await E('frame(15);p.tx=p.x;p.ty=p.y');await check('r.hp===5&&p.warnings.some(w=>w.kind==="eyes"&&w.fired)');
+ await pic('golden-eyes-fired');
  await empty('sage-iii');await check('r.bar===3&&r.life===157500&&r.maxLife===157500');
  await check('p.boss.kind==="wukong"&&BattleSkills.resist(p.boss)===.9');
  for(let i=0;i<19;i++){
@@ -153,11 +165,11 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  // Return to an older, partly cleared second bar. Finish it with a manual
  // ultimate, close during the transition and resume only the time left.
  await E(`SnowJourney.worlds();Object.assign(r,SnowIsland.shrines[4],{
-   v:8,myth:true,seals:4,battle:true,bar:2,maxLife:78750,life:5250,charge:120,
+   v:8,stars:0,myth:true,seals:4,battle:true,bar:2,maxLife:78750,life:5250,charge:120,
    arena:{x:391,y:505,target:{x:1100,y:430},fire:1.9}
  });localStorage.setItem('parent/snowbell/isle/1',JSON.stringify(r))`);
  await open('?mode=parent');await E('watch();press("begin")');
- await check('r.v===9&&r.life===7875&&r.maxLife===118125');
+ await check('r.v===10&&r.life===7875&&r.maxLife===118125');
  await E('frame(2);press("ult-asuka");$(".su-skip").click();frame(40)');
  await check('p.mode==="hold"&&r.bar===2&&r.shift>.99&&r.shift<1.01');
  await start();

@@ -69,7 +69,7 @@ if(window.dragonLab)window.DragonLab=(()=>{
    $('#lab-note').textContent=active==='elsa'&&V.elsa.immune?'巨龙免疫寒冰箭的直击和溅射冻结。暴风雪与冰刺仍可冻结巨龙。':
      '等级可输入 1～999，默认均分技能点。调整技能会自动分配剩余点数。';
    $('#lab-stats').innerHTML=details(active).map(s=>'<div>'+s+'</div>').join('');
-   $('#lab-xp').textContent=party.length+' 人 · 队伍 Lv. '+lv+' · 升级需 '+S.xpCost(lv)+' 颗星';
+   $('#lab-xp').textContent=party.length+' 人 · 队伍 Lv. '+lv+' · '+names[active]+'升级需 '+S.xpCost(config[active].lv)+' 颗星';
    const same=original&&active===original[0]&&party.length===original.length&&party.every(id=>original.includes(id));
    if(live){
      keyEl('d-lab-apply').disabled=!same;

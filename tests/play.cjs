@@ -14,8 +14,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const has=k=>E('!!keyEl('+JSON.stringify(k)+')');
  const check=async expr=>assert.ok(await E('Boolean('+expr+')'),expr);
  const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
- await open();await check('document.title.includes("v1.13.0")&&screen==="home"');
- await pic('home');await tap('settings');await check('modal.innerText.includes("v1.13.0")');await tap('resume');
+ await open();await check('document.title.includes("v1.14.0")&&screen==="home"');
+ await pic('home');await tap('settings');await check('modal.innerText.includes("v1.14.0")');await tap('resume');
  await tap('friends');
  for(const id of ['elsa','ana','saber','lan','asuka']){
    await tap('f-'+id);await tap('f-voice');await delay(240);
@@ -83,7 +83,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await parent();await tap('d-begin');
  };
  await setSave({x:2304,y:1790,phase:'play',gems:[{x:1940,y:1325,t:0}]});
- await check('readRun().v===9&&readRun().x===3456&&readRun().gems[0].x>1940');
+ await check('readRun().v===10&&readRun().x===3456&&readRun().gems[0].x>1940');
  await advance(40);await pic('team');
  await tap('d-pause');const time=await E('readRun().explored');await advance(80);
  await check('document.querySelectorAll(".di-line").length===6&&document.querySelector(".di-list").innerText.includes("Self-Destruct")');
@@ -177,7 +177,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await setSave({...last,party:['elsa']});
  await tap('d-ult-elsa');await skip();
  await check('!readRun().crowns&&readRun().battle&&!readRun().life&&!readWorld().crown');
- await advance(1,1);await advance(19,100);await check('!document.querySelector(".snow-summon")');
+ await advance(1,1);await advance(29,100);await check('!document.querySelector(".snow-summon")&&!!document.querySelector(".bm-dragon")');
  await advance(1,100);
  await check('readRun().cleared&&!readRun().battle&&!readWorld().crown');
  const ids=[];
@@ -196,7 +196,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await E('SnowJourney.worlds();data.hero='+JSON.stringify(hero)+';data.buddies=Team.deal(data.hero);save()');
    const order=[hero,...['elsa','asuka','saber','lan','ana'].filter(id=>id!==hero)];
    await setSave({...last,order,party:[hero]});
-   await tap('d-ult-'+hero);await skip();await advance(30);
+   await tap('d-ult-'+hero);await skip();await advance(44);
    const seen=[];
    for(let i=0;i<5;i++){
      await advance(1,3);
@@ -222,5 +222,5 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await check('!'+machine+'&&readWorld().slots[16].cool[1]>0');
  console.log('Unit-02: pursuit, meals, saved position, pause, warning and explosion OK');
  await open();await check('!parentMode&&Team.leader()==="asuka"&&!SnowJourney.unlocked()');
- console.log('Dragon finale, two-second hold, all 5 scenes, hero last, gates, skip, explore and separate saves OK');
+ console.log('Dragon finale, three-second transition, all 5 scenes, hero last, gates, skip, explore and separate saves OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});
