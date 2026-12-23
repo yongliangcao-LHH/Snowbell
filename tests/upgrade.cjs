@@ -137,11 +137,12 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  console.log('Isle legacy ward conversion, break and recovery passed');
  await load('asuka',[0,7],{clocks:{asuka:.2},elites:[{x:3762,y:2795,hp:270,max:270,fire:5,type:'mage',scale:1}]});
  await E('frame(24)');await pic('plume');
- await check('!!document.querySelector(".di-dose")&&!!document.querySelector(".partial-heart")');
+ await check('!document.querySelector(".di-dose,.partial-heart")');
  await E('press("d-pause")');
  const pool=await E('state().fallout[0]'),hp=await E('state().hp');
  assert.ok(pool&&pool.t>0&&pool.t<1.1);
- assert.ok(Math.abs(hp-(6-pool.t*.06))<1e-5);
+ await check('Math.hypot(state().x-state().fallout[0].x,state().y-state().fallout[0].y)<=state().fallout[0].reach');
+ assert.equal(hp,6);
  await E('frame(30);press("map")');await parent();await E('press("d-begin")');
  assert.deepEqual(await E('state().fallout[0]'),pool);
  assert.equal(await E('state().hp'),hp);
@@ -149,7 +150,8 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await E('press("d-pause")');
  const after=await E('state()');
  assert.equal(after.fallout[0].x,pool.x);assert.equal(after.fallout[0].y,pool.y);
- assert.ok(Math.abs(after.hp-(6-after.fallout[0].t*.06))<1e-5);
+ assert.ok(after.fallout[0].t>pool.t);
+ assert.equal(after.hp,6);
  // Isolate the old pool from new rocket impacts on the escape path.
  assert.ok(after.rage>0&&after.fallout.some(q=>q.minor));
  await load('asuka',[0,7],{...after,rage:0,elites:[],fallout:[after.fallout[0]]});
@@ -157,7 +159,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await check('state().fallout.every(q=>Math.hypot(q.x-state().x,q.y-state().y)>q.reach)');
  const away=await E('state().hp');await E('press("d-resume");frame(12);press("d-pause")');
  assert.equal(await E('state().hp'),away);
- console.log('Isle detonation, fractional hearts, ground exposure after reload, moving out of the area passed');
+ console.log('Isle detonation, player safety inside fallout across reload, moving out of the area passed');
  await load('elsa',[0,0],{v:6,battle:true,maxLife:5438,life:2719,reborn:true,x:3456,y:955.5});
  await check('state().maxLife===29000&&state().life===14502&&state().bar===3');
  await E('press("d-pause");press("map")');await parent();await E('press("d-begin")');
@@ -183,12 +185,13 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  const td1=await E('td()');
  const t=td1.powers.fallout[0].t;
  assert.ok(t>0&&t<1.1);
- assert.ok(Math.abs(td1.hearts-(3-.03*t))<1e-6);
+ assert.equal(td1.hearts,3);
+ await check('!document.querySelector("#td-health.irradiated,#td-health .partial-heart")');
  assert.ok(Math.abs(td1.live.clouds[0].hp-(380-46-760*.05*t))<1e-6);
  await E('press("map");SnowJourney.load(23);press("td-resume");frame(6);press("td-pause")');
  const td2=await E('td()');
  const delta=td2.powers.fallout[0].t-t;
- assert.ok(delta>.1&&Math.abs(td2.hearts-td1.hearts+.03*delta)<1e-6);
+ assert.ok(delta>.1);assert.equal(td2.hearts,3);
  assert.ok(Math.abs(td1.live.clouds[0].hp-td2.live.clouds[0].hp-760*.05*delta)<1e-6);
  await E('press("td-resume");press("td-spell0")');
  await check('td().powers.shots.length===10&&td().powers.shots.every(b=>b.rage&&b.size===56&&b.damage===21&&b.reach===202)');
@@ -196,6 +199,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await E('frame(14);press("td-pause")');
  const td3=await E('td()');
  assert.ok(td3.powers.fallout.some(q=>q.minor&&q.reach===202)&&td3.cool[0]<15&&td3.powers.rage>0);
+ assert.equal(td3.hearts,2,'Only the witch strike costs a heart');
  assert.ok(Math.abs(15-td3.cool[0]-(td2.powers.rage-td3.powers.rage))<1e-6);
  // Recast the same salvo without residue. Re-enable the setting after launch
  // and reload the in-flight missiles. Unit-02's original fallout stays active.
@@ -209,7 +213,15 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.equal(clean.powers.shots.length,0);
  assert.equal(clean.powers.spent[-1],42);
  assert.ok(Math.abs(clean.live.clouds[0].hp-td3.live.clouds[0].hp)<1e-6);
- console.log('Tower detonation, independent fallout, opt-out per salvo, and partial hearts on reload passed');
+ assert.equal(clean.hearts,td3.hearts);
+ // Keep only the missile pool over both the witch and crystal on reload.
+ const missile=td3.powers.fallout.find(q=>q.minor);
+ td3.powers.fallout=[{...missile,x:204,y:413}];td3.live.strike=1.6;
+ await E(`Guard.stop();Guard.start(7,${JSON.stringify(td3)});press('td-resume');frame(7);press('td-pause')`);
+ const missileOnly=await E('td()');
+ assert.equal(missileOnly.hearts,td3.hearts);
+ assert.ok(missileOnly.live.clouds[0].hp<td3.live.clouds[0].hp);
+ console.log('Tower detonation, missile fallout, opt-out per salvo, enemy damage and crystal safety on reload passed');
  // Pin a moving storm to Elsa's actual formation position. Ice Spires were
  // checked above against the camera, so the two rules cannot be interchanged.
  await load('elsa',[7,7],{second:{elsa:0},elites:[{x:3840,y:2540,hp:4000,max:4000,type:'mage',fire:3,scale:1}]});

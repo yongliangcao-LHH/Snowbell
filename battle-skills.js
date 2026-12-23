@@ -175,11 +175,11 @@ window.BattleSkills=(()=>{
      else if(!q.minor&&q.reach>=30&&q.reach<=1500)detonate(p,q,q.reach,q.t,q.rise);
    }
  }
- // Fractions always use maximum HP. Two overlapping pools use the longer
- // remaining exposure for this frame, never two independent damage ticks.
- function irradiate(p,dt,group,hit,hero,maximum,immune=false){
+ // Only enemies are targets. Overlapping pools use the longest remaining
+ // exposure for this frame, calculated against each enemy's maximum HP.
+ function irradiate(p,dt,enemies,hit,maximum){
    const zones=p.magic.filter(e=>zone(e)&&e.t<A.exposure);
-   if(!zones.length||dt<=0)return 0;
+   if(!zones.length||dt<=0)return;
    const duration=m=>{
      let time=0;
      for(const q of zones)if((m.x-q.x)**2+(m.y-q.y)**2<=q.reach**2){
@@ -188,13 +188,12 @@ window.BattleSkills=(()=>{
      }
      return time;
    };
-   for(const m of group){
+   for(const m of enemies){
      const time=duration(m);
      if(!time||m.hp<=0)continue;
      const rate=m===p.boss?maximum*A.dragon/100:m.max*(m.elite?A.boss:A.mob)/100;
      if(rate>0)hit(m,time*rate,true);
    }
-   return immune?0:duration(hero)*A.player/100;
  }
  function heartIcon(hp,i,svg){
    if(hp<=i)return '<span class="j-empty">'+svg+'</span>';

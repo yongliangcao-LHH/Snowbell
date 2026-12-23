@@ -46,10 +46,8 @@
 .di-hearts>span{width:51px;height:51px}
 .partial-heart{position:relative}
 .partial-heart i{position:absolute;inset:0;display:grid;place-items:center}
-.di-promotion,.di-dose{display:flex;align-items:center;justify-content:center;color:#fff6c7;pointer-events:none;border:3px solid #ffda83;border-radius:40px;background:linear-gradient(#5f428fed,#272453ef);box-shadow:0 5px 14px #17132d5c}
-.di-promotion{gap:19px;font-size:36px}
+.di-promotion{display:flex;align-items:center;justify-content:center;color:#fff6c7;pointer-events:none;border:3px solid #ffda83;border-radius:40px;background:linear-gradient(#5f428fed,#272453ef);box-shadow:0 5px 14px #17132d5c;gap:19px;font-size:36px}
 #game .di-promotion :is(svg,img){width:58px;height:58px;object-fit:contain;flex-shrink:0}
-.di-dose,#td-health.irradiated{background:#174d34ed;border-color:#d3ff64;color:#defd96;border-radius:32px}
 .di-hearts .di-ward{position:relative}
 .di-ward b{position:absolute;right:-5px;bottom:0;width:30px;height:30px;background:#593959;border:2px solid #ffde61;border-radius:50%;color:#fff3a4;font:700 23px/26px sans-serif}
 .di-ranks{display:flex;gap:6px;height:100%}

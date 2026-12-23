@@ -363,10 +363,8 @@ window.IslePowers=(()=>{
      if(!r.clocks[id]&&ready&&talent(id,p,r,impact))r.clocks[id]=period(id);
    }
    if(p.magic.some(BattleSkills.zone)){
-     const dose=BattleSkills.irradiate(p,dt,[...alive(p),...(p.boss?[p.boss]:[])],hit,p,r.maxLife,invulnerable(p,r));
-     if(dose)r.hp=Math.max(0,r.hp-6*dose);
-     p.exposed=dose>0;
-   }else p.exposed=false;
+     BattleSkills.irradiate(p,dt,[...alive(p),...(p.boss?[p.boss]:[])],hit,r.maxLife);
+   }
    // Newly created slash trails and ice shards get their full lifetime.
    const n=p.magic.length;
    for(let i=0;i<n;i++){

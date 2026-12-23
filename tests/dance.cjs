@@ -30,9 +30,12 @@ for(const lead of [false,true])for(const enabled of [0,1]){
   const {p,r,step}=cast(lead),immune=lead&&!!enabled;
   assert.equal(P.invulnerable(p,r),immune);
   Dragon.hurt();assert.equal(r.hp,immune?6:5);
-  S.detonate(p,p,80);step(.25);
-  assert.equal(p.exposed,!immune);
-  assert.equal(r.hp,immune?6:5-6*.25*book.values.asuka.player/100);
+  p.hit=0;
+  for(const zone of [S.detonate,S.residue]){
+    p.magic=p.magic.filter(e=>!S.zone(e));
+    zone(p,p,80);step(.25);
+    assert.equal(r.hp,immune?6:5,'Standing in fallout must be safe even without immunity');
+  }
 }
 book.apply({});
 {

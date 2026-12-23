@@ -127,25 +127,23 @@ for(const fps of [15,60,120]){
 console.log('Cast-space spikes, fireballs, moon, sword beam, slash and tornado across camera pans passed');
 for(const fps of [15,60,120]){
  const pool={x:730,y:450},mob=monster(420),boss=monster(490,450,{elite:true}),dragon=monster(655);
- const p={magic:[],boss:dragon};
- s.detonate(p,pool,313);s.detonate(p,pool,313);
- const tick=hero=>{
-   const dose=s.irradiate(p,1/fps,[mob,boss,dragon],(m,n)=>m.hp-=n,hero,10000);
-   for(const e of p.magic)e.t+=1/fps;
-   return dose;
- };
- let taken=0;
- for(let n=0;n<fps;n++)taken+=tick(pool);
- close(taken,.01);
+ const p={...pool,foes:[mob,boss],boss:dragon};
+ const r={hp:5.5,maxLife:10000,ward:s.ward(2),party:['asuka','saber'],ranks:{asuka:[0,0],saber:[0,2]},
+   clocks:{asuka:20,saber:20},second:{asuka:20,saber:0}};
+ powers.init(p,r);
+ s.detonate(p,pool,313);s.residue(p,pool,313);
+ const tick=()=>powers.step(p,r,1/fps,(m,n)=>m.hp-=n);
+ for(let n=0;n<fps;n++)tick();
+ assert.equal(r.hp,5.5);assert.equal(s.wardLeft(r.ward),3);
  for(const [m,hp] of [[mob,8000],[boss,9500],[dragon,9900]])close(m.hp,hp);
  const old=s.fallout(p);p.magic=[];s.restoreFallout(p,old);
  assert.deepEqual(s.fallout(p),old);
- assert.equal(s.irradiate(p,1/fps,[],()=>{},pool,10000,true),0);
  mob.x=1100;
- for(let n=0;n<10*fps;n++)assert.equal(tick(mob),0);
+ for(let n=0;n<10*fps;n++)tick();
+ assert.equal(r.hp,5.5);assert.equal(s.wardLeft(r.ward),3);
  close(mob.hp,8000);close(boss.hp,7500);close(dragon.hp,9500);
 }
-console.log('Radiation on four kinds of target, overlapping, leaving, saving, invulnerability and expiry passed');
+console.log('Radiation on three enemy types, unchanged player HP and shields, overlap, leaving, saving and expiry passed');
 for(let tier=0;tier<=4;tier++){
  const p={x:740,y:400,foes:[],room:tier?'saber':null};
  const r={elapsed:0,level:1,party:['elsa'],rescued:['ana','lan','asuka'].slice(0,Math.max(0,tier-1)),help:0};

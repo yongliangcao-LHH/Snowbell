@@ -614,13 +614,7 @@ function flash(content,x,y,w,h,frames,duration=560,cls=''){
  function skills(dt){
    z.t+=dt;
    if(z.hero==='asuka'){
-     const dose=BattleSkills.irradiate(z,dt,z.clouds,(c,n)=>cleanse(c,n,false,true),anchor);
-     if(dose){
-       const last=Math.ceil(z.hearts*50);
-       z.hearts=Math.max(0,z.hearts-3*dose);
-       if(Math.ceil(z.hearts*50)!==last)updateStats();
-     }
-     $('#td-health').classList.toggle('irradiated',dose>0);
+     BattleSkills.irradiate(z,dt,z.clouds,(c,n)=>cleanse(c,n,false,true));
    }
    for(const e of z.magic.slice()){
      const prev=e.t;e.t+=dt;

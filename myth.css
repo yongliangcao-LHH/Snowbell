@@ -115,7 +115,6 @@
 .bm-locked i{background:#ffac27}
 #di-hud:has(.bm-locked:not([hidden])) .di-casts{display:none}
 .bm-control{left:181px;top:135px;padding:10px 19px;background:#731561;font-size:33px;font-variant-numeric:tabular-nums;border-color:#ffdaf9}
-#di-hud:has(.bm-control:not([hidden])) .di-dose{top:217px!important}
 #di-team[data-control=Frozen] .portrait{filter:saturate(.45) brightness(1.45) drop-shadow(0 0 11px #faa6ff)}
 #di-team[data-control=Frozen] .di-members:after{content:"";position:absolute;inset:0 -14%;clip-path:polygon(0% 40%,22% 18%,33% 47%,53% 0,70% 35%,100% 15%,95% 92%,49% 100%,6% 91%);background:linear-gradient(68deg,#862be0b8,#ffd9ff45 44%,#fff 46%,#e889ff45 48%,#9831d7c9)}
 #di-team[data-control=Rooted] .di-members:after,#di-team[data-control=Pulled] .di-members:after,#di-team[data-control=Chilled] .di-members:after{content:"";position:absolute;inset:60% -13% 3%;border:5px solid #fd7bff;border-radius:50%;box-shadow:0 0 7px #540059,inset 0 0 12px #ffcbfd;transform:rotate(-14deg)}

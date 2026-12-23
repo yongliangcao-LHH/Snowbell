@@ -16,7 +16,8 @@ async function exercise(){
  const previous={'asuka.enlarge':0,'asuka.exposure':5,'asuka.rate':0,'asuka.area':0,'asuka.power':40,
    'asuka.diameter':700,'asuka.mob':20,'saber.radius':[151,158,165,172,179,186,193,220],
    'ana.venom':Array.from({length:15},(_,i)=>+(10+10*i/14).toFixed(10)),'ana.hearts':3};
- fs.writeFileSync(path.join(dir,'skill-settings-v1.json'),JSON.stringify({lab:previous,parent:previous}));
+ const legacy={...previous,'asuka.player':100};
+ fs.writeFileSync(path.join(dir,'skill-settings-v1.json'),JSON.stringify({lab:legacy,parent:legacy}));
  const suffix=await Promise.all(['lab','parent','standard'].map(bridge));
  await run(async({open,evaluate:E,delay,shot,call})=>{
    await open('?mode=lab'+suffix[0]);
@@ -34,6 +35,8 @@ async function exercise(){
    const defaults=await E('Object.fromEntries(SkillBook.fields.map(f=>[f.id,f.initial]))');
    for(const [id,v] of Object.entries(previous))assert.deepEqual(defaults[id],v,id);
    assert.equal(defaults['asuka.radiation'],1);
+   assert.ok(!Object.hasOwn(defaults,'asuka.player'));
+   await check('!Object.hasOwn(SkillBook.values.asuka,"player")');
    await pic('editor');
    await E(`window.setNumber=(id,n,i=-1)=>{
      const el=document.querySelector('[data-id="'+id+'"] [data-slot="'+i+'"]');
@@ -58,7 +61,7 @@ async function exercise(){
      }
      return [seen.size,SkillBook.fields.length];
    })()`);
-   assert.deepEqual(all,[204,204]);
+   assert.deepEqual(all,[203,203]);
    await click('[data-pick=enemy]');await pic('editor-enemy');
    await check('$("#skill-hint").textContent.includes("首领战")');
    await E(`document.querySelector('[data-id="enemy.wing"] [data-slot]').focus();setNumber("enemy.wing",12)`);
@@ -118,7 +121,7 @@ async function exercise(){
        }
        return count;
      })()`);
-     assert.equal(count,534);await apply();
+     assert.equal(count,533);await apply();
      assert.deepEqual(await E('SkillBook.fields.filter(f=>!SkillBook.same(SkillBook.values[f.hero][f.key],trial[f.id])).map(f=>f.id)'),[]);
      const snapshot='JSON.stringify(SkillBook.values)',expected=await E(snapshot);
      await wait(async()=>await parent.evaluate(snapshot)===expected&&await child.evaluate(snapshot)===expected);
@@ -187,8 +190,12 @@ async function exercise(){
      await call('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir});
      const exported=path.join(dir,'Snowbell-skills.json');
      await act('export');await wait(()=>fs.existsSync(exported));
-     const values=JSON.parse(fs.readFileSync(exported,'utf8')).values;
+     const file=JSON.parse(fs.readFileSync(exported,'utf8')),values=file.values;
      assert.equal(values['asuka.rate'],75);assert.equal(values['asuka.radiation'],0);
+     assert.ok(!Object.hasOwn(values,'asuka.player'));
+     // An older file can still carry the retired option alongside valid settings.
+     values['asuka.player']=100;
+     fs.writeFileSync(exported,JSON.stringify(file));
      await act('reset-all');
      const {root:dom}=await call('DOM.getDocument');
      const {nodeId}=await call('DOM.querySelector',{nodeId:dom.nodeId,selector:'#skill-file'});
@@ -208,7 +215,7 @@ async function exercise(){
      await wait(async()=>JSON.stringify(await read(child))===JSON.stringify(fresh)&&JSON.stringify(await read(parent))===JSON.stringify(fresh));
      assert.ok(await child.evaluate('!window.SkillEditor&&!window.DragonLab'));
      assert.ok(await parent.evaluate('!window.SkillEditor&&!window.DragonLab'));
-     console.log('204 editable parameters, search, linear fill, invalid values, undo, independent targets, all profiles and live reset passed');
+     console.log('203 editable parameters, legacy radiation settings, search, linear fill, invalid values, undo, independent targets, all profiles and live reset passed');
     },root);
    },root);
  },root);

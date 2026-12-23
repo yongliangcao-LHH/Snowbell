@@ -538,9 +538,9 @@ window.Dragon=(()=>{
     const asuka=scene.teamNodes[team().indexOf('asuka')];
     if(asuka)asuka.classList.toggle('berserk',!!rage);
     const immune=IslePowers.invulnerable(scene,run);
-    const sig=[rage,Math.ceil(run.hp*50),scene.exposed,scene.promotion?.text,run.shield,remaining,immune,gain,scene.call?.map(c=>c.name).join('|'),run.bar,run.shift>0,n,run.level,hero,run.stars[hero],Math.ceil(progress*100),scene.cue>0,scene.text].join();
+    const sig=[rage,Math.ceil(run.hp*50),scene.promotion?.text,run.shield,remaining,immune,gain,scene.call?.map(c=>c.name).join('|'),run.bar,run.shift>0,n,run.level,hero,run.stars[hero],Math.ceil(progress*100),scene.cue>0,scene.text].join();
     if(scene.hud===sig)return;scene.hud=sig;
-    const callLeft=scene.exposed?446:window.dragonLab?184:64,callRight=rage?1218:1536;
+    const callLeft=window.dragonLab?184:64,callRight=rage?1218:1536;
     const title=guardian?'Guard '+guardian.tier+' / 4':!enemy?'Team Lv. '+run.level:run.myth?
       (SkyDragon.single(run)?island.lords[run.seals]:['','I','II','III'][run.bar]+' · Wukong'):
       ['','I · Dragon','II · Ice Dragon','III · Fury'][run.bar];
@@ -552,7 +552,6 @@ window.Dragon=(()=>{
       at('<strong>'+title+'</strong>'+(hero?Team.face(hero):'')+meter(progress*100)+'<b>'+(hero?icon('star'):'')+amount+'</b>',549,26,776,87,'di-panel di-progress '+(enemy||guardian?'di-danger'+status:''))+
       (run.myth&&!enemy?txt(island.objective(run),32,window.dragonLab?212:143,387,57,28,'bm-caption active'):'')+
       (rage?txt('RAGE · '+rage+'s',1234,127,260,56,32,'rage-clock'):'')+
-      (scene.exposed?txt('☢  −'+V.asuka.player+'% / s',235,122,194,55,29,'di-dose'):'')+
       (scene.promotion?at(pic(scene.promotion.icon)+'<span>'+scene.promotion.text+'</span>',440,204,720,78,'di-promotion enter'):'')+
       (gain?txt(gain===true?'Full!':'+'+gain+'s',724,723,152,60,36,'di-potion-gain'):'')+
       (enemy&&run.shift>0?(!run.myth&&run.life>0?txt(reveal,270,196,840,108,56,'di-phase enter'+status):''):
@@ -838,7 +837,7 @@ window.Dragon=(()=>{
    cancelAnimationFrame(frame);pen=null;p.mode='hold';
    run.shift||=3;
    stay();p.moving=false;p.flash=0;p.dancer=null;p.control=null;
-   p.potionTime=0;p.exposed=false;p.call=p.promotion=null;
+   p.potionTime=0;p.call=p.promotion=null;
    formation(0);hud();
    MythArt.interlude(p,run);
    save();frame=requestAnimationFrame(tick);

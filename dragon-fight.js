@@ -98,7 +98,7 @@ window.SkyDragon=(()=>{
      p.pattern=0;p.fire=r.myth?.45:1.15/frequency(r);p.spawn=2;p.foes=[];p.wardenIn=13;
      p.shots=[];p.magic=[];p.iceTrail=[];p.dancer=null;p.call=null;p.chill=0;p.hud='';
      if(r.myth){
-       p.control=null;p.controlGrace=0;p.fx=[];p.swords=[];p.exposed=false;
+       p.control=null;p.controlGrace=0;p.fx=[];p.swords=[];
        p.boss.facing=p.x<1251?-1:1;
      }
      if(p.machine){p.machine.lock=null;p.machine.grab=null}

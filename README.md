@@ -2,9 +2,9 @@
 
 **[下载游戏 · Download v1.14.0 ZIP](https://github.com/yongliangcao-LHH/Snowbell/releases/download/v1.14.0/Snowbell_v1.14.0.zip)** · [中文](#中文) · [English](#english) · [更新记录 · Changelog](CHANGELOG.md)
 
-本地测试版 **v1.15.0** 尚未发布，上方链接是 v1.14.0。打开 `Snowbell Dragon Lab.exe`，在“技能参数”下选择“怪物”调整血量和悟空的出招、追击及回血，或选择“Saber → 二技能”调整护盾层数和每层伤害。
+本地测试版 **v1.15.0** 尚未发布，上方链接是 v1.14.0。明日香的二号机自爆和狂暴导弹留下的辐射只伤害敌人，玩家和塔防水晶均免疫。打开 `Snowbell Dragon Lab.exe`，在“技能参数”下选择“怪物”调整血量和悟空的出招、追击及回血，或选择“Saber → 二技能”调整护盾层数和每层伤害。
 
-**v1.15.0** is a local test build. The download above is v1.14.0. Open `Snowbell Dragon Lab.exe` and select 技能参数 → 怪物 for enemy health and Wukong settings, or Saber → 二技能 for shield layers and damage per layer.
+**v1.15.0** is a local test build. The download above is v1.14.0. Radiation from Unit-02’s self-destruct and Asuka’s Rage missiles damages only enemies. The party and the Sky Guard crystal are immune. Open `Snowbell Dragon Lab.exe` and select 技能参数 → 怪物 for enemy health and Wukong settings, or Saber → 二技能 for shield layers and damage per layer.
 
 ## 中文
 

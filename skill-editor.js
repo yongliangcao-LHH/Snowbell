@@ -124,7 +124,7 @@ if(window.dragonLab)window.SkillEditor=(()=>{
      control='<div class="sk-curve" style="--cols:'+Math.min(8,v.length)+'">'+v.map((n,i)=>'<label class="'+(i===selected(f)?'sk-current':'')+'"><small>'+axis(f,i)+'</small>'+valInput(f,n,i)+'</label>').join('')+'</div>'+
       '<div class="sk-tools">'+button('flat',f.hero==='enemy'?'全行同值':'全级同值','','用首格数值填满这一行')+button('linear','等差填充','','从第一格到最后一格线性分配')+'</div>';
    }else if(toggle){
-     const detail=f.id==='asuka.radiation'?'<small>只影响导弹落点，二号机自爆仍会留下辐射区。</small>':'';
+     const detail=f.id==='asuka.radiation'?'<small>仅控制导弹落点。自爆和导弹的辐射都只伤敌人。</small>':'';
      control='<label class="sk-toggle"><input type="checkbox" data-switch '+(v?'checked':'')+' aria-label="'+f.label+'"><span>'+(v?'开启':'关闭')+'</span>'+detail+'</label>';
    }else{
      const max=f.initial===0?f.max:Math.max(f.min+f.step,Math.min(f.max,Math.max(f.initial*3,v||0,5*f.step)));

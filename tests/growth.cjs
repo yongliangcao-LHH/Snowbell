@@ -67,7 +67,7 @@ for(const rage of [false,true])for(let a=0;a<=7;a++){
  const copy={magic:[]};S.restoreFallout(copy,JSON.parse(JSON.stringify(S.fallout(p))));
  assert.equal(copy.magic.length,1);assert.equal(copy.magic[0].kind,'residue');near(copy.magic[0].t,0);
  S.detonate(copy,group[0],380);
- near(S.irradiate(copy,1,group,(m,d)=>m.hp-=d,group[0]),.01);
+ S.irradiate(copy,1,group,(m,d)=>m.hp-=d);
  near(group[0].hp,5000-n-1000);
 }
 for(const rage of [false,true]){
@@ -100,11 +100,11 @@ for(const td of [false,true])for(const enabled of [0,1]){
  assert.equal(S.fallout(p).length,enabled);
  const copy={magic:[]};
  S.restoreFallout(copy,JSON.parse(JSON.stringify(S.fallout(p))));
- near(S.irradiate(copy,1,group,damage,group[0]),enabled*.01);
+ S.irradiate(copy,1,group,damage);
  near(group[0].hp,5000-n-enabled*1000);
  const unit=enemy(1200);
  S.detonate(p,unit,380);
- near(S.irradiate(p,1,[unit],damage,unit),.01);near(unit.hp,4000);
+ S.irradiate(p,1,[unit],damage);near(unit.hp,4000);
  assert.equal(S.fallout(p).filter(q=>!q.minor).length,1);
 }
 {

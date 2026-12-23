@@ -144,7 +144,7 @@ function result(f,index){
    }
    if(id==='asuka'){
      p.machine={...o,reach:500};P.talent(id,p,r,add);out.push(r.rage);
-     out.push(S.irradiate(p,.1,enemies,add,o,r.maxLife),m.hp,elite.hp,dragon.hp);
+     S.irradiate(p,.1,enemies,add,r.maxLife);out.push(m.hp,elite.hp,dragon.hp);
    }
  }
  if(f.section==='b'||f.section==='t'){
@@ -216,7 +216,7 @@ function damage(group){
 function radiation(p,origin,r){
  const group=[mob(origin.x+r-.01),mob(origin.x+r+.01)];
  assert.equal(p.magic.find(S.zone).reach,r);
- S.irradiate(p,.25,group,add,origin);
+ S.irradiate(p,.25,group,add);
  assert.equal(group[0].hp,95000);assert.equal(group[1].hp,100000);edges++;
 }
 for(const td of [false,true]){
@@ -261,7 +261,7 @@ for(const changes of [{'asuka.radius':Array(8).fill(0)},{'asuka.exposure':0}]){
  assert.equal(m.hp,99972);
  assert.equal(near.hp<near.max,'asuka.exposure' in changes);
  assert.equal(p.magic.some(S.zone),false);
- assert.equal(S.irradiate(p,.5,[m,near],add,o),0);
+ S.irradiate(p,.5,[m,near],()=>assert.fail('Inactive radiation hit an enemy'));
 }
 Book.apply({});
 console.log('Custom explosion and radiation boundaries passed',edges);
@@ -269,7 +269,7 @@ if(process.env.SNOWBELL_PREVIEW){
  const lines=['# 雪铃谷 v'+fs.readFileSync(path.join(root,'VERSION'),'utf8').trim()+' 技能参数检测','',
    '使用 tests/parameters.cjs 逐次从默认配置开始，只改一个值，再执行相同的战斗场景。按技能等级、人数、救援顺序或阶段填写的每一格单独验证。','',
    '共 '+Book.fields.length+' 项，'+trials.length+' 个可调值。全部在相应场景中改变了战斗结果或技能状态，包括生成数量、弹体尺寸、位置、判定范围、计时、伤害、控制、恢复、护盾层数、破盾伤害、怪物血量、悟空出招或塔防额度。','',
-   '另在龙岛和塔防完成 '+edges+' 组自定义边界检查。爆炸以目标碰撞边缘判定，辐射按目标中心判定。普通导弹不留辐射。狂暴导弹落点与二号机自爆分别验证。','',
+   '另在龙岛和塔防完成 '+edges+' 组自定义边界检查。爆炸以目标碰撞边缘判定，辐射按目标中心判定。普通导弹不留辐射。狂暴导弹与二号机自爆的辐射仅影响敌人。','',
    '本表记录默认值和逐项检查结果。未穷举全部组合。塔防的单目标额度、目标抗性、当前技能等级和发射时机都会影响实战观感。'];
  for(const [key,name] of Object.entries(Book.names)){
    lines.push('','## '+name+' · '+totals[key]+' 个值','','| 分类 | 参数 | 搜索键 | 默认值 | 单位 | 通过 |','|---|---|---|---|---|---|');

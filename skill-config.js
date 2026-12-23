@@ -93,7 +93,6 @@ window.SkillBook=(()=>{
    p('mob','辐射 · 普通怪每秒',20,'%',0,100,.1);
    p('boss','辐射 · 首领每秒',5,'%',0,100,.1);
    p('dragon','辐射 · 巨龙每秒',1,'%',0,100,.1);
-   p('player','辐射 · 玩家或水晶',1,'%/秒',0,100,.1);
  }
  {
    const a=group('ana','a'),b=group('ana','b'),t=group('ana','t'),p=group('ana','p'),u=group('ana','u');
@@ -230,7 +229,7 @@ window.SkillBook=(()=>{
        }
        continue;
      }
-     if((id==='saber.growth'||id==='saber.reflect')&&Number.isFinite(v))continue;
+     if((id==='asuka.player'||id==='saber.growth'||id==='saber.reflect')&&Number.isFinite(v))continue;
      const f=byKey.get(id);
      if(!f)throw Error('未知参数，请使用本版导出的方案');
      const ok=Array.isArray(f.initial)?Array.isArray(v)&&v.length===f.initial.length&&v.every(n=>check(f,n)):check(f,v);
