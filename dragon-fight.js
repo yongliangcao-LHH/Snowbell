@@ -4,13 +4,30 @@ window.SkyDragon=(()=>{
  const previous=[725,1175,1740,2190,2625],legacyHealth=previous.map(h=>h*5),health=previous.map(h=>h*10),old=[580,940,1390,1750,2100];
  const sin=Math.sin,cos=Math.cos,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const fraction=(x,n)=>clamp(x/n,0,1);
- const maximum=health.at(-1)*6;
+ const M=window.SkillBook.values.enemy;
+ const maximum=1e7; // 100,000 base HP × the largest editable multiplier.
  const single=r=>r.myth&&r.seals<4;
- const scales=r=>!r.myth?[1,2,4]:single(r)?[1+r.seals]:[2,4.5,6];
- const capacity=(r,bar)=>r.baseLife*scales(r)[bar-1];
+ function capacity(r,bar){
+   const scale=!r.myth?M.dragon[bar-1]:single(r)?M.gates[r.seals]:M.wukong[bar-1];
+   return Math.max(1,Math.round(r.baseLife*scale));
+ }
+ // Keep the original party size even for custom profiles with duplicate values.
+ function reconcile(r){
+   if(!r.baseLife)return !r.maxLife&&!r.bossParty;
+   const size=r.bossParty??(health.indexOf(r.baseLife)+1);
+   if(!Number.isInteger(size)||size<1||size>5||!Number.isFinite(r.baseLife)||r.baseLife<=0||r.baseLife>100000)return false;
+   r.bossParty=size;r.baseLife=M.base[size-1];
+   if(r.maxLife){
+     const cap=capacity(r,r.bar);
+     if(!Number.isFinite(cap))return false;
+     if(r.maxLife!==cap)r.life=r.life/r.maxLife*cap;
+     r.maxLife=cap;
+   }
+   return true;
+ }
  function start(r){
-   // A party can recruit more heroes after retreating. Keep the dragon's original scale.
-   r.baseLife ||= health[r.party.length-1];
+   r.bossParty ||= health.indexOf(r.baseLife)+1||r.party.length;
+   r.baseLife=M.base[r.bossParty-1];
    r.bar=1;r.shift=0;r.life=r.maxLife=capacity(r,1);
  }
  function rebirth(r){
@@ -42,7 +59,7 @@ window.SkyDragon=(()=>{
      r.baseLife=r.reborn?Math.round(r.maxLife/1.5):r.maxLife;
      r.bar=r.reborn?3:r.life<=r.maxLife/2?2:1;
      const remaining=r.life/r.maxLife*(r.bar===2?2:1);
-     r.maxLife=capacity(r,r.bar);
+     r.maxLife=r.baseLife*[1,2,4][r.bar-1];
      r.life=Math.ceil(remaining*r.maxLife);
    }
    delete r.fury;delete r.reborn;
@@ -56,7 +73,7 @@ window.SkyDragon=(()=>{
    if(r.shift>0&&r.shift<=1.5&&r.life===r.maxLife){
      r.bar--;r.life=0;
    }else r.life*=1.5;
-   r.maxLife=capacity(r,r.bar);
+   r.maxLife=r.baseLife*[2,4.5,6][r.bar-1];
  }
  const frequency=r=>r.bar===2?4.8:r.bar===3?3.6:2.5;
  function strike(p,r,n,quiet=false){
@@ -252,5 +269,5 @@ window.SkyDragon=(()=>{
    }
    if(p.chill>0){circle(x,y,183,'#72deff33','#dbffff',6);sprite('frost',x-127,y-117,72)}
  }
- return {health,maximum,rebirth,upgrade,upgradeSix,upgradeSeven,upgradeEight,start,single,capacity,frequency,strike,transition,opacity,tick,draw,warnings};
+ return {get health(){return M.base},reconcile,maximum,rebirth,upgrade,upgradeSix,upgradeSeven,upgradeEight,start,single,capacity,frequency,strike,transition,opacity,tick,draw,warnings};
 })();

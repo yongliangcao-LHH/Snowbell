@@ -2,6 +2,10 @@
 
 **[下载游戏 · Download v1.14.0 ZIP](https://github.com/yongliangcao-LHH/Snowbell/releases/download/v1.14.0/Snowbell_v1.14.0.zip)** · [中文](#中文) · [English](#english) · [更新记录 · Changelog](CHANGELOG.md)
 
+本地测试版 **v1.15.0** 尚未发布，上方链接是 v1.14.0。打开 `Snowbell Dragon Lab.exe`，在“技能参数”下选择“怪物”调整血量和悟空的出招、追击及回血，或选择“Saber → 二技能”调整护盾层数和每层伤害。
+
+**v1.15.0** is a local test build. The download above is v1.14.0. Open `Snowbell Dragon Lab.exe` and select 技能参数 → 怪物 for enemy health and Wukong settings, or Saber → 二技能 for shield layers and damage per layer.
+
 ## 中文
 
 雪铃谷的歌丢了八个音符。选一位主角，从雪铃河湾出发，和孩子一起听英文提示、找图形规律、跟着闪烁的灯光敲出旋律。解谜没有倒计时，点一下题目就能再听一遍。完成三张地图的 24 关后，就能和伙伴一起守卫天空、探索龙岛。

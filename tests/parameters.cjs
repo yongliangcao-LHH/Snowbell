@@ -8,13 +8,13 @@ global.window=global;const noop=()=>'';
 for(const k of ['saveKey','addEventListener','sfx','sparkle','say','svg','g','icon','circ','gl','path','img','repeat','animate'])global[k]=noop;
 Object.assign(global,{IsleArt:{},SnowSummon:{play:()=>true},FrostArt:{foe:noop},data:{reduced:true},star:'',
  document:{addEventListener:noop},$:()=>null,game:{querySelectorAll:()=>[]},Team:{color:noop,name:noop}});
-for(const file of ['skill-config','battle-skills','balance','island','dragon-fight'])vm.runInThisContext(read(file));
+for(const file of ['skill-config','battle-skills','balance','island','wild','dragon-fight','myth-fight'])vm.runInThisContext(read(file));
 vm.runInThisContext(read('isle-powers').replace('return {init,join,step','return {advance,talent,castSecond,init,join,step'));
 vm.runInThisContext(read('dragon').replace('return {start,stop,reset,act,hasSave,retune};',
   'return {use(p,r){scene=p;run=r},unleash,collect,attack,hurt};')
   .replace(/function (hud|save|render)\(\)\{/g,'function $1(){return;'));
 vm.runInThisContext(read('defense').replace('return {names,start,act,stop,retune};',
-  'return {use(p){z=p},duration,act,impact,startBlizzard,hitFirst,detonate};')
+  'return {use(p){z=p},cloudLife,duration,act,impact,startBlizzard,hitFirst,detonate};')
   .replace('function persist(){','function persist(){return;')
   .replace('function cleanse(c,num,fromFriend=false,quiet=false,meal=null){','function cleanse(c,num){c.hp-=num;return;'));
 const S=BattleSkills,P=IslePowers,Book=SkillBook;
@@ -28,7 +28,35 @@ function world(id,rank,lv){
  P.init(p,r);Dragon.use(p,r);
  return {m,p,r,o};
 }
+function enemyResult(f,index){
+ const out=[],r={level:13,elapsed:600,explored:480,party:['elsa','ana'],myth:false};
+ for(const myth of [false,true])for(const area of [false,true]){
+   r.myth=myth;
+   for(const kind of ['spark','mage','wing','guard'])out.push(S.mobLife(kind,r,area));
+ }
+ for(const tier of [0,1,2,3,4])out.push(WildHunt.health(r,tier,false));
+ out.push(WildHunt.health(r,0,true));
+ const battle={party:Array(f.key==='base'?index+1:3),myth:false};
+ SkyDragon.start(battle);
+ for(const bar of [1,2,3])out.push(SkyDragon.capacity(battle,bar));
+ battle.myth=true;
+ for(let seals=0;seals<4;seals++)out.push(SkyDragon.capacity({...battle,seals},1));
+ for(const bar of [1,2,3]){
+   const state={...battle,seals:4,bar,life:10};
+   out.push(SkyDragon.capacity(state,bar));
+   const p={x:240,y:500,flight:0,pattern:4,boss:{x:1100,y:450,r:80,flash:0},warnings:[]};
+   MythFight.init(p,state);p.fire=1;
+   const api={hurt:noop,fireball:noop,ring:noop};
+   MythFight.tick(p,state,.05,api);
+   out.push(p.fire,p.boss.x);
+   if(bar===3){p.fire=0;MythFight.tick(p,state,.05,api);out.push(state.life)}
+ }
+ Guard.use({level:7,wave:7,waves:Array(8)});
+ for(const type of ['p','d','s','b',undefined])out.push(Guard.cloudLife(type));
+ return out;
+}
 function result(f,index){
+ if(f.hero==='enemy')return enemyResult(f,index);
  const h=f.hero,id=h==='common'?'elsa':h,a=f.initial.length===8?index:f.id==='asuka.unlock'?6:7,lv=f.initial.length===15?index+1:25;
  const {m,p,r,o}=world(id,a,lv),out=[];
  const dragon=mob(400,460,'dragon'),elite={...mob(),elite:true};
@@ -50,9 +78,9 @@ function result(f,index){
  }
  if(f.section==='u'||h==='common'){
    p.boss=dragon;m.guardian=true;
-   r.hp=0;r.shield=f.key==='cap'?3:0;
+   r.hp=0;if(f.key==='cap')r.ward=S.addLayers(null,3);
    Dragon.unleash(id);
-   out.push(r.life,m.hp,r.hp,r.shield,p.protect,p.chill,p.spawn);
+   out.push(r.life,m.hp,r.hp,S.wardLeft(r.ward),p.protect,p.chill,p.spawn);
    SkyDragon.tick(p,r,.1,{hurt:noop});out.push(p.flight);
    p.gems=[{...o,potion:true,t:1}];r.charge=0;Dragon.collect(.1);out.push(r.charge);
    Dragon.collect(999);out.push(r.charge);
@@ -132,9 +160,9 @@ function result(f,index){
      p.machine={...o,reach:500};P.talent(id,p,r,add);out.push(m.hp,r.second[id]);
    }else if(f.section==='b'){
      P.castSecond(id,p,r);
-     const e=p.magic[0];out.push(r.hp,e?.life,e?.reach,r.ward?.limit);
+     const e=p.magic[0];out.push(r.hp,e?.life,e?.reach,S.wardLeft(r.ward));
      if(id==='saber'){
-       S.absorb(p,r,o,1e6);const wave=p.magic.at(-1);out.push(wave.damage,wave.life);
+       while(r.ward)S.block(p,r,o);const wave=p.magic.at(-1);out.push(wave.damage,wave.life);
      }else{
        P.advance(p,e,.03,add);out.push(m.x,m.hp,m.frozen);
      }
@@ -239,8 +267,8 @@ Book.apply({});
 console.log('Custom explosion and radiation boundaries passed',edges);
 if(process.env.SNOWBELL_PREVIEW){
  const lines=['# 雪铃谷 v'+fs.readFileSync(path.join(root,'VERSION'),'utf8').trim()+' 技能参数检测','',
-   '使用 tests/parameters.cjs 逐次从默认配置开始，只改一个值，再执行相同的战斗场景。按等级或队伍人数填写的每一格单独验证。','',
-   '共 '+Book.fields.length+' 项，'+trials.length+' 个可调值。全部在相应场景中改变了战斗结果或技能状态，包括生成数量、弹体尺寸、位置、判定范围、计时、伤害、控制、恢复、护盾或塔防额度。','',
+   '使用 tests/parameters.cjs 逐次从默认配置开始，只改一个值，再执行相同的战斗场景。按技能等级、人数、救援顺序或阶段填写的每一格单独验证。','',
+   '共 '+Book.fields.length+' 项，'+trials.length+' 个可调值。全部在相应场景中改变了战斗结果或技能状态，包括生成数量、弹体尺寸、位置、判定范围、计时、伤害、控制、恢复、护盾层数、破盾伤害、怪物血量、悟空出招或塔防额度。','',
    '另在龙岛和塔防完成 '+edges+' 组自定义边界检查。爆炸以目标碰撞边缘判定，辐射按目标中心判定。普通导弹不留辐射。狂暴导弹落点与二号机自爆分别验证。','',
    '本表记录默认值和逐项检查结果。未穷举全部组合。塔防的单目标额度、目标抗性、当前技能等级和发射时机都会影响实战观感。'];
  for(const [key,name] of Object.entries(Book.names)){

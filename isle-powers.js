@@ -174,8 +174,8 @@ window.IslePowers=(()=>{
    const b=r.ranks[id][1];
    if(id==='asuka'){build(p);sfx('summon');return true}
    if(id==='saber'){
-     if(r.ward)return false;
-     r.ward=BattleSkills.ward(b,BattleSkills.ISLE_HIT,0,level(r,id));effect(p,'ward',p,1.1,{color:'#ffdb68'});sfx('save');
+     if(r.ward?.base)return false;
+     r.ward=BattleSkills.ward(b,r.ward);effect(p,'ward',p,1.1,{color:'#ffdb68'});sfx('save');
    }else if(id==='ana'){
      if(r.hp>=6)return false;
      r.hp=Math.min(6,r.hp+N.heal);

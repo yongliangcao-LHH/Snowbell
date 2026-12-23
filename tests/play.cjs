@@ -14,8 +14,8 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const has=k=>E('!!keyEl('+JSON.stringify(k)+')');
  const check=async expr=>assert.ok(await E('Boolean('+expr+')'),expr);
  const playing=id=>check('sounds.some(a=>a.src.endsWith("/'+id+'.mp3")&&!a.paused&&a.volume>0&&a.duration>100)');
- await open();await check('document.title.includes("v1.14.0")&&screen==="home"');
- await pic('home');await tap('settings');await check('modal.innerText.includes("v1.14.0")');await tap('resume');
+ await open();await check('document.title.includes("v1.15.0")&&screen==="home"');
+ await pic('home');await tap('settings');await check('modal.innerText.includes("v1.15.0")');await tap('resume');
  await tap('friends');
  for(const id of ['elsa','ana','saber','lan','asuka']){
    await tap('f-'+id);await tap('f-voice');await delay(240);
@@ -148,7 +148,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    await tap('d-ult-'+id);
    await check('game.inert&&readRun().charge===0&&readRun().life==='+(26250-Math.floor(26250*(pct*1.03)/100)));
    if(id==='ana')await check('readRun().hp===6');
-   if(id==='saber')await check('readRun().shield===2');
+   if(id==='saber')await check('readRun().ward.bonus===2&&BattleSkills.wardLeft(readRun().ward)>=2');
    await E("Dragon.act('d-ult-asuka')");
    if(id==='lan'){await advance(1);await advance(9,840)}else await skip();
    await check('!game.inert&&keyEl("d-ult-'+id+'").disabled&&readRun().charge===0');

@@ -52,7 +52,7 @@ for(const b of [0,1,2,3,4,5,12]){
 }
 {
  const {r,sim}=scenario('saber',0,0,25,0);
- sim(24);assert.equal(r.ward.limit,50);assert.equal(r.ward.absorbed,0);
+ sim(24);assert.equal(r.ward.base,1);assert.equal(r.ward.spent,0);
 }
 {
  const {p,r,tick}=scenario('lan',1,0,0,15,[unit(1100),unit(800),unit(950)]);
@@ -178,6 +178,17 @@ for(let a=0;a<=20;a++){
  eps(foes[2].hp,5000);
  const rose=scenario('ana',0,0,0,15,[unit(830)]);rose.sim(.3);
  assert.ok(rose.foes[0].x===936&&rose.foes[0].root>0);
+}
+{
+ const p={x:800,y:500,foes:[],room:'ana'},r={party:['elsa'],rescued:[],level:1,elapsed:0};
+ const m=wild.spawn(p,r,null,'briar');m.hp=m.max/2;
+ const original=wild.record(m);
+ window.SkillBook.apply({'enemy.palace':200,'enemy.rescue':[5,6,6,8]});
+ const changed=wild.spawn(p,r,original);
+ assert.equal(changed.max,245*5);assert.equal(changed.hp,changed.max/2);
+ const tuned=wild.record(changed);
+ window.SkillBook.apply({});
+ assert.equal(wild.spawn(p,r,tuned).hp,original.hp);
 }
 for(const type of Object.values(wild.guardFor)){
  const r={party:['elsa'],rescued:[],level:1,elapsed:0,help:0};

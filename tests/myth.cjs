@@ -126,21 +126,21 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await pic('sage-clones');
  // Isolate movement from healing, fallout and automatic shield renewal.
  await E(`p.boss.frozen=p.boss.root=0;p.warnings=[];p.pattern=4;p.fire=0;p.hit=10;p.protect=0;p.dancer=null;
-   p.magic=[];p.shots=[];r.rage=0;
+   p.magic=[];p.shots=[];r.rage=0;r.clocks.asuka=r.clocks.lan=20;p.machine=null;r.second.asuka=20;
    r.hp=6;r.ward=null;r.shield=0;r.second.saber=r.second.ana=8;frame();p.tx=1400;p.ty=730;frame(10)`);
  await pic('golden-eyes');
  await check('!$(".bm-locked").hidden&&$(".bm-locked strong").textContent==="Golden Eyes"');
- await E('frame(19)');await check('r.hp===6&&!$(".bm-locked").hidden');
- await E('frame(15);p.tx=p.x;p.ty=p.y');await check('r.hp===5&&p.warnings.some(w=>w.kind==="eyes"&&w.fired)');
+ await E('frame(12)');await check('r.hp===6&&!$(".bm-locked").hidden');
+ await E('for(let j=0;j<50&&!p.warnings.some(w=>w.kind==="eyes"&&w.fired);j++)frame();p.tx=p.x;p.ty=p.y');await check('r.hp===5&&p.warnings.some(w=>w.kind==="eyes"&&w.fired)');
  await pic('golden-eyes-fired');
  await empty('sage-iii');await check('r.bar===3&&r.life===157500&&r.maxLife===157500');
  await check('p.boss.kind==="wukong"&&BattleSkills.resist(p.boss)===.9');
- for(let i=0;i<19;i++){
+ for(let i=0;i<13;i++){
    await E('p.hit=9;for(let j=0;j<130&&p.pattern<'+(i+1)+';j++)frame();frame(10)');
    await check('$(".bm-skill strong").textContent===Object.values(MythFight.echoes).flat()['+i+']');
-   const control={0:'Freeze',1:'Freeze',2:'Freeze',3:'Slow',5:'Root',10:'Root',17:'Pull'}[i]||'';
+   const control={0:'Freeze',1:'Freeze',2:'Freeze',3:'Slow',5:'Root',11:'Pull'}[i]||'';
    assert.equal(await E('$(".bm-skill small").textContent'),control);
-   if([0,1,2,4,5,10,14,17].includes(i))await pic('change-'+i);
+   if([0,1,2,4,5,8,10,11].includes(i))await pic('change-'+i);
    if(i===1){
      // Wukong can be briefly interrupted while casting. Wait for the first
      // actual hit from the volley or the frost circle, not a fixed wall time.
@@ -176,14 +176,22 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await check('p.mode==="hold"&&r.bar===2&&r.shift>.9&&r.shift<1&&!r.life');
  await E('frame(18,50)');await check('r.bar===2&&!r.life');
  await E('frame()');await check('r.bar===3&&r.life===157500&&p.mode==="active"');
- // Verify an actual Ice Volley missile takes two hearts after the cast ends.
+ // A delayed Ice Volley still freezes but takes a single heart.
  await E(`r.second.saber=r.second.ana=9;r.ward=null;r.shield=0;r.hp=6;
      p.hit=0;p.fire=0;p.tx=p.x;p.ty=p.y;
      for(let j=0;j<65&&!p.bad.some(b=>b.style==='lance');j++)frame()`);
- await check('p.bad.some(b=>b.style==="lance"&&b.power===2)');
+ await check('p.bad.some(b=>b.style==="lance")');
  await E(`const dart=p.bad.find(b=>b.style==='lance');p.bad=[dart];p.boss.form=null;
    Object.assign(dart,{x:p.x,y:p.y});frame()`);
- await check('r.hp===4&&p.control?.type==="Frozen"');
+ await check('r.hp===5&&p.control?.type==="Frozen"');
+ // Remove the next attacks and player abilities to isolate the delayed staff strike.
+ await check('p.warnings.some(w=>w.combo&&w.kind==="staff")');
+ await E(`p.warnings=p.warnings.filter(w=>w.combo);p.fire=30;p.foes=[];p.bad=[];p.spawn=30;
+   p.magic=[];p.shots=[];p.machine=null;r.rage=0;
+   for(const id of r.party)r.second[id]=r.clocks[id]=p.attack[id]=20;
+   p.boss.frozen=p.boss.root=0;p.tx=p.x;p.ty=p.y;frame(35)`);
+ await check('r.hp===5&&p.hit>0&&p.warnings.some(w=>w.combo&&!w.fired)');
+ await E('frame(8)');await check('r.hp===4&&p.warnings.some(w=>w.combo&&w.fired)');
  // Exercise natural video completion separately, using a seek instead of waiting four minutes.
  await open('?mode=lab');await E('watch();press("lab-sage")');
  for(let k=0;k<70&&!await E('document.querySelector("video")?.readyState>=2');k++)await delay(100);

@@ -71,7 +71,7 @@ let source=read('dragon')
      Math.random=()=>[.86,.35,.61,.12][j]; // guard, wing, spark, mage at level 7
      spawn();
      const m=p.foes.pop();
-     stats[m.kind]=[m.hp,m.max,m.power,m.speed];
+     stats[m.kind]=[m.hp,m.max,m.speed];
      if(m.kind==='mage')mage=m;
    }
    if(boss)return {stats};
@@ -150,14 +150,17 @@ for(const boss of [false,true]){
  assert.equal(Object.keys(isle.stats).length,boss?2:4);
  assert.equal(Object.keys(myth.stats).length,4);
  for(const kind of Object.keys(isle.stats)){
-   const [hp,max,power,speed]=isle.stats[kind];
-   assert.deepEqual(Array.from(myth.stats[kind]),[hp*3,max*3,power*3,speed]);
+   const [hp,max,speed]=isle.stats[kind];
+   assert.deepEqual(Array.from(myth.stats[kind]),[hp*3,max*3,speed]);
  }
  if(boss){
-   for(const [kind,base] of [['mage',8],['guard',15]])assert.equal(myth.stats[kind][0],(base+2)*1.9*3);
- }else assert.deepEqual([isle.contact,isle.fire,myth.contact,myth.fire],[1,1,3,3]);
+   for(const [mountain,result] of [[true,myth],[false,isle]]){
+     const field=context.Dragon.mobs(names,mountain,false);
+     for(const [kind,entry] of Object.entries(result.stats))assert.equal(entry[0],field.stats[kind][0]*2);
+   }
+ }else assert.deepEqual([isle.contact,isle.fire,myth.contact,myth.fire],[1,1,1,1]);
 }
-console.log('Mountain field and arena mobs: 3x HP, contact and mage fireballs passed');
+console.log('Mountain mobs ×3 HP, both arenas ×2 field HP, contact and fireballs cost one heart');
 for(const n of [1,2,3,4,5]){
  const trials=Array.from({length:12},(_,i)=>context.Dragon.wild(names,n,i+1));
  for(const trial of trials){

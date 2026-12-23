@@ -59,9 +59,9 @@ run(async({call,open,evaluate:E,delay,shot})=>{
  await check('battle.boss.frozen>0&&battle.magic.some(e=>e.kind==="spikes")');
  await E('advance(5)');await pic('lab-spires');
  await E('press("");press("lead-saber");press("solo");setLabValue("lv-saber",15);press("field");advance(6)');
- await check('round.ward.limit===540');
+ await check('round.ward.base===8');
  await E('press("");setLabValue("lv-saber",30);press("apply");advance(2)');
- await check('round.level===30&&round.ward.limit===690&&BattleSkills.xpCost(round.level)===846');
+ await check('round.level===30&&round.ward.base===8&&BattleSkills.xpCost(round.level)===846');
  await E('press("");press("all");press("preset-30");setLabValue("lv-saber",65);setLabValue("lv-ana",8);setLabValue("b-ana",8)');
  await pic('lab-party');
  await check('$("#lab-xp").textContent.includes("Saber升级需 4101 颗星")');
@@ -71,11 +71,20 @@ run(async({call,open,evaluate:E,delay,shot})=>{
  await check('state().stars.saber===1200&&state().level===159');
  await E('observe();press("");press("preset-15");press("dragon");advance(20)');
  await pic('lab-combo');
- await check('round.party.length===5&&round.rage>0&&round.ward.limit===540&&round.level===71');
+ await check('round.party.length===5&&round.rage>0&&round.ward.base===8&&round.level===71');
  await check(`[...document.querySelectorAll(".di-call")].every(el=>{
     const box=el.getBoundingClientRect();
     return box.right<$(".rage-clock").getBoundingClientRect().left&&box.left>$(".lab-now").getBoundingClientRect().right
  })`);
+ // Retune the running dragon and a partly broken ward while paused, then reload.
+ await E('round.life=round.maxLife*.5;round.ward.spent=3;press("")');
+ await E('SkillSync.publish(["lab"],{"enemy.base":[1000,2000,3000,4000,4000],"enemy.dragon":[3,4,5],"saber.wardLayers":[1,2,3,4,5,6,7,12]})');
+ await check('round.bossParty===5&&round.maxLife===12000&&round.life===6000&&BattleSkills.wardLeft(round.ward)===9');
+ await check('state().life===6000&&state().ward.spent===3');
+ await open('?mode=lab');await E('observe();press("continue");advance(1)');
+ await check('state().maxLife===12000&&state().life===6000&&state().bossParty===5&&state().ward.base===12&&state().ward.spent===3');
+ await E('advance(1);press("");SkillSync.publish(["lab"],{})');
+ await check('round.maxLife===26250&&BattleSkills.wardLeft(round.ward)===5');
  assert.equal(await E(outside),untouched);
- console.log('Lab profiles isolated, controls hit-tested, rage and residue across reload, dragon arrow immunity, live ward levels, XP > 1000 OK');
+ console.log('Lab profiles isolated, controls hit-tested, rage and residue across reload, dragon arrow immunity, live HP and shield edits across saves, XP > 1000 OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

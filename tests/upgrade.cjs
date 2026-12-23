@@ -67,7 +67,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await check('!keyEl("d-pick1")&&!keyEl("d-pick0")&&state().ranks.ana.join()==="2,7"&&state().phase==="play"');
  await check('document.querySelector(".di-promotion").textContent.includes("Rose Ring")');
  await load('saber',[7,3],{ward:{absorbed:150},phase:'choice',draft:'saber'});
- await check('state().ward.absorbed===150&&state().ward.limit===360&&state().ranks.saber.join()==="7,4"');
+ await check('state().ward.spent===3&&state().ward.base===5&&state().ranks.saber.join()==="7,4"');
  await load('asuka',[7,0],{phase:'choice',draft:'asuka'});
  await check('state().ranks.asuka.join()==="7,1"&&document.querySelector(".di-promotion img").offsetWidth===58');
  await load('saber',[7,7],{phase:'choice',draft:'saber'});
@@ -129,12 +129,12 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.ok(surface.full>surface.half&&surface.half>20&&surface.melted<4);
  console.log('Map pan, stationary spire roots, feathered ice, overlap and gradual melt passed');
  await load('saber',[0,7],{ward:{absorbed:450},elites:[{x:3711,y:2675,hp:2500,max:2500,fire:1.4,type:'eclipse',scale:1}]});
- await E('frame(15)');await check('state().ward.absorbed===450&&document.querySelector(".di-ward b").textContent==="1"');
+ await E('frame(15)');await check('state().ward.spent===7&&document.querySelector(".di-ward b").textContent==="1"');
  await E('frame(44)');await pic('ripple');
  await E('frame(6)');await pic('ripple-edge');
  await E('press("d-pause")');
  await check('state().hp===6&&!state().ward&&state().second.saber>17&&state().second.saber<=18');
- console.log('Isle shield absorption, break and recovery passed');
+ console.log('Isle legacy ward conversion, break and recovery passed');
  await load('asuka',[0,7],{clocks:{asuka:.2},elites:[{x:3762,y:2795,hp:270,max:270,fire:5,type:'mage',scale:1}]});
  await E('frame(24)');await pic('plume');
  await check('!!document.querySelector(".di-dose")&&!!document.querySelector(".partial-heart")');
@@ -166,11 +166,11 @@ run(async({open,call,evaluate:E,delay,shot})=>{
    Guard.stop();Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,shield:true,powers:{hero:'saber',ward:{absorbed:50}},
      towers:Array(6).fill(null),live:{spawn:39,timer:2,clouds:[{index:-1,hp:310,travel:1800}],strike:.4,broken:true}});
    press('td-resume');frame(13);press('td-pause')`);
- await check('!td().shield&&td().hearts===3&&td().powers.wave.damage===10.8&&td().live.clouds[0].hp===299.2');
+ await check('!td().shield&&td().hearts===3&&td().powers.wave.damage===240&&td().live.clouds[0].hp===70');
  await E('press("map");SnowJourney.load(23);press("td-resume");frame(4)');
  await pic('td-ripple');
  await E('frame(26);press("td-pause")');
- await check('td().live.clouds[0].hp===299.2&&!td().powers.wave&&td().cool[1]>16');
+ await check('td().live.clouds[0].hp===70&&!td().powers.wave&&td().cool[1]>16');
  console.log('Reborn save migration and tower ripple across reload passed');
  await E(`Guard.stop();data.hero='asuka';data.buddies=Team.deal('asuka');save();
    Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,

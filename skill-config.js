@@ -1,10 +1,10 @@
 'use strict';
 // Only numeric combat parameters go through this schema. No scripts or save data.
 window.SkillBook=(()=>{
- const names={elsa:'艾莎',asuka:'明日香',ana:'安娜',saber:'Saber',lan:'蓝兔',common:'通用'};
+ const names={elsa:'艾莎',asuka:'明日香',ana:'安娜',saber:'Saber',lan:'蓝兔',enemy:'怪物',common:'通用'};
  const titles={elsa:['寒冰箭','暴风雪','冰刺','冰原','寒霜'],asuka:['火箭雨','二号机','自爆','狂暴与辐射','爆破'],
   ana:['玫瑰','治疗','玫瑰风暴','花毒','治愈'],saber:['飞剑','护盾','贯穿剑气',null,'圣盾'],lan:['月光','满月','星空剑舞',null,'守护']};
- const sections={a:'一技能',b:'二技能',t:'天赋',p:'被动',u:'绝招',td:'塔防',growth:'成长',team:'队伍'};
+ const sections={a:'一技能',b:'二技能',t:'天赋',p:'被动',u:'绝招',td:'塔防',growth:'成长',team:'队伍',mob:'普通怪',elite:'小首领与宫殿',lords:'巨龙与山门',sage:'孙悟空',cloud:'塔防怪物'};
  const fields=[],byKey=new Map(),values={};
  const line=(a,b,n=8)=>Array.from({length:n},(_,i)=>+(a+(b-a)*i/(n-1)).toFixed(10));
  const talent=(a,b)=>line(a,b,15);
@@ -57,7 +57,7 @@ window.SkillBook=(()=>{
    t('delay','破土延迟',.35,'秒',.05,5,.05);
    t('spikes','冰冻时间',talent(1.6,3.28),'秒',0,30,.1);
    t('clear','清除火球',1,'开关',0,1);
-   p('ratio','半径占暴风雪范围',50,'%',1,200);
+   p('ratio','半径占暴风雪范围',25,'%',1,200);
    p('linger','离开后保留',5,'秒',0,20,.5);
    p('slow','冰面减速',talent(20,60),'%',0,100,.1);
    p('mob','普通怪每秒失血',3,'%',0,100,.1);
@@ -137,9 +137,8 @@ window.SkillBook=(()=>{
    a('fly','飞出速度',1260,'单位/秒',10,5000);
    a('flight','飞出时间',1.55,'秒',.1,10,.05);
    b('second','破盾后冷却',18,'秒',.1,240,.5);
-   b('capacity','基础吸收上限',line(50,400),'点',10,100000);
-   b('growth','每级额外容量',10,'点',0,1000);
-   b('reflect','破盾反伤比例',20,'%',0,500,.5);
+   b('wardLayers','护盾层数',[1,2,3,4,5,6,7,8],'层',1,99);
+   b('breakDamage','破盾每层伤害',30,'点',0,10000,.5);
    b('wave','涟漪时长',1.55,'秒',.3,10,.05);
    t('damage','剑气基础伤害',94,'点',0,9999);
    t('beam','剑气总宽度',talent(288,360),'单位',10,2000,.1);
@@ -188,6 +187,32 @@ window.SkillBook=(()=>{
    td('summon','伙伴对女巫伤害',70,'%',0,100);
    td('summonCap','伙伴对女巫伤害上限',145,'点',0,9999);
  }
+ {
+   const mob=group('enemy','mob'),elite=group('enemy','elite'),boss=group('enemy','lords'),
+     sage=group('enemy','sage'),cloud=group('enemy','cloud');
+   mob('spark','火花怪基础血量',5,'点',1,10000,.5);
+   mob('wing','飞翼怪基础血量',4,'点',1,10000,.5);
+   mob('guard','守卫小怪基础血量',15,'点',1,10000,.5);
+   mob('mage','法师小怪基础血量',8,'点',1,10000,.5);
+   mob('mountain','山境小怪血量倍率',3,'倍',.1,100,.1);
+   mob('arena','首领战小怪血量倍率',2,'倍',.1,100,.1);
+   elite('wild','野外小首领基础血量',57,'点',1,10000);
+   elite('reinforcement','巨龙增援首领基础血量',41,'点',1,10000);
+   elite('palace','宫殿守卫基础血量',100,'点',1,10000);
+   elite('rescue','按救援顺序的血量倍率',[4,6,6,8],'倍',.1,100,.5);
+   boss('base','按人数锁定的基础血量',[7250,11750,17400,21900,26250],'点',1,100000);
+   boss('dragon','巨龙各阶段血量倍率',[1,2,4],'倍',.01,100,.1);
+   boss('gates','四座山门血量倍率',[1,2,3,4],'倍',.01,100,.1);
+   sage('wukong','各阶段血量倍率',[2,4.5,6],'倍',.01,100,.1);
+   sage('tempo','各阶段出招速度',[100,125,140],'%',50,250);
+   sage('pursuit','追击速度',[595,740,830],'单位/秒',50,2500);
+   sage('heal','变身安娜自动回复',10,'%',0,100,.5);
+   cloud('puff','普通云怪基础血量',5,'点',1,10000);
+   cloud('dash','飞行云怪基础血量',4,'点',1,10000);
+   cloud('shell','盔甲怪基础血量',11,'点',1,10000);
+   cloud('king','云王基础血量',34,'点',1,10000);
+   cloud('witch','星之女巫血量',760,'点',1,100000);
+ }
  const clone=x=>Array.isArray(x)?x.slice():x;
  const same=(a,b)=>Array.isArray(a)?Array.isArray(b)&&a.length===b.length&&a.every((n,i)=>n===b[i]):a===b;
  function check(f,n){
@@ -197,6 +222,15 @@ window.SkillBook=(()=>{
    if(!set||typeof set!=='object'||Array.isArray(set))throw Error('方案格式错误');
    const clean={};
    for(const [id,v] of Object.entries(set)){
+     // Older exports used points. Convert the curve once and keep unrelated overrides.
+     if(id==='saber.capacity'&&Array.isArray(v)&&v.length===8&&v.every(n=>Number.isInteger(n)&&n>=10&&n<=100000)){
+       if(!Object.hasOwn(set,'saber.wardLayers')){
+         const curve=v.map(n=>Math.min(99,Math.ceil(n/50)));
+         if(!same(curve,byKey.get('saber.wardLayers').initial))clean['saber.wardLayers']=curve;
+       }
+       continue;
+     }
+     if((id==='saber.growth'||id==='saber.reflect')&&Number.isFinite(v))continue;
      const f=byKey.get(id);
      if(!f)throw Error('未知参数，请使用本版导出的方案');
      const ok=Array.isArray(f.initial)?Array.isArray(v)&&v.length===f.initial.length&&v.every(n=>check(f,n)):check(f,v);

@@ -34,11 +34,11 @@ for(const [level,course] of courses.entries()){
          for(let q=0;q<3;q++)amount+=balance.unitDamage(c,wave,seqs.length,z.spent,q===2);
          assert.equal(balance.unitDamage(c,wave,seqs.length,{...z.spent},true),0);
        }else if(hero==='saber'){
-         const s=ctx.BattleSkills,owner={ward:s.ward(level,s.TOWER_HIT,0,1+level*2)},p={magic:[]};
-         const hits=Math.ceil(owner.ward.limit/s.TOWER_HIT);
-         for(let k=0;k<hits;k++)assert.ok(s.absorb(p,owner,c,s.TOWER_HIT));
+         const s=ctx.BattleSkills,owner={ward:s.ward(level)},p={magic:[]};
+         const hits=s.wardLeft(owner.ward);
+         for(let k=0;k<hits;k++)assert.ok(s.block(p,owner,c));
          amount=p.magic[0].damage;
-         assert.equal(amount,(5+7*level)/5);
+         assert.equal(amount,30*(level+1));
          checks++;continue;
        }else amount=balance.budget(hero,i,c,wave,seqs.length);
        assert.ok(amount>=0&&amount<max&&amount*100<=max*pct,hero+' '+i+' '+max);

@@ -20,12 +20,25 @@ for(let lv=16;lv<=999;lv++){
  for(const fn of [P.scale,S.mastery,S.poisonRate])assert.ok(fn(lv)>fn(lv-1));
  assert.equal(S.rageTime(lv),10);
 }
-for(const [lv,cap] of [[15,540],[30,690],[90,1290]]){
- const p={magic:[],ward:S.ward(7,S.ISLE_HIT,350,lv)};
- assert.deepEqual(p.ward,{limit:cap,absorbed:350});
- assert.equal(S.wardLimit(7,S.TOWER_HIT,lv),cap/10);
- for(let n=350;n<cap;n+=50)assert.ok(S.absorb(p,p,{x:15,y:20},50));
- assert.ok(!p.ward);assert.equal(p.magic.length,1);near(p.magic[0].damage,cap/5);
+// Capacity depends on skill rank alone. Only the last hit emits a wave.
+{
+ const p={magic:[]},o={x:15,y:20};
+ const hit=()=>S.block(p,p,o);
+ p.ward=S.ward(2);
+ assert.ok(hit());assert.equal(S.wardLeft(p.ward),2);
+ p.ward=S.restoreWard(7,p.ward);
+ assert.equal(S.wardLeft(p.ward),7);
+ p.ward=S.addLayers(p.ward,2);
+ assert.equal(S.wardLeft(p.ward),9);
+ for(let n=8;n>=1;n--){assert.ok(hit());assert.equal(S.wardLeft(p.ward),n);assert.equal(p.magic.length,0)}
+ assert.ok(hit());assert.equal(p.ward,null);assert.equal(p.magic.length,1);near(p.magic[0].damage,300);
+ assert.ok(!hit());
+ SkillBook.apply({'saber.wardLayers':[3,4,5,6,7,8,9,12],'saber.breakDamage':37.5});
+ p.ward=S.addLayers(null,2);hit();p.ward=S.ward(0,p.ward);
+ assert.equal(S.wardLeft(p.ward),4);
+ while(p.ward)hit();
+ near(p.magic[1].damage,187.5);
+ SkillBook.apply({});
 }
 for(const rate of [0,50]){
  SkillBook.apply(rate?{'asuka.rate':rate}:{});

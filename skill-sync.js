@@ -18,11 +18,12 @@ window.SkillSync=(()=>{
    sets=next;const text=JSON.stringify(next[mode]);
    if(text===signature)return;
    signature=text;
+   const previous={...SkillBook.values.enemy};
    SkillBook.apply(next[mode]);
    if(url)try{localStorage.setItem(cached,text)}catch{}
    if(notify){
-     if(screen==='dragon')window.Dragon?.retune();
-     if(screen==='guard')window.Guard?.retune();
+     if(screen==='dragon')window.Dragon?.retune(previous);
+     if(screen==='guard')window.Guard?.retune(previous);
      if(document.querySelector('#lab'))window.DragonLab?.update();
    }
  }

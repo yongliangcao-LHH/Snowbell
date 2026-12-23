@@ -13,7 +13,7 @@ window.Dragon=(()=>{
      if(id==='saber')return n+' blades · R '+BattleSkills.orbitRadius(rank);
      return n+' '+({saber:'blades',elsa:'arrows',asuka:'rockets',ana:'flowers'})[id]+' · ATK ↑';
    }
-   if(id==='saber')return BattleSkills.wardLimit(rank,BattleSkills.ISLE_HIT,IslePowers.level(run,id)+1)+' HP · Shield';
+   if(id==='saber')return BattleSkills.wardLimit(rank)+' × Shield';
    const cd=IslePowers.secondary(id,rank);
    return ({elsa:'Freeze '+IslePowers.frostTime(rank)+'s',asuka:rank+1>=V.asuka.unlock?'Group bite · R '+IslePowers.biteRadius:'Faster bites',lan:'Pull '+IslePowers.moonTime(rank)+'s',
       ana:'Heal · '+cd+'s'})[id];
@@ -130,7 +130,11 @@ window.Dragon=(()=>{
      return [id,bonus];
    }));
    p.charge=Math.min(p.charge,C.charge);p.shield=Math.min(p.shield,V.saber.cap);
-   p.ward=p.ward&&p.party?.includes?.('saber')?BattleSkills.ward(p.ranks.saber[1],BattleSkills.ISLE_HIT,p.ward.absorbed,IslePowers.level(p,'saber')):null;
+   const previousWard=p.ward;
+   p.ward=p.party?.includes?.('saber')?BattleSkills.restoreWard(p.ranks.saber[1],previousWard):null;
+   if(p.shield&&p.party?.includes?.('saber')&&!p.retryShield){
+     p.ward=BattleSkills.addLayers(p.ward,p.shield);p.shield=0;
+   }
    p.wardenIn=Number.isFinite(p.wardenIn)?clamp(p.wardenIn,0,42):22;
    p.wardens=valid(p.wardens,1e6)?p.wardens:0;
    p.spawned=valid(p.spawned,1e6)?p.spawned:p.wardens;
@@ -158,7 +162,7 @@ window.Dragon=(()=>{
       p.phase==='farewell'&&(!p.myth||!p.battle||p.life||p.shift||p.seals===4&&p.bar!==3)||
       ['ritual','gift','won'].includes(p.phase)&&(!p.myth||p.seals!==4||p.battle||!island.near(p,4))||
       !valid(p.maxLife,SkyDragon.maximum)||!Number.isFinite(p.life)||p.life<0||p.life>p.maxLife||typeof p.battle!=='boolean'||
-      p.maxLife&&(!SkyDragon.health.includes(p.baseLife)||p.maxLife!==SkyDragon.capacity(p,p.bar))||
+      !SkyDragon.reconcile(p)||
       !validTransition(p)||
       p.battle&&(!p.maxLife||!island.near(p,p.myth?p.seals:island.gate))||
       p.phase==='gate'&&(!island.near(p,island.gate)||p.battle)||
@@ -177,6 +181,7 @@ window.Dragon=(()=>{
      p[key]=Object.fromEntries(p.party.filter(id=>Number.isFinite(times?.[id])).map(id=>[id,clamp(times[id],0,
        key==='clocks'?IslePowers.period(id):IslePowers.secondary(id,p.ranks[id][1]))]));
    }
+   if(previousWard&&!p.ward&&p.party.includes('saber'))p.second.saber=BattleSkills.WARD_CD;
    p.orbit=p.party.includes('saber')&&Number.isFinite(p.orbit?.left)&&Number.isFinite(p.orbit.angle)?
        {left:clamp(p.orbit.left,-160,BattleSkills.ORBIT),angle:p.orbit.angle%TAU}:null;
    p.level=levelOf(p);
@@ -219,8 +224,9 @@ window.Dragon=(()=>{
      if(run.myth||interlude(run))record.target={x:p.boss.x,y:p.boss.y};
      if(run.myth){
        if(p.control)record.control={...p.control};
+       record.anaCycle=p.anaCycle;
        // Never resume a dangerous cast without showing its full warning.
-       if(p.warnings.some(w=>!w.fired&&(p.boss.channel||w.kind==='eyes'))){
+       if(p.warnings.some(w=>!w.fired&&!w.combo&&(p.boss.channel||w.kind==='eyes'))){
          record.pattern=Math.max(0,p.pattern-1);record.fire=.38;
        }
      }
@@ -374,7 +380,7 @@ window.Dragon=(()=>{
    }
    const pulse=ground?.pulse;
    if(team().includes('saber')&&pulse&&[pulse.x,pulse.y,pulse.t,pulse.damage].every(Number.isFinite)&&
-      pulse.t>=0&&pulse.t<BattleSkills.WAVE_TIME&&pulse.damage>0&&pulse.damage<=BattleSkills.reflected(BattleSkills.wardLimit(7,BattleSkills.ISLE_HIT,IslePowers.level(run,'saber')))){
+      pulse.t>=0&&pulse.t<BattleSkills.WAVE_TIME&&pulse.damage>=0&&pulse.damage<=BattleSkills.maxRipple){
      const seen=new Set(scene.foes.filter((m,i)=>pulse.eliteHits?.[i]));
      if(pulse.dragonHit&&scene.boss)seen.add(scene.boss);
      const area=[pulse.area?.x,pulse.area?.y].every(Number.isFinite)?pulse.area:
@@ -505,7 +511,7 @@ window.Dragon=(()=>{
       for(const m of p.foes)BattleSkills.poison(m,lv);
       if(p.boss&&!run.shift)BattleSkills.poison(p.boss,lv);
    }
-   if(id==='saber')run.shield=Math.min(V.saber.cap,run.shield+V.saber.layers);
+   if(id==='saber')run.ward=BattleSkills.addLayers(run.ward,V.saber.layers);
    if(id==='lan')p.protect=Math.max(V.lan.protect,p.protect);
    if(id==='elsa'&&(!p.boss||!run.shift)){p.chill=p.boss?V.elsa.slowTime*(1-IslePowers.resist(p.boss)):0;p.spawn=V.elsa.spawn}
    hud();save();
@@ -527,7 +533,7 @@ window.Dragon=(()=>{
     dock();
     if(sage)MythArt.status(scene,run);
     const gain=scene.potionTime>0?scene.potionGain:0;
-    const remaining=run.ward?Math.ceil((run.ward.limit-run.ward.absorbed)/BattleSkills.ISLE_HIT):0;
+    const remaining=BattleSkills.wardLeft(run.ward);
     const rage=Math.ceil(run.rage||0);
     const asuka=scene.teamNodes[team().indexOf('asuka')];
     if(asuka)asuka.classList.toggle('berserk',!!rage);
@@ -708,7 +714,9 @@ window.Dragon=(()=>{
     IslePowers.join(run,id);squad();island.mount(scene,run);hud();render();showUpgrade();
  }
  function refreshWard(id){
-    if(id==='saber'&&run.ward)run.ward=BattleSkills.ward(run.ranks.saber[1],BattleSkills.ISLE_HIT,run.ward.absorbed,IslePowers.level(run,id));
+    if(id!=='saber'||!run.ward)return;
+    run.ward=BattleSkills.restoreWard(run.ranks.saber[1],run.ward);
+    if(!run.ward)run.second.saber=BattleSkills.WARD_CD;
  }
  function upgradeSkill(id,i){
     run.ranks[id][i]++;run.level=levelOf(run);
@@ -730,7 +738,7 @@ window.Dragon=(()=>{
    const rows=group.map(id=>{
       const [a,b]=run.ranks[id],lv=IslePowers.level(run,id);
       const status=id==='asuka'&&run.rage?'Rage '+Math.ceil(run.rage)+'s':id==='asuka'&&scene.machine?'Active':id==='saber'&&run.ward?
-        (run.ward.limit-run.ward.absorbed)+' HP':timer(run.second[id]);
+        BattleSkills.wardLeft(run.ward)+' × Shield':timer(run.second[id]);
       const passive=id==='elsa'?'Ice −'+Math.round(BattleSkills.frostSlow(lv)*100)+'%':
         id==='ana'?'Poison '+Number((BattleSkills.poisonRate(lv)*100).toFixed(1))+'%':
         id==='lan'?Number(IslePowers.danceTime(lv).toFixed(1))+'s dance':id==='saber'?'Width '+Math.round(2*IslePowers.beamWidth(lv)):'Blast '+Math.round(IslePowers.blastRange(lv));
@@ -941,7 +949,6 @@ window.Dragon=(()=>{
      if(m!=='lab'||team()[0]!==cfg.party[0]||team().length!==cfg.party.length||team().some(id=>!cfg.party.includes(id)))return;
      run.ranks=cfg.ranks;run.bonus=cfg.bonus;run.level=levelOf(run);
      run.rage=Math.min(run.rage,BattleSkills.rageTime(IslePowers.level(run,'asuka')));
-     if(run.ward&&run.ward.absorbed>=BattleSkills.wardLimit(run.ranks.saber[1],BattleSkills.ISLE_HIT,IslePowers.level(run,'saber')))run.ward=null;
      refreshWard('saber');
      if(cfg.ready){
        // Remove the old level's spells before giving the new build its turn.
@@ -994,7 +1001,7 @@ window.Dragon=(()=>{
    }
    if(k.startsWith('d-pick')&&m==='choice')return choose(+k.at(-1));
    if(k==='d-retry'&&m==='retry'){
-      run.hp=MAX;run.shield=1;run.help=Math.min(2,run.help+1);run.phase='play';
+      run.hp=MAX;run.shield=1;run.retryShield=true;run.help=Math.min(2,run.help+1);run.phase='play';
       setup();save();return;
    }
    if(k==='d-resume'&&m==='paused')return resume();
@@ -1011,7 +1018,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
    else{ob.x+=(to.x-ob.x)*d/distLeft;ob.y+=(to.y-ob.y)*d/distLeft}
    return distLeft;
  }
- const foes={spark:[5,99,76],wing:[4,163,82],guard:[15,78,109],mage:[8,84,96]};
+ const foes={spark:[99,76],wing:[163,82],guard:[78,109],mage:[84,96]};
  function spawn(reinforcement){
     const p=scene;
     if(p.foes.length>=(p.boss?26:p.room?5:57))return;
@@ -1033,26 +1040,23 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       }
       if(dist(xy,p)<410)return;
     }
-    const [base,speed,w]=foes[kind];
-    const level=Math.min(30,run.level-1);
-    const normalHP=p.boss?(base+Math.min(3,team().length-1))*1.9:p.room?base*1.8:
-       (base+n)*(1.42+.11*(team().length-1)+.09*Math.min(16,level)+.018*level)*
-        (1.20+.0005*run.explored);
-    const power=run.myth?3:1,hp=normalHP*power;
-    p.foes.push({...xy,kind,hp,max:hp,power,r:w*.38,w,speed:speed+5*n+Math.min(28,level*1.5),
+    const [speed,w]=foes[kind],level=Math.min(30,run.level-1);
+    const hp=BattleSkills.mobLife(kind,run,p.boss||p.room);
+    p.foes.push({...xy,kind,hp,max:hp,r:w*.38,w,speed:speed+5*n+Math.min(28,level*1.5),
       slow:0,frozen:0,root:0,flash:0,phase:Math.random()*TAU,fire:2+Math.random()});
  }
  function ring(o,color,r,d=.42){
    if(!data.reduced)scene.fx.push({...point(o.x,o.y),color,r,d,time:d});
  }
- function hurt(power=1,locked=false){
+ function hurt(locked=false){
     const p=scene;
-    if((!locked&&p.hit>0)||IslePowers.invulnerable(p,run))return;
-    if(BattleSkills.absorb(p,run,p,BattleSkills.ISLE_HIT*power)){
-      if(!run.ward)run.second.saber=BattleSkills.WARD_CD;
+    if((locked!==true&&p.hit>0)||IslePowers.invulnerable(p,run))return;
+    const hasSecond=run.ward?.base;
+    if(BattleSkills.block(p,run,p)){
+      if(!run.ward&&hasSecond)run.second.saber=BattleSkills.WARD_CD;
       sfx(run.ward?'save':'shatter');ring(p,'#ffde65',130);
     }else if(run.shield){run.shield--;sfx('save');ring(p,'#8becff',141)}
-    else{run.hp=Math.max(0,run.hp-power);sfx('oops');p.flash=.33;ring(p,'#ff4967',130)}
+    else{run.hp=Math.max(0,run.hp-1);sfx('oops');p.flash=.33;ring(p,'#ff4967',130)}
     p.hit=1.9+run.help*(p.boss?2.35:1.1);
  }
  function damage(m,n,quiet=false){
@@ -1079,8 +1083,8 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
    }
    if(scene.sound<=0){sfx('pop');scene.sound=.22}
  }
- function fireball(o,angle,speed,r,{echo:style,power=1,seal=null}={}){
-   scene.bad.push({...point(o.x,o.y),angle,speed,r,style,power,seal,age:0});
+ function fireball(o,angle,speed,r,{echo:style,seal=null}={}){
+   scene.bad.push({...point(o.x,o.y),angle,speed,r,style,seal,age:0});
  }
  function enemyStep(dt){
    const p=scene,n=team().length-1;
@@ -1105,7 +1109,7 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
       const speed=m.speed*(m.slow>0 ? .82 : 1)*(1-(m.iceSlow||0))*(1-run.help*.14);
       if(m.elite)WildHunt.step(m,p,dt,{hurt,fireball,ring,approach,turn},run);
       else if(m.kind==='mage'&&dist(m,p)<550){
-        if((m.fire-=dt)<=0){fireball(m,turn(m,p),174,20,{power:m.power});m.fire=3.75}
+        if((m.fire-=dt)<=0){fireball(m,turn(m,p),174,20);m.fire=3.75}
       }else approach(m,p,speed*dt);
       for(let j=0;j<i;j++){
          const u=p.foes[j],min=m.r+u.r,dx=m.x-u.x,dy=m.y-u.y;
@@ -1118,14 +1122,14 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
          }
       }
       if(!m.elite&&dist(m,p)<m.r+32){
-        hurt(m.power);const a=turn(p,m);Object.assign(m,polar(p,a,198));m.slow=.44;
+        hurt();const a=turn(p,m);Object.assign(m,polar(p,a,198));m.slow=.44;
       }
    }
    for(const b of p.bad){
       b.x+=dt*Math.cos(b.angle)*b.speed;b.y+=dt*Math.sin(b.angle)*b.speed;b.age+=dt;
       if(dist(b,p)<b.r+23){
         if(b.style==='lance')MythFight.afflict(p,run,'Frozen');
-        b.age=11;hurt(b.power);
+        b.age=11;hurt();
       }
    }
    p.bad=p.bad.filter(b=>b.age<10&&dist(b,p)<1700);
@@ -1363,17 +1367,27 @@ const turn=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
     if(scene?.mode==='ritual')scene.visibility();
     if(document.hidden&&scene?.mode==='active')pause();
  });
- function retune(){
+ function retune(previous){
    if(!run||!scene||!scene.attack){loaded=false;return}
+   if(previous){
+     SkyDragon.reconcile(run);
+     const changed=key=>!SkillBook.same(previous[key],V.enemy[key]);
+     for(const m of scene.foes){
+       const arena=scene.boss||scene.room;
+       const resize=m.elite?changed(m.lifeKey)||scene.room&&changed('rescue'):
+         changed(m.kind)||run.myth&&changed('mountain')||arena&&changed('arena');
+       if(!resize)continue;
+       const max=m.elite?WildHunt.health(run,m.tier,scene.boss):BattleSkills.mobLife(m.kind,run,arena);
+       m.hp=m.hp/m.max*max;m.max=max;
+       if(m.elite)m.scale=WildHunt.growth(run);
+     }
+   }
    run.charge=Math.min(run.charge,C.charge);
    run.shield=Math.min(run.shield,V.saber.cap);
    for(const id of team()){
      run.clocks[id]=Math.min(run.clocks[id],IslePowers.period(id));
      run.second[id]=Math.min(run.second[id],IslePowers.secondary(id,run.ranks[id][1]));
      scene.attack[id]=Math.min(scene.attack[id],V[id].interval*(team()[0]===id?C.interval/100:1));
-   }
-   if(run.ward&&run.ward.absorbed>=BattleSkills.wardLimit(run.ranks.saber[1],BattleSkills.ISLE_HIT,IslePowers.level(run,'saber'))){
-     run.ward=null;run.second.saber=V.saber.second;
    }
    refreshWard('saber');
    if(run.orbit)run.orbit.left=Math.min(run.orbit.left,BattleSkills.ORBIT);

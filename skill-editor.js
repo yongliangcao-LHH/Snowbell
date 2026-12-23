@@ -7,6 +7,7 @@ if(window.dragonLab)window.SkillEditor=(()=>{
  const button=(act,title,cls='',tip=title)=>'<button type="button" class="'+cls+'" data-edit="'+act+'" title="'+tip+'" aria-label="'+tip+'">'+title+'</button>';
  const entries=Object.entries(labels);
  let draft,hero,tab,targets,undo,source,original,changedOnly,saving;
+ let mobKind='guard';
  const isOpen=()=>!!el('#skill-editor');
  const get=f=>Object.hasOwn(draft,f.id)?draft[f.id]:f.initial;
  const label=(id,section)=>sections[section]+(titles[id]?.['abtpu'.indexOf(section)]?' · '+titles[id]['abtpu'.indexOf(section)]:'');
@@ -26,14 +27,33 @@ if(window.dragonLab)window.SkillEditor=(()=>{
  }
  function selected(f){
    if(!Array.isArray(f.initial))return -1;
-   if(f.hero==='common')return DragonLab.read().party.length-1;
+   if(f.hero==='common'||f.id==='enemy.base')return DragonLab.read().party.length-1;
+   if(f.hero==='enemy')return -1;
    const {a,b,lv}=DragonLab.levels(f.hero);
    return f.initial.length===15?Math.min(14,lv-1):f.section==='a'?a:b;
  }
  function preview(){
    const hint=el('#skill-hint');
    if(query()||changedOnly)return;
-   if(hero==='asuka'&&['a','p'].includes(tab)){
+   if(hero==='enemy'){
+     const params=Object.fromEntries(entriesFor(hero).map(f=>[f.key,get(f)]));
+     const {party}=DragonLab.read(),base=params.base[party.length-1];
+     const hp=series=>series.map(n=>Math.max(1,Math.round(n*base))).join(' / ');
+     const team={party,explored:0,level:party.reduce((v,id)=>v+DragonLab.levels(id).lv-1,1)};
+     const field=BattleSkills.mobLife(mobKind,team,false,params);
+     const monster=byKey.get('enemy.'+mobKind).label.replace('基础血量','');
+     hint.textContent={
+       mob:'按当前队伍、探索 0 秒试算　'+monster+' · 龙岛 '+num(field)+' → 首领战 '+num(field*params.arena)+'　山境 '+num(field*params.mountain)+' → 首领战 '+num(field*params.mountain*params.arena),
+       elite:'小首领另计人数和战斗时间。宫殿按已救出的伙伴数提升档次，选择稍后入队也计入。',
+       lords:party.length+' 人 · 巨龙 '+hp(params.dragon)+'　山门 '+hp(params.gates),
+       sage:party.length+' 人 · 三阶段血量 '+hp(params.wukong)+'　变身安娜时按当阶段上限回复。',
+       cloud:'云怪和云王还会随关卡、波次成长。星之女巫使用固定血量。'
+     }[tab];
+   }else if(hero==='saber'&&tab==='b'){
+     const layers=get(byKey.get('saber.wardLayers'))[DragonLab.levels('saber').b];
+     const damage=get(byKey.get('saber.breakDamage'));
+     hint.textContent='每次受击掉 1 层。当前二技能 '+layers+' 层 × 每层 '+damage+' 点，破盾时对每个波及的敌人造成 '+num(layers*damage)+' 点伤害。';
+   }else if(hero==='asuka'&&['a','p'].includes(tab)){
      const {a}=DragonLab.levels(hero),params={};
      for(const f of entriesFor(hero))params[f.key]=get(f);
      const from=BattleSkills.rockets(a,false,params),to=BattleSkills.rockets(a,true,params);
@@ -70,7 +90,7 @@ if(window.dragonLab)window.SkillEditor=(()=>{
    const search=query(),box=el('#skill-list'),top=reset?0:box.scrollTop;
    const tabs=Object.keys(sections).filter(s=>fields.some(f=>f.hero===hero&&f.section===s));
    if(!tabs.includes(tab))tab=tabs[0];
-   el('#skill-tabs').innerHTML=search||changedOnly?'<strong>'+(changedOnly?'全部自定义参数':'搜索全部英雄与技能')+'</strong>'+button('clear','返回技能列表'):
+   el('#skill-tabs').innerHTML=search||changedOnly?'<strong>'+(changedOnly?'全部自定义参数':'搜索全部战斗参数')+'</strong>'+button('clear','返回技能列表'):
      tabs.map(s=>button('tab-'+s,label(hero,s),tab===s?'selected':'')).join('');
    const visible=fields.filter(f=>{
      if(changedOnly&&!touched(f))return false;
@@ -84,8 +104,14 @@ if(window.dragonLab)window.SkillEditor=(()=>{
    box.innerHTML=visible.map(f=>row(f,search||changedOnly)).join('')||'<p class="sk-empty">当前没有匹配的参数。</p>';
    box.scrollTop=top;update();
  }
+ function axis(f,i){
+   if(f.id==='enemy.gates')return ['百目真人','魔将莲眼','百眼魔君','灵吉'][i];
+   if(f.id==='enemy.rescue')return '第 '+(i+1)+' 位';
+   if(f.initial.length===5)return (i+1)+' 人';
+   return (i+1)+(f.hero==='enemy'?' 阶段':' 级');
+ }
  function valInput(f,v,i=-1){
-   const title=names[f.hero]+' '+f.label+(i>=0?' '+(i+1)+(f.initial.length===5?' 人':' 级'):'');
+   const title=names[f.hero]+' '+f.label+(i>=0?' '+axis(f,i):'');
    const valid=check(f,v);
    return '<input type="number" inputmode="decimal" data-slot="'+i+'" aria-label="'+title+'" aria-invalid="'+!valid+'" title="默认 '+num(i<0?f.initial:f.initial[i])+' · 允许 '+f.min+'～'+f.max+'" min="'+f.min+'" max="'+f.max+'" step="'+(f.step===1?1:'any')+'" value="'+num(v)+'">';
  }
@@ -95,9 +121,8 @@ if(window.dragonLab)window.SkillEditor=(()=>{
      '<b>'+f.label+'</b>'+(toggle?'':'<em>'+f.unit+'</em>')+'</div>';
    let control;
    if(array){
-     const levels=v.length===5?'人':'级';
-     control='<div class="sk-curve">'+v.map((n,i)=>'<label class="'+(i===selected(f)?'sk-current':'')+'"><small>'+(i+1)+levels+'</small>'+valInput(f,n,i)+'</label>').join('')+'</div>'+
-      '<div class="sk-tools">'+button('flat','全级同值','','用首格数值填满这一行')+button('linear','等差填充','','从第一格到最后一格线性分配')+'</div>';
+     control='<div class="sk-curve" style="--cols:'+Math.min(8,v.length)+'">'+v.map((n,i)=>'<label class="'+(i===selected(f)?'sk-current':'')+'"><small>'+axis(f,i)+'</small>'+valInput(f,n,i)+'</label>').join('')+'</div>'+
+      '<div class="sk-tools">'+button('flat',f.hero==='enemy'?'全行同值':'全级同值','','用首格数值填满这一行')+button('linear','等差填充','','从第一格到最后一格线性分配')+'</div>';
    }else if(toggle){
      const detail=f.id==='asuka.radiation'?'<small>只影响导弹落点，二号机自爆仍会留下辐射区。</small>':'';
      control='<label class="sk-toggle"><input type="checkbox" data-switch '+(v?'checked':'')+' aria-label="'+f.label+'"><span>'+(v?'开启':'关闭')+'</span>'+detail+'</label>';
@@ -116,10 +141,10 @@ if(window.dragonLab)window.SkillEditor=(()=>{
    game.inert=true;audio.stopVoice();
    modal.innerHTML='<div id="skill-editor" lang="zh-CN" role="dialog" aria-modal="true" aria-label="技能参数">'+
     '<header><div><h1>技能参数</h1><small id="skill-summary"></small></div>'+
-    '<input id="skill-search" type="search" placeholder="搜索全部英雄、技能或参数" aria-label="搜索全部技能参数">'+
+    '<input id="skill-search" type="search" placeholder="搜索英雄、怪物或参数" aria-label="搜索全部技能参数">'+
     '<label class="sk-source">载入<select id="skill-source" aria-label="载入已有配置">'+entries.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join('')+'</select></label>'+
     button('import','导入')+button('export','导出')+'<input type="file" hidden id="skill-file" accept=".json,application/json">'+button('close','×','sk-exit','关闭编辑器')+'</header>'+
-    '<div class="sk-body"><aside>'+Object.entries(names).map(([id,n])=>'<button data-pick="'+id+'">'+(id==='common'?'<i>⚙</i>':Team.face(id))+'<span>'+n+'<small></small></span></button>').join('')+
+    '<div class="sk-body"><aside>'+Object.entries(names).map(([id,n])=>'<button data-pick="'+id+'">'+(id==='common'?'<i>⚙</i>':id==='enemy'?'<i class="sk-enemy" aria-hidden="true"></i>':Team.face(id))+'<span>'+n+'<small></small></span></button>').join('')+
     button('changed','仅看自定义')+'</aside><main><nav id="skill-tabs"></nav><div id="skill-hint"></div><div id="skill-list"></div></main></div>'+
     '<div class="sk-actions">'+button('undo','撤销上次操作')+button('reset-hero','重置当前英雄')+button('reset-all','全部恢复默认')+'<span id="skill-message" role="status" aria-live="polite"></span></div>'+
     '<footer><div><strong>生效范围</strong>'+entries.map(([id,n])=>'<label><input name="target" type="checkbox" value="'+id+'" '+(id==='lab'?'checked':'')+'>'+n+'</label>').join('')+
@@ -130,6 +155,8 @@ if(window.dragonLab)window.SkillEditor=(()=>{
    root.addEventListener('input',input);
    root.addEventListener('focusin',e=>{
      if(e.target.matches('input[data-slot],input[type=range]'))undo=structuredClone(draft);
+     const f=byKey.get(e.target.closest('.sk-row')?.dataset.id);
+     if(f?.section==='mob'&&f.unit==='点'){mobKind=f.key;preview()}
    });
    el('#skill-source').onchange=e=>{
      source=e.target.value;loadDraft(SkillSync.profile(source),'已载入'+labels[source]+'，勾选生效范围后保存。');
@@ -195,7 +222,7 @@ if(window.dragonLab)window.SkillEditor=(()=>{
    const b=e.target.closest('button');if(!b||b.disabled||saving)return;
    const act=b.dataset.edit;
    if(b.dataset.pick){
-     hero=b.dataset.pick;changedOnly=false;el('#skill-search').value='';tab=hero==='common'?'growth':tab;
+     hero=b.dataset.pick;changedOnly=false;el('#skill-search').value='';tab=hero==='common'?'growth':hero==='enemy'?'mob':tab;
      render();note();return;
    }
    if(act==='clear'){changedOnly=false;el('#skill-search').value='';return render()}

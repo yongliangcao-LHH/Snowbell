@@ -15,8 +15,9 @@
 #skill-editor select{cursor:pointer}
 #skill-editor .sk-exit{font:38px/1 sans-serif;width:60px;height:60px;padding:0;border-radius:50%}
 #skill-editor .sk-body{display:grid;grid-template-columns:249px minmax(0,1fr);gap:26px;margin:22px 0 12px;height:616px}
-#skill-editor aside{display:grid;grid-template-rows:repeat(6,82px) 58px;gap:11px}
-#skill-editor aside [data-pick]{padding:8px 14px;text-align:left;background:#262b4d}
+#skill-editor aside{display:grid;grid-template-rows:repeat(7,73px) 49px;gap:8px}
+#skill-editor .sk-enemy{background:url('art/myth/spirits.png') no-repeat left top/200% 200%}
+#skill-editor aside [data-pick]{padding:4px 14px;text-align:left;background:#262b4d}
 #skill-editor aside span:not(.team-face){font-weight:bold;font-size:24px}
 #skill-editor aside small{display:block;font-size:17px;font-weight:400;color:var(--muted)}
 #skill-editor :is(i,.team-face){display:grid;place-items:center;width:60px;height:60px;font-style:normal;font-size:41px}
@@ -41,7 +42,7 @@
 #skill-editor input[aria-invalid=true]{border-color:#ff7d7d;background:#542d46;color:white}
 #skill-editor input[type=range]{flex:auto;width:220px;height:45px;accent-color:var(--mint);cursor:pointer;touch-action:none}
 #skill-editor .sk-scalar small{width:140px;text-align:right}
-#skill-editor .sk-curve{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+#skill-editor .sk-curve{display:grid;grid-template-columns:repeat(var(--cols,8),minmax(0,1fr));gap:8px}
 #skill-editor .sk-curve label{text-align:center}
 #skill-editor .sk-curve input{width:100%;font-size:21px;padding:9px 0;border-radius:11px}
 #skill-editor .sk-curve small{font-size:16px;display:block;margin-bottom:3px}

@@ -16,14 +16,23 @@ window.WildHunt=(()=>{
    const rescued=new Set([...(r.rescued||[]),...r.party.slice(1)]);
    return Math.min(4,rescued.size+1);
  }
- const factor=t=>[1,2,3,3,4][t];
+ const M=window.SkillBook.values.enemy;
+ const factor=t=>t?M.rescue[t-1]:2;
+ const lifeKey=(tier,boss)=>tier?'palace':boss?'reinforcement':'wild';
+ function health(r,tier,boss){
+   const n=r.party.length;
+   const extra=tier?39*n+6*Math.min(20,r.level):boss?13*n:18*n+4*Math.min(22,r.level);
+   const base=M[lifeKey(tier,boss)]+extra;
+   return Math.max(1,Math.round(factor(tier)*Math.round(base*growth(r))));
+ }
  const frequency=t=>[2.6,2.6,3.2,3.75,4.8][t]||2.6;
  const extraRays=t=>Math.max(0,t-1)*3;
  const growth=r=>1+Math.min(1200,r.elapsed||0)/3000;
  const range=(m,p)=>Math.hypot(m.x-p.x,m.y-p.y);
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function record(m){
-   const {x,y,hp,max,type,fire,scale,tier}=m;return {x,y,hp,max,type,fire,scale,tier,...BattleSkills.ailments(m)};
+   const {x,y,hp,max,type,fire,scale,tier}=m;
+   return {x,y,hp,max,type,fire,scale,tier,base:M[m.lifeKey],multiplier:factor(tier),...BattleSkills.ailments(m)};
  }
  function valid(m){
    return m&&order.includes(m.type)&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&
@@ -35,22 +44,23 @@ window.WildHunt=(()=>{
    if(!saved&&!p.room)r.spawned=(r.spawned||0)+1;
    const [kind,name,resist,color]=types[id],scale=growth(r);
    const tier=p.room?stage(r):0;
-   const hp=2*factor(tier)*Math.round((p.room?100+39*r.party.length+6*Math.min(20,r.level):
-       p.boss?41+13*r.party.length:57+18*r.party.length+4*Math.min(22,r.level))*scale);
+   const hp=health(r,tier,p.boss);
    const right=p.x<(inside?800:SnowIsland.width/2),above=p.y<(inside?500:SnowIsland.height/2);
    const x=inside?(p.room?1185:right?1420:180):p.x+(right?585:-585);
    const y=inside?(p.room?495:above?663:309):p.y+(above?169:-169);
-   const m={x,y,kind,name,resist:tier?[0,.2,.35,.5,.6][tier]:resist,color,type:id,elite:true,guardian:!!p.room,tier,hp,max:hp,
+   const m={x,y,kind,name,lifeKey:lifeKey(tier,p.boss),resist:tier?[0,.2,.35,.5,.6][tier]:resist,color,type:id,elite:true,guardian:!!p.room,tier,hp,max:hp,
      r:p.room?88:57,w:p.room?237:154,fire:1.1/frequency(tier),flash:0,phase:0,root:0,slow:0,frozen:0,scale};
    if(saved){
      BattleSkills.restoreAilments(m,saved);
      Object.assign(m,{x:saved.x,y:saved.y,hp:saved.hp,max:saved.max});
-     // Leaving every palace before winning must never lock four tier-one guards.
-     if(p.room&&saved.tier!==tier){
+     // An editor change while away from a room should preserve the HP fraction.
+     // With the same settings, keep the original roll and time scaling intact.
+     const base=saved.base??window.SkillBook.byKey.get('enemy.'+m.lifeKey).initial;
+     const multiplier=saved.multiplier??(tier?window.SkillBook.byKey.get('enemy.rescue').initial[tier-1]:2);
+     if(p.room&&saved.tier!==tier||base!==M[m.lifeKey]||multiplier!==factor(tier)){
        m.hp=saved.hp/saved.max*hp;m.max=hp;
-     }
+     }else if(Number.isFinite(saved.scale))m.scale=clamp(saved.scale,1,1.4);
      m.fire=Number.isFinite(saved.fire)?clamp(saved.fire,0,5):1/frequency(tier);
-     m.scale=(!p.room||saved.tier===tier)&&Number.isFinite(saved.scale)?clamp(saved.scale,1,1.4):scale;
    }else if(!p.room){
      p.cue=2.2;p.text=name;
      if(!p.boss)say('A little boss is coming!');
@@ -143,5 +153,5 @@ window.WildHunt=(()=>{
    c.strokeText(label,x,y-18);c.fillText(label,x,y-18);c.restore();
    sprite('star',x,y-57,m.guardian?52:36);
  }
- return {types,frequency,guardFor,valid,record,spawn,populate,step,draw,growth,stage,factor};
+ return {types,health,frequency,guardFor,valid,record,spawn,populate,step,draw,growth,stage,factor};
 })();

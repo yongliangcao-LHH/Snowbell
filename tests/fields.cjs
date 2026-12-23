@@ -21,18 +21,18 @@ for(let a=0;a<=7;a++){
    assert.ok(s.moonTime(a)>s.moonTime(a-1));
  }
  assert.equal(powers.secondary('saber',a),18);
- for(const unit of [s.ISLE_HIT,s.TOWER_HIT]){
-   const p={magic:[]},owner={ward:s.ward(a,unit)},center={x:400,y:450};
+ {
+   const p={magic:[]},owner={ward:s.ward(a)},center={x:400,y:450};
    for(let j=0;j<=a;j++){
-     assert.equal(s.absorb(p,owner,center,unit),true);
+     assert.equal(s.block(p,owner,center),true);
      if(j<a){
-       assert.equal(p.magic.length,0);assert.equal(owner.ward.absorbed,(j+1)*unit);
-       owner.ward=s.ward(a,unit,owner.ward.absorbed);
+       assert.equal(p.magic.length,0);assert.equal(owner.ward.spent,j+1);
+       owner.ward=s.restoreWard(a,owner.ward);
      }
    }
    assert.equal(owner.ward,null);assert.equal(p.magic.length,1);
    const e=p.magic[0],near=monster(403),mid=monster(708),far=monster(1600,1000),miss=monster(1680);
-   assert.equal(e.damage,(a+1)*unit/5);assert.ok(!s.absorb(p,owner,center,unit));
+   assert.equal(e.damage,(a+1)*30);assert.ok(!s.block(p,owner,center));
    for(let j=0;j<28;j++){
      const prev=e.t;e.t+=.06;
      s.ripple(e,prev,[near,mid,far,miss],(m,n)=>m.hp-=n);
@@ -62,7 +62,7 @@ for(const fps of [15,60,120]){
  for(let i=0;i<fps;i++){elsa.x=i%2?400:500;tick()}
  assert.deepEqual([mob,boss,dragon].map(m=>Math.round(10000-m.hp)),[300,100,10]);
  close(mob.iceSlow,.6);close(boss.iceSlow,.36);close(dragon.iceSlow,.18);
- assert.equal(p.iceTrail[0].radius,s.frostReach(7)/2);
+ assert.equal(p.iceTrail[0].radius,s.frostReach(7)/4);
  elsa.x=1350;
  for(let j=0;j<5*fps-1;j++)tick();
  close(mob.iceSlow,.6);

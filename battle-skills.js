@@ -25,6 +25,13 @@ window.BattleSkills=(()=>{
  const control=(m,key,seconds)=>{m[key]=Math.max(m[key]||0,seconds*(1-resist(m)))};
  const count=(id,a)=>V[id].count[rank(a)];
  const bounces=a=>L.hops[rank(a)];
+ // The arena uses the same team and exploration progress as a field spawn.
+ function mobLife(kind,r,arena=false,params=V.enemy){
+   const level=Math.min(30,r.level-1),tier=Math.min(3,Math.floor(level/3));
+   const growth=1.42+.11*(r.party.length-1)+.09*Math.min(16,level)+.018*level;
+   const field=(params[kind]+tier)*growth*(1.20+.0005*r.explored)*(r.myth?params.mountain:1);
+   return arena?field*params.arena:field;
+ }
  const frostTime=b=>E.duration[rank(b)];
  const frostReach=b=>E.reach[rank(b)];
  const frostSlow=lv=>at(E.slow,lv)/100;
@@ -98,22 +105,41 @@ window.BattleSkills=(()=>{
  const power=(id,a,lv=1+a)=>base[id]*(1+C.rank/100*rank(a)/MAX_RANK+C.level/100*Math.min(14,lv-1)+(mastery(lv)-1))*
    (id==='saber'?1+B.amp/100*rank(a)/MAX_RANK:1);
  const xpCost=lv=>(lv-1)**2+5;
- // A heart represents a different amount of damage in the two combat modes.
- const ISLE_HIT=50,TOWER_HIT=5;
- // Rank improves the base. Personal level keeps strengthening an active shield.
- const wardLimit=(b,unit,lv=1)=>Math.round((B.capacity[rank(b)]+(lv-1)*B.growth)*unit/ISLE_HIT);
- const reflected=n=>n*B.reflect/100;
- function ward(b,unit,absorbed=0,lv=1){
-   const limit=wardLimit(b,unit,lv);
-   return {limit,absorbed:Number.isInteger(absorbed)&&absorbed>=0&&absorbed<limit&&absorbed%unit===0?absorbed:0};
+ // A ward counts hits in both modes. The ultimate can add layers before
+ // or during Sun Shield, but there is only one break per combined ward.
+ const wardLimit=b=>B.wardLayers[rank(b)];
+ const wardSize=w=>w?w.base+w.bonus:0;
+ const wardLeft=w=>w?wardSize(w)-w.spent:0;
+ const wardDamage=layers=>layers*B.breakDamage;
+ const maxRipple=(window.SkillBook.byKey.get('saber.wardLayers').max+window.SkillBook.byKey.get('saber.cap').max)*
+   window.SkillBook.byKey.get('saber.breakDamage').max;
+ const ward=(b,w)=>({base:wardLimit(b),bonus:w?.bonus||0,spent:w?.spent||0});
+ function addLayers(w,n){
+   if(!n)return w;
+   const out=w||{base:0,bonus:0,spent:0};
+   out.bonus=Math.min(B.cap,out.bonus+n);
+   return out;
  }
- function absorb(p,owner,origin,amount){
+ function restoreWard(b,saved,oldUnit=50){
+   if(!saved)return null;
+   const w=ward(b);
+   if(Number.isInteger(saved.absorbed)&&saved.absorbed>=0){
+     // A live legacy ward always retains at least its last hit.
+     w.spent=Math.min(w.base-1,Math.floor(saved.absorbed/oldUnit));
+   }else{
+     if(saved.base===0)w.base=0;
+     if(Number.isInteger(saved.bonus)&&saved.bonus>0)w.bonus=Math.min(saved.bonus,B.cap);
+     if(Number.isInteger(saved.spent)&&saved.spent>=0)w.spent=saved.spent;
+   }
+   return wardLeft(w)>0?w:null;
+ }
+ function block(p,owner,origin){
    const w=owner.ward;
    if(!w)return false;
-   w.absorbed=Math.min(w.limit,w.absorbed+amount);
-   if(w.absorbed>=w.limit){
-     if(B.reflect)shockwave(p,origin,reflected(w.absorbed));
+   w.spent++;
+   if(!wardLeft(w)){
      owner.ward=null;
+     shockwave(p,origin,wardDamage(w.spent));
    }
    return true;
  }
@@ -185,7 +211,7 @@ window.BattleSkills=(()=>{
      if(m.x+m.r<a.x||m.x-m.r>a.x+1600||m.y+m.r<a.y||m.y-m.r>a.y+1000)continue;
      const d=range(e,m);
      if(d-m.r>outer||d+m.r<inner)continue;
-     e.seen.add(m);hit(m,e.damage);
+     e.seen.add(m);if(e.damage)hit(m,e.damage);
    }
  }
  function crosses(a,b,m,width){
@@ -344,6 +370,6 @@ window.BattleSkills=(()=>{
    }
    if(p.shots===old)p.shots=next;
  }
- return {mastery,ultimate,rageTime,rageRate,rockets,rocketRadius,rocketDamage,wardLimit,residue,zone,TALENT_MAX,progress,resist,control,arrowTime,blizzard,frostContact,poisonRate,poison,tickPoison,ailments,restoreAilments,heartSong,
-   get WAVE_TIME(){return B.wave},get EXPOSURE(){return A.exposure},reflected,shockwave,detonate,fallout,restoreFallout,irradiate,heartIcon,names,MAX_RANK,rank,xpCost,frostReach,frostSlow,orbitRadius,spin,ward,absorb,waveRadius,ripple,ISLE_HIT,TOWER_HIT,get WARD_CD(){return B.second},get ORBIT(){return B.orbit},get PAIR(){return B.pair},get BEAM(){return B.beam[0]/2},get ROCKET(){return A.radius[0]},get SPLIT(){return N.split},base,interval,count,bounces,frostTime,moonTime,power,crosses,light,orbit,cast,advance};
+ return {mobLife,mastery,ultimate,rageTime,rageRate,rockets,rocketRadius,rocketDamage,wardLimit,residue,zone,TALENT_MAX,progress,resist,control,arrowTime,blizzard,frostContact,poisonRate,poison,tickPoison,ailments,restoreAilments,heartSong,
+   get WAVE_TIME(){return B.wave},get EXPOSURE(){return A.exposure},wardDamage,maxRipple,shockwave,detonate,fallout,restoreFallout,irradiate,heartIcon,names,MAX_RANK,rank,xpCost,frostReach,frostSlow,orbitRadius,spin,ward,addLayers,restoreWard,wardSize,wardLeft,block,waveRadius,ripple,get WARD_CD(){return B.second},get ORBIT(){return B.orbit},get PAIR(){return B.pair},get BEAM(){return B.beam[0]/2},get ROCKET(){return A.radius[0]},get SPLIT(){return N.split},base,interval,count,bounces,frostTime,moonTime,power,crosses,light,orbit,cast,advance};
 })();

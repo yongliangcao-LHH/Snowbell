@@ -29,7 +29,7 @@ if(window.dragonLab)window.DragonLab=(()=>{
     elsa:[n+' 箭 · 冻结 '+measure(S.arrowTime(a))+' 秒','暴风雪持续 '+S.frostTime(b)+' 秒','冰面减速 '+measure(100*S.frostSlow(lv))+'%'],
     asuka:[n+' 枚飞弹 · 爆炸半径 '+S.rocketRadius(a),b+1>=V.asuka.unlock?'群吞直径 '+P.biteRadius*2:'单体吞食 · '+measure(V.asuka.bite[b])+' 秒','狂暴持续 '+measure(S.rageTime(lv))+' 秒'],
     ana:[n+' 朵母花 · '+n*V.ana.petals+' 朵子花','治疗冷却 '+P.secondary('ana',b)+' 秒','每秒花毒 '+measure(S.poisonRate(lv)*100)+'%'],
-    saber:[n+' 把飞剑 · 半径 '+S.orbitRadius(a),'护盾容量 '+S.wardLimit(b,S.ISLE_HIT,lv),'剑气宽度 '+measure(P.beamWidth(lv)*2)],
+    saber:[n+' 把飞剑 · 半径 '+S.orbitRadius(a),'护盾 '+S.wardLimit(b)+' 层 · 破盾 '+measure(S.wardDamage(S.wardLimit(b)))+' 点','剑气宽度 '+measure(P.beamWidth(lv)*2)],
     lan:['最多 '+n+' 道月光 · '+S.bounces(a)+' 次折射','满月牵引 '+S.moonTime(b)+' 秒','剑舞持续 '+measure(P.danceTime(lv))+' 秒']
    }[id];
  }

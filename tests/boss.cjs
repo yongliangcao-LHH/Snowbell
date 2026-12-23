@@ -14,7 +14,7 @@ for(const [i,base] of dragon.health.entries()){
      engine.tick(p,r,1/60,api);
      for(const w of p.warnings){
        seen.add(w.kind);
-       if(r.myth&&r.seals<4){assert.equal(w.seal,r.seals);assert.equal(w.power,1)}
+       if(r.myth&&r.seals<4)assert.equal(w.seal,r.seals);
      }
      if(p.boss.form)forms.add(p.boss.form);
      if(p.boss.channel)named.add(p.boss.channel.name);
@@ -67,9 +67,9 @@ for(const [i,base] of dragon.health.entries()){
      next(3,base*6);
      const {forms,moves:attacks,named}=run(62,MythFight);
      assert.deepEqual(named,Object.values(MythFight.echoes).flat());
-     assert.deepEqual(forms.slice(0,5),Object.keys(MythFight.echoes));
-     assert.equal(forms.length,13);
-     for(const k of ['frost','spike','chill','burst','rocket','bite','detonate','heal','wind','sword','moon','guard','pull'])assert.ok(attacks.includes(k));
+     assert.deepEqual(forms.slice(0,4),Object.keys(MythFight.echoes));
+     assert.equal(forms.length,12);assert.ok(!forms.includes('asuka'));
+     for(const k of ['frost','spike','chill','burst','wind','sword','moon','guard','pull'])assert.ok(attacks.includes(k));
    }
    const bar=r.bar;
    dragon.strike(p,r,1e6);assert.equal(r.shift,3);assert.equal(r.life,0);
@@ -78,9 +78,11 @@ for(const [i,base] of dragon.health.entries()){
    assert.equal(r.bar,bar);assert.equal(r.life,0);
  }
 }
-for(const [id,pair] of Object.entries(BattleSkills.names))assert.deepEqual(MythFight.echoes[id].slice(0,2),pair);
+for(const id of ['elsa','saber','lan'])assert.deepEqual(MythFight.echoes[id].slice(0,2),BattleSkills.names[id]);
+assert.deepEqual(MythFight.echoes.ana,['Rose Ring','Rose Storm']);
+assert.equal(MythFight.echoes.asuka,undefined);
 assert.deepEqual(MythFight.echoes.lan,['Moonlight','Full Moon','Guard']);
-assert.equal(Object.values(MythFight.echoes).flat().length,19);
+assert.equal(Object.values(MythFight.echoes).flat().length,13);
 {
  const p={boss:{x:1300,y:400,r:97,flash:0},x:480,y:405,shots:[],magic:[],bad:[],warnings:[],flight:0,pattern:1};
  const r={party:['elsa'],bar:3,seals:4,myth:true,life:20000,maxLife:29000};
@@ -110,55 +112,79 @@ assert.equal(Object.values(MythFight.echoes).flat().length,19);
  const remaining=p.control.left;MythFight.afflict(p,r,'Frozen');assert.equal(p.control.left,remaining);
  assert.equal(remaining,1.92);
  p.x=116;p.y=249;advance(39);assert.equal(MythFight.movement(p),1);
- for(const [index,kind,duration] of [[3,'Chilled',3.2],[5,'Rooted',2.24],[10,'Rooted',2.24],[17,'Pulled',3.12]]){
+ for(const [index,kind,duration] of [[3,'Chilled',3.2],[5,'Rooted',2.24],[11,'Pulled',3.12]]){
    Object.assign(p,{x:435,y:496,control:null,controlGrace:0,pattern:index,warnings:[],fire:0});
    for(let n=0;n<50&&!p.control;n++)advance(1);
    assert.equal(p.control?.type,kind);assert.equal(p.control.left,duration);assert.ok(MythFight.movement(p)<1);
  }
 }
-// Assert the multiplier at the point of impact, including the fireball
-// handoff. A returning Wukong and ordinary guardians still deal one heart.
+// Isolate a single attack, including the transition to flying missiles.
 function cast(bar,pattern,frames=25){
  const p={x:365,y:530,boss:{x:1240,y:410,r:97,flash:0},flight:0,warnings:[],pattern};
  const r={myth:true,seals:4,bar,party:['saber'],life:5000,maxLife:10000};
  MythFight.init(p,r);p.fire=0;
  const hits=[],shots=[];
- const api={ring(){},hurt(power,locked){hits.push([power,locked])},fireball(o,a,v,r,w){shots.push(w)}};
+ const api={ring(){},hurt(locked){hits.push(locked===true)},fireball(o,a,v,r,w){shots.push(w)}};
  for(let i=0;i<frames;i++){
    if(i===10&&bar===2){p.x=1450;p.y=780}
-   MythFight.tick(p,r,.05,api);
+   MythFight.tick(p,r,.05,api);p.fire=60;
  }
  return {p,r,hits,shots};
 }
-for(const [bar,pattern] of [[2,4],[3,24]]){
- const before=cast(bar,pattern,32);
+for(const [bar,pattern] of [[2,4],[3,14]]){
+ const step=.05*(bar===2?1.25:1.4);
+ const before=cast(bar,pattern,Math.floor(1.62/step));
  assert.deepEqual(before.hits,[]);
  assert.equal(before.p.warnings[0].max,1.62);
  assert.equal(before.p.warnings[0].duration,.94);
- const after=cast(bar,pattern,51);
- assert.deepEqual(after.hits,[[1,true]]);
+ const after=cast(bar,pattern,Math.floor(2.56/step));
+ assert.deepEqual(after.hits,[true]);
  assert.equal(after.p.warnings[0].kind,'eyes');
- assert.equal(after.p.boss.pose,4);
- assert.equal(cast(bar,pattern,52).p.warnings.length,0);
+ assert.equal(after.p.warnings[0].fired,true);
+ assert.equal(cast(bar,pattern,Math.ceil(2.56/step)).p.warnings.length,0);
 }
 for(const [bar,pattern] of [[2,2],[2,7],[3,22]]){
- const {p}=cast(bar,pattern,1);
- const clones=p.warnings.filter(w=>w.kind==='clone');
+ const clones=cast(bar,pattern,1).p.warnings.filter(w=>w.kind==='clone');
  assert.equal(clones.length,6);
- assert.equal(new Set(clones.map(w=>JSON.stringify(w.from))).size,6);
+ assert.equal(new Set(clones.map(w=>w.from.x+','+w.from.y)).size,6);
  assert.equal(new Set(clones.map(w=>w.max)).size,3);
- assert.ok(clones.every(w=>w.from.x>=136&&w.from.x<=1464&&w.from.y>=284&&w.from.y<=733&&w.power===1));
+ assert.ok(clones.every(w=>w.from.x>=136&&w.from.x<=1464&&w.from.y>=284&&w.from.y<=733));
 }
-for(const i of [0,7,8,12,31,33]){
+for(const i of [0,4,6,25,27]){
  const {shots}=cast(3,i);
- assert.ok(shots.length>0&&shots.every(w=>w.power===2));
+ assert.ok(shots.length>0&&shots.every(w=>!('power' in w)));
 }
-for(const i of [2,4,5,6,14,19,25,29]){
- const {hits}=cast(3,i);
- assert.ok(hits.length>0&&hits.every(([power])=>power===2),'Change '+i);
+for(const i of [2,5,8,13,19,23]){
+ const {hits}=cast(3,i,33);
+ assert.ok(hits.length>0&&hits.every(locked=>!locked),'Change '+i);
 }
-for(const i of [9,11])assert.equal(cast(3,i).r.life,5050);
-for(const i of [13,15,18])assert.equal(cast(3,i,17).p.boss.guard,2.96);
+for(const i of [7,9,12])assert.equal(cast(3,i,12).p.boss.guard,2.96);
+{
+ const {p,r}=cast(3,4,1);
+ assert.equal(r.life,6000);
+ // Reopen the same spell, play the other rose spell and then enter the next rotation.
+ const castAgain=(i,life)=>{
+   const arena={anaCycle:p.anaCycle};
+   MythFight.init(p,r,arena);p.warnings=[];p.pattern=i;p.fire=0;
+   MythFight.tick(p,r,.01,{ring(){},hurt(){},fireball(){}});
+   assert.equal(r.life,life);
+ };
+ castAgain(4,6000);castAgain(5,6000);castAgain(33,7000);
+ r.life=9900;castAgain(62,10000);
+}
+for(const [i,type,move] of [[1,'Frozen','staff'],[5,'Rooted','slam'],[11,'Pulled','slam']]){
+ const {p}=cast(3,i,32);
+ assert.equal(p.control?.type,type);
+ assert.deepEqual(p.warnings.filter(w=>w.combo).map(w=>w.kind),[move]);
+ assert.ok(cast(3,i,75).hits.length>=2);
+}
+{
+ const r={party:['elsa','ana'],myth:false};
+ dragon.start(r);r.life/=2;r.party.push('lan');
+ SkillBook.apply({'enemy.base':[1000,2000,2000,4000,5000],'enemy.dragon':[3,4,5]});
+ assert.ok(dragon.reconcile(r));assert.equal(r.bossParty,2);assert.equal(r.maxLife,6000);assert.equal(r.life,3000);
+ SkillBook.apply({});assert.ok(dragon.reconcile(r));assert.equal(r.life,5875);
+}
 for(const [bar,old,next] of [[2,78750,118125],[3,105000,157500]]){
  const slot={v:8,myth:true,seals:4,bar,baseLife:26250,life:old*.4,maxLife:old};
  dragon.upgradeEight(slot);
@@ -176,4 +202,4 @@ for(const [i,q] of SnowIsland.shrines.entries()){
  assert.equal(SnowIsland.near(p,i),true);
  for(let k=0;k<5;k++)assert.equal(SnowIsland.available(p,k),i===k);
 }
-console.log('Five party sizes, full dragon bars, fades, four single bars, Wukong, 13 forms, 19 abilities and legacy HP passed');
+console.log('Five party sizes, full dragon bars, fades, four single bars, Wukong, 12 forms, 13 abilities, combos, healing and legacy HP passed');

@@ -52,5 +52,5 @@ run(async({open,call,evaluate:E})=>{
  console.log(summary);
  assert.equal(result,'won');
  assert.deepEqual(summary.phases,['D1','D2','D3','B01','B11','B21','B31','W1','W2','W3']);
- assert.deepEqual(summary.forms.slice(0,5),['elsa','asuka','ana','saber','lan']);
+ assert.deepEqual(summary.forms.slice(0,4),['elsa','ana','saber','lan']);
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});
