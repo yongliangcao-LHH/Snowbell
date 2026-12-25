@@ -65,7 +65,7 @@ const goal=[204,443];
  const V=window.SkillBook.values;
  const duration=i=>i?IslePowers.secondary(z.hero,z.b)+(z.hero==='asuka'?IslePowers.PERIOD:0):
    z.hero==='saber'?BattleSkills.ORBIT+Math.ceil(BattleSkills.count('saber',z.a)/2)*BattleSkills.PAIR:V[z.hero].tdTime;
- const coolTip=()=>Team.skills(z.hero).map((name,i)=>name+' '+duration(i)+'s').join(' · ');
+ const coolTip=()=>Team.skills(z.hero).map((name,i)=>name+' '+Number(duration(i).toFixed(2))+'s').join(' · ');
  const bossTip='The Star Witch is coming!';
  const breakTip='Tap the stars to break her spell!';
  const witchTip='Tap the witch!';

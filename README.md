@@ -1,10 +1,10 @@
 # 雪铃谷 · Snowbell Valley — The Lost Song
 
-**[下载游戏 · Download v1.14.0 ZIP](https://github.com/yongliangcao-LHH/Snowbell/releases/download/v1.14.0/Snowbell_v1.14.0.zip)** · [中文](#中文) · [English](#english) · [更新记录 · Changelog](CHANGELOG.md)
+**[下载游戏 · Download v1.15.0 ZIP](https://github.com/yongliangcao-LHH/Snowbell/releases/download/v1.15.0/Snowbell_v1.15.0.zip)** · [中文](#中文) · [English](#english) · [更新记录 · Changelog](CHANGELOG.md)
 
-本地测试版 **v1.15.0** 尚未发布，上方链接是 v1.14.0。明日香的二号机自爆和狂暴导弹留下的辐射只伤害敌人，玩家和塔防水晶均免疫。打开 `Snowbell Dragon Lab.exe`，在“技能参数”下选择“怪物”调整血量和悟空的出招、追击及回血，或选择“Saber → 二技能”调整护盾层数和每层伤害。
+**v1.15.0**　孙悟空的火眼金睛每放光 0.5 秒命中一次。第二阶段持续 1 秒，共 2 次。第三阶段持续 1.5 秒，共 3 次。每次命中消耗 1 层护盾，无盾时扣 1 颗心。蓝兔的无敌保护仍然有效。三个入口采用同一套新默认参数，已有自定义设置继续生效。
 
-**v1.15.0** is a local test build. The download above is v1.14.0. Radiation from Unit-02’s self-destruct and Asuka’s Rage missiles damages only enemies. The party and the Sky Guard crystal are immune. Open `Snowbell Dragon Lab.exe` and select 技能参数 → 怪物 for enemy health and Wukong settings, or Saber → 二技能 for shield layers and damage per layer.
+**v1.15.0**　Sun Wukong’s Golden Eyes hits once every 0.5 seconds. The beams last 1 second in phase II (2 hits) and 1.5 seconds in phase III (3 hits). Each hit takes one shield layer or, if unshielded, one heart. Lan’s invulnerability still blocks the attack. All three launchers share the new defaults and keep existing custom settings.
 
 ## 中文
 

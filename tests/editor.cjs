@@ -12,10 +12,10 @@ const wait=async (f,max=70)=>{while(max-->0){if(await f())return;await new Promi
 async function exercise(){
  execFileSync(path.join(process.env.WINDIR,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
    ['/nologo','/r:System.Web.Extensions.dll','/out:'+bin,path.join(root,'tools/SkillBridge.cs'),path.join(__dirname,'SkillHost.cs')],{windowsHide:true});
- // Mock a v1.10 profile with the options promoted to built-in defaults.
- const previous={'asuka.enlarge':0,'asuka.exposure':5,'asuka.rate':0,'asuka.area':0,'asuka.power':40,
-   'asuka.diameter':700,'asuka.mob':20,'saber.radius':[151,158,165,172,179,186,193,220],
-   'ana.venom':Array.from({length:15},(_,i)=>+(10+10*i/14).toFixed(10)),'ana.hearts':3};
+ // A saved profile matching the release balance should show no overrides.
+ const previous={'asuka.enlarge':0,'asuka.exposure':5,'asuka.rate':0,'asuka.area':0,'asuka.power':80,
+   'asuka.diameter':900,'asuka.mob':20,'saber.radius':[151,158,165,172,179,186,193,220],
+   'ana.venom':Array.from({length:15},(_,i)=>+(10+20*i/14).toFixed(10)),'ana.hearts':3};
  const legacy={...previous,'asuka.player':100};
  fs.writeFileSync(path.join(dir,'skill-settings-v1.json'),JSON.stringify({lab:legacy,parent:legacy}));
  const suffix=await Promise.all(['lab','parent','standard'].map(bridge));
@@ -34,7 +34,7 @@ async function exercise(){
    await check('$("#skill-summary").textContent.startsWith("0 ")');
    const defaults=await E('Object.fromEntries(SkillBook.fields.map(f=>[f.id,f.initial]))');
    for(const [id,v] of Object.entries(previous))assert.deepEqual(defaults[id],v,id);
-   assert.equal(defaults['asuka.radiation'],1);
+   assert.equal(defaults['asuka.radiation'],0);
    assert.ok(!Object.hasOwn(defaults,'asuka.player'));
    await check('!Object.hasOwn(SkillBook.values.asuka,"player")');
    await pic('editor');
@@ -74,9 +74,9 @@ async function exercise(){
    await check('$("#skill-hint").textContent.includes("蓝兔担任主角")');
    await E('$("#skill-list").scrollTop=$("#skill-list").scrollHeight');await pic('editor-dance');
    await click('[data-pick=asuka]');await act('tab-p');await pic('editor-rage');
-   await check('$("#skill-hint").textContent.includes("狂暴落点辐射 5 秒")');
-   await click('[data-id="asuka.radiation"] [data-switch]');
    await check('$("#skill-hint").textContent.includes("狂暴落点辐射 关闭")');
+   await click('[data-id="asuka.radiation"] [data-switch]');
+   await check('$("#skill-hint").textContent.includes("狂暴落点辐射 5 秒")');
    await pic('editor-radiation');
    await E('setNumber("asuka.rage",4,0);setNumber("asuka.rage",18,14)');
    await click('[data-id="asuka.rage"] [data-edit=linear]');
@@ -174,7 +174,7 @@ async function exercise(){
        S.cast(p,"asuka",7,{x:200,y:200},[target],10,()=>{},true);
        p.shots.length=1;S.advance(p,.3,[target],(m,n)=>m.hp-=n);
        return [BattleSkills.base.asuka,BattleSkills.frostTime(7),BattleSkills.wardLimit(7),BattleSkills.rageTime(8),BattleSkills.bounces(7),SkillBook.values.ana.petals,SnowBalance.strength("asuka",7),target.hp,p.magic.some(S.zone)]})()`);
-     const fresh=[4.45,8,8,7.5,3,3,15,86,true],custom=[9.25,12,14,11,4,4,22,86,false];
+     const fresh=[4.45,8,10,6.5,3,3,15,82,false],custom=[9.25,12,14,11,4,4,22,82,true];
      assert.deepEqual(await read(parent),fresh);assert.deepEqual(await read(child),fresh);
      await click('[name=target][value=lab]');await click('[name=target][value=parent]');
      await apply();
@@ -191,7 +191,7 @@ async function exercise(){
      const exported=path.join(dir,'Snowbell-skills.json');
      await act('export');await wait(()=>fs.existsSync(exported));
      const file=JSON.parse(fs.readFileSync(exported,'utf8')),values=file.values;
-     assert.equal(values['asuka.rate'],75);assert.equal(values['asuka.radiation'],0);
+     assert.equal(values['asuka.rate'],75);assert.equal(values['asuka.radiation'],1);
      assert.ok(!Object.hasOwn(values,'asuka.player'));
      // An older file can still carry the retired option alongside valid settings.
      values['asuka.player']=100;

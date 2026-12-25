@@ -34,13 +34,13 @@ run(async({call,open,evaluate:E,delay,shot})=>{
  assert.deepEqual(bounds,[]);
  await pic('lab');
  await E('observe();press("dragon");advance(18)');
- await check('round.rage>9.8&&battle.boss&&round.level===15&&round.second.asuka>14&&$("#di-team .berserk")');
+ await check('round.rage>7.8&&battle.boss&&round.level===15&&round.second.asuka>14&&$("#di-team .berserk")');
  await E('advance(11)');await pic('lab-rage');
- await check('battle.shots.some(b=>b.rage&&b.size===56&&b.reach===202)&&round.rage>9');
+ await check('battle.shots.some(b=>b.rage&&b.size===56&&b.reach===202)&&round.rage>7');
  await E('advance(30);press("")');await pic('lab-edit');
  await check('$("#lab-lv-elsa").value==="15"&&state().level===15');
  const prev=await E('state()');
- assert.ok(prev.arena.fallout.some(q=>q.minor&&q.reach===202));
+ assert.ok(prev.arena.fallout.length>0&&prev.arena.fallout.every(q=>!q.minor));
  await E('advance(60)');
  assert.deepEqual(await E('state()'),prev);
  await open('?mode=lab');await E('observe();press("continue");advance(1)');
@@ -59,9 +59,9 @@ run(async({call,open,evaluate:E,delay,shot})=>{
  await check('battle.boss.frozen>0&&battle.magic.some(e=>e.kind==="spikes")');
  await E('advance(5)');await pic('lab-spires');
  await E('press("");press("lead-saber");press("solo");setLabValue("lv-saber",15);press("field");advance(6)');
- await check('round.ward.base===8');
+ await check('round.ward.base===10');
  await E('press("");setLabValue("lv-saber",30);press("apply");advance(2)');
- await check('round.level===30&&round.ward.base===8&&BattleSkills.xpCost(round.level)===846');
+ await check('round.level===30&&round.ward.base===10&&BattleSkills.xpCost(round.level)===846');
  await E('press("");press("all");press("preset-30");setLabValue("lv-saber",65);setLabValue("lv-ana",8);setLabValue("b-ana",8)');
  await pic('lab-party');
  await check('$("#lab-xp").textContent.includes("Saber升级需 4101 颗星")');
@@ -71,7 +71,7 @@ run(async({call,open,evaluate:E,delay,shot})=>{
  await check('state().stars.saber===1200&&state().level===159');
  await E('observe();press("");press("preset-15");press("dragon");advance(20)');
  await pic('lab-combo');
- await check('round.party.length===5&&round.rage>0&&round.ward.base===8&&round.level===71');
+ await check('round.party.length===5&&round.rage>0&&round.ward.base===10&&round.level===71');
  await check(`[...document.querySelectorAll(".di-call")].every(el=>{
     const box=el.getBoundingClientRect();
     return box.right<$(".rage-clock").getBoundingClientRect().left&&box.left>$(".lab-now").getBoundingClientRect().right
@@ -84,7 +84,7 @@ run(async({call,open,evaluate:E,delay,shot})=>{
  await open('?mode=lab');await E('observe();press("continue");advance(1)');
  await check('state().maxLife===12000&&state().life===6000&&state().bossParty===5&&state().ward.base===12&&state().ward.spent===3');
  await E('advance(1);press("");SkillSync.publish(["lab"],{})');
- await check('round.maxLife===26250&&BattleSkills.wardLeft(round.ward)===5');
+ await check('round.maxLife===26250&&BattleSkills.wardLeft(round.ward)===7');
  assert.equal(await E(outside),untouched);
  console.log('Lab profiles isolated, controls hit-tested, rage and residue across reload, dragon arrow immunity, live HP and shield edits across saves, XP > 1000 OK');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

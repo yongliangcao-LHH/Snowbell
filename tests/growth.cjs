@@ -18,7 +18,7 @@ for(const id of Object.keys(S.names)){
 }
 for(let lv=16;lv<=999;lv++){
  for(const fn of [P.scale,S.mastery,S.poisonRate])assert.ok(fn(lv)>fn(lv-1));
- assert.equal(S.rageTime(lv),10);
+ assert.equal(S.rageTime(lv),8);
 }
 // Capacity depends on skill rank alone. Only the last hit emits a wave.
 {
@@ -27,11 +27,11 @@ for(let lv=16;lv<=999;lv++){
  p.ward=S.ward(2);
  assert.ok(hit());assert.equal(S.wardLeft(p.ward),2);
  p.ward=S.restoreWard(7,p.ward);
- assert.equal(S.wardLeft(p.ward),7);
- p.ward=S.addLayers(p.ward,2);
  assert.equal(S.wardLeft(p.ward),9);
- for(let n=8;n>=1;n--){assert.ok(hit());assert.equal(S.wardLeft(p.ward),n);assert.equal(p.magic.length,0)}
- assert.ok(hit());assert.equal(p.ward,null);assert.equal(p.magic.length,1);near(p.magic[0].damage,300);
+ p.ward=S.addLayers(p.ward,2);
+ assert.equal(S.wardLeft(p.ward),11);
+ for(let n=10;n>=1;n--){assert.ok(hit());assert.equal(S.wardLeft(p.ward),n);assert.equal(p.magic.length,0)}
+ assert.ok(hit());assert.equal(p.ward,null);assert.equal(p.magic.length,1);near(p.magic[0].damage,240);
  assert.ok(!hit());
  SkillBook.apply({'saber.wardLayers':[3,4,5,6,7,8,9,12],'saber.breakDamage':37.5});
  p.ward=S.addLayers(null,2);hit();p.ward=S.ward(0,p.ward);
@@ -44,13 +44,15 @@ for(const rate of [0,50]){
  SkillBook.apply(rate?{'asuka.rate':rate}:{});
  for(const hz of [15,60,141])for(const lv of [1,2,8,14,15,30]){
    const duration=S.rageTime(lv),dt=1/hz;
-   near(duration,5+5*Math.min(14,lv-1)/14);
+   near(duration,5+3*Math.min(14,lv-1)/14);
    let attackTime=0;
    for(let i=0;i<11*hz;i++)attackTime+=S.rageRate(duration-i*dt,dt);
    near(attackTime,11+rate/100*duration);
  }
 }
 SkillBook.apply({});
+assert.equal(SkillBook.values.asuka.radiation,0);
+SkillBook.apply({'asuka.radiation':1});
 for(const rage of [false,true])for(let a=0;a<=7;a++){
  const p={magic:[],shots:[]},radius=174+4*a;
  const group=[enemy(400),enemy(400+radius+10),enemy(400+radius+10.01)];
@@ -58,7 +60,7 @@ for(const rage of [false,true])for(let a=0;a<=7;a++){
  S.cast(p,'asuka',a,group[0],group,100,hit,rage);
  assert.equal(p.shots[0].size,56);
  p.shots.length=1;S.advance(p,.2,group,hit);
- const n=rage?140:100;
+ const n=rage?180:100;
  near(group[0].hp,5000-n);near(group[1].hp,5000-.65*n);near(group[2].hp,5000);
  assert.equal(S.fallout(p).length,Number(rage));
  if(!rage)continue;
@@ -72,7 +74,7 @@ for(const rage of [false,true])for(let a=0;a<=7;a++){
 }
 for(const rage of [false,true]){
  const z={wave:0,waves:[0,1],hero:'asuka',spent:{}},c={index:3,max:200};
- near(SnowBalance.first(z,c,200,z.spent,rage),rage?21:15);
+ near(SnowBalance.first(z,c,200,z.spent,rage),rage?27:15);
  assert.equal(SnowBalance.first(z,c,200,z.spent,rage),0);
 }
 // Changing the toggle in flight only affects the next salvo. Cover the tower

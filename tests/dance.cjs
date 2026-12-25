@@ -66,19 +66,19 @@ book.apply({});
   const {p,r}=cast(false);
   r.ranks.saber[1]=7;r.ward=S.ward(7);r.second.saber=0;
   Dragon.unleash('saber');
-  assert.equal(S.wardLeft(r.ward),10);
+  assert.equal(S.wardLeft(r.ward),12);
   p.mode='active';p.hit=0;
   Dragon.hurt();Dragon.hurt();
-  assert.equal(S.wardLeft(r.ward),9,'Recovery prevents a second hit in the same frame');
+  assert.equal(S.wardLeft(r.ward),11,'Recovery prevents a second hit in the same frame');
   Dragon.hurt(true);
-  assert.equal(S.wardLeft(r.ward),8,'Golden Eyes still costs one layer');
-  for(let i=0;i<8;i++){
+  assert.equal(S.wardLeft(r.ward),10,'Golden Eyes still costs one layer');
+  for(let i=0;i<10;i++){
     assert.ok(!p.magic.some(e=>e.kind==='ripple'));
     p.hit=0;Dragon.hurt();
   }
   assert.equal(r.ward,null);assert.equal(r.hp,6);
-  assert.equal(r.second.saber,18);
-  assert.deepEqual(Array.from(p.magic.filter(e=>e.kind==='ripple'),e=>e.damage),[300]);
+  assert.equal(r.second.saber,20);
+  assert.deepEqual(Array.from(p.magic.filter(e=>e.kind==='ripple'),e=>e.damage),[240]);
   p.hit=0;Dragon.hurt();assert.equal(r.hp,5);
 }
 console.log('Sword Dance lead vs teammate, switch, direct hits, radiation, ward and independent Guard expiry passed');

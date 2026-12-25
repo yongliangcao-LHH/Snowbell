@@ -56,7 +56,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    if(id==='elsa')await check('document.querySelectorAll(".td-frozen").length===7');
    if(id==='ana')await check('slot().hearts===3');
    if(id==='saber')await check('slot().shield');
-   if(id==='asuka')await check('slot().powers.unit&&slot().cool[1]===40');
+   if(id==='asuka')await check('slot().powers.unit&&slot().cool[1]===45');
    await E('resumeSave();step(15)');
    if(id==='lan'){
      await pic('td-full-moon');
@@ -108,7 +108,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  await E('select("ana");tap("spell0");step(33)');
  await check('document.querySelectorAll(".td-poison").length>0');
  await pic('td-poison');await E('resumeSave();step(9);tap("pause")');
- await check('slot().live.clouds.some(c=>c.poison>0&&c.venom===.2)');
+ await check('slot().live.clouds.some(c=>c.poison>0&&c.venom===.3)');
  await E(`select('asuka');Guard.stop();
    Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,towers:Array(6).fill(null),
      powers:{hero:'asuka',unit:{t:2,x:955,y:403,reach:409,delay:0}},
@@ -116,7 +116,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
    tap('resume');step();step(4);tap('pause')`);
  const gather=await E('slot()');
  assert.equal(gather.coins,26);
- assert.equal(gather.powers.unit.grab.radius,350);
+ assert.equal(gather.powers.unit.grab.radius,450);
  assert.equal(gather.powers.unit.grab.others.length,3);
  assert.deepEqual(gather.live.clouds.map(m=>m.index),[2,5]);
  await E('tap("resume");step()');await pic('td-feast');await E('resumeSave();step(7);tap("pause")');

@@ -137,13 +137,14 @@ function result(f,index){
    m.x=415;elite.x=420;dragon.x=425;p.boss=dragon;p.foes=[m,elite];
    if(id==='elsa'){
      P.iceField(p,r,.2,add);out.push(m.iceSlow,m.hp,elite.hp,dragon.hp,p.iceTrail[0].radius);
-     o.x=1499;P.iceField(p,r,5.5,add);out.push(m.hp);
+     o.x=1499;P.iceField(p,r,3.5,add);out.push(m.hp);
    }
    if(id==='ana')for(const target of enemies){
      S.poison(target,lv);S.tickPoison(target,.1,add,target===dragon?r.maxLife:0);out.push(target.hp,target.poison);
    }
    if(id==='asuka'){
      p.machine={...o,reach:500};P.talent(id,p,r,add);out.push(r.rage);
+     if(f.id==='asuka.exposure')p.magic.find(S.zone).t=5.5;
      S.irradiate(p,.1,enemies,add,r.maxLife);out.push(m.hp,elite.hp,dragon.hp);
    }
  }
@@ -223,7 +224,7 @@ for(const td of [false,true]){
  for(const a of [0,3,7])for(const rage of [false,true])for(const area of [0,25,150]){
    const radius=80+20*a,reach=radius*(rage?1+area/100:1);
    const q=Book.fields.find(f=>f.id==='asuka.radius').initial.slice();q[a]=radius;
-   Book.apply({'asuka.radius':q,'asuka.area':area,'asuka.extra':4,'asuka.enlarge':0,'asuka.size':40});
+   Book.apply({'asuka.radius':q,'asuka.area':area,'asuka.extra':4,'asuka.radiation':1,'asuka.enlarge':0,'asuka.size':40});
    const {p,o}=world('asuka',a,15),clouds=boundary(450,reach);
    Object.assign(p,{hero:'asuka',wave:0,waves:[0,1],clouds,spent:{}});
    Guard.use(p);
@@ -254,11 +255,11 @@ for(const td of [false,true]){
  }
 }
 for(const changes of [{'asuka.radius':Array(8).fill(0)},{'asuka.exposure':0}]){
- Book.apply(changes);
+ Book.apply({'asuka.radiation':1,...changes});
  const {p,o,m}=world('asuka',7,15),near=mob(460);
  S.cast(p,'asuka',7,o,[m],20,add,true);
  p.shots.length=1;S.advance(p,.3,[m,near],add);
- assert.equal(m.hp,99972);
+ assert.equal(m.hp,99964);
  assert.equal(near.hp<near.max,'asuka.exposure' in changes);
  assert.equal(p.magic.some(S.zone),false);
  S.irradiate(p,.5,[m,near],()=>assert.fail('Inactive radiation hit an enemy'));
@@ -269,7 +270,7 @@ if(process.env.SNOWBELL_PREVIEW){
  const lines=['# 雪铃谷 v'+fs.readFileSync(path.join(root,'VERSION'),'utf8').trim()+' 技能参数检测','',
    '使用 tests/parameters.cjs 逐次从默认配置开始，只改一个值，再执行相同的战斗场景。按技能等级、人数、救援顺序或阶段填写的每一格单独验证。','',
    '共 '+Book.fields.length+' 项，'+trials.length+' 个可调值。全部在相应场景中改变了战斗结果或技能状态，包括生成数量、弹体尺寸、位置、判定范围、计时、伤害、控制、恢复、护盾层数、破盾伤害、怪物血量、悟空出招或塔防额度。','',
-   '另在龙岛和塔防完成 '+edges+' 组自定义边界检查。爆炸以目标碰撞边缘判定，辐射按目标中心判定。普通导弹不留辐射。狂暴导弹与二号机自爆的辐射仅影响敌人。','',
+   '另在龙岛和塔防完成 '+edges+' 组自定义边界检查。爆炸以目标碰撞边缘判定，辐射按目标中心判定。狂暴导弹默认不留辐射。开启落点辐射后，和二号机自爆一样只影响敌人。','',
    '本表记录默认值和逐项检查结果。未穷举全部组合。塔防的单目标额度、目标抗性、当前技能等级和发射时机都会影响实战观感。'];
  for(const [key,name] of Object.entries(Book.names)){
    lines.push('','## '+name+' · '+totals[key]+' 个值','','| 分类 | 参数 | 搜索键 | 默认值 | 单位 | 通过 |','|---|---|---|---|---|---|');

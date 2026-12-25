@@ -14,7 +14,7 @@ window.Dragon=(()=>{
      return n+' '+({saber:'blades',elsa:'arrows',asuka:'rockets',ana:'flowers'})[id]+' · ATK ↑';
    }
    if(id==='saber')return BattleSkills.wardLimit(rank)+' × Shield';
-   const cd=IslePowers.secondary(id,rank);
+   const cd=Number(IslePowers.secondary(id,rank).toFixed(2));
    return ({elsa:'Freeze '+IslePowers.frostTime(rank)+'s',asuka:rank+1>=V.asuka.unlock?'Group bite · R '+IslePowers.biteRadius:'Faster bites',lan:'Pull '+IslePowers.moonTime(rank)+'s',
       ana:'Heal · '+cd+'s'})[id];
  }

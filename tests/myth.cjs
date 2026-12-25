@@ -91,7 +91,7 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await E('Object.assign(p,SnowIsland.shrines[3]);p.tx=p.x;p.ty=p.y;frame(14)');
  await check('!r.battle&&!r.seals');await pic('locked');
  for(let i=0;i<4;i++){
-   await E('walk('+i+');frame(27)');
+   await E('walk('+i+');frame(27);for(let n=0;n<100&&!p.warnings.length;n++)frame()');
    await check('r.battle&&r.seals==='+i+'&&r.maxLife==='+26250*(1+i));
    await music(i===3?'lingji':'mountain');
    await check('p.warnings.length&&p.warnings.every(w=>w.seal==='+i+')');
@@ -124,15 +124,24 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await E('for(let j=0;j<140&&p.pattern<3;j++)frame();frame(6)');
  await check('p.warnings.filter(w=>w.kind==="clone"&&!w.fired).length===6');
  await pic('sage-clones');
- // Isolate movement from healing, fallout and automatic shield renewal.
- await E(`p.boss.frozen=p.boss.root=0;p.warnings=[];p.pattern=4;p.fire=0;p.hit=10;p.protect=0;p.dancer=null;
-   p.magic=[];p.shots=[];r.rage=0;r.clocks.asuka=r.clocks.lan=20;p.machine=null;r.second.asuka=20;
-   r.hp=6;r.ward=null;r.shield=0;r.second.saber=r.second.ana=8;frame();p.tx=1400;p.ty=730;frame(10)`);
+ // Keep the real cast, health, ward and immunity handlers. Isolate the beams
+ // from other attacks, passive healing, crowd control and shield renewal.
+ await E(`window.startEyes=()=>{
+   Object.assign(p.boss,{x:1100,y:380,frozen:0,root:0,slow:0,form:null,channel:null,action:null});
+   Object.assign(p,{x:390,y:505,tx:1400,ty:730,warnings:[],pattern:r.bar===2?4:14,fire:0,
+     hit:10,protect:0,dancer:null,chill:0,control:null,magic:[],shots:[],machine:null,
+     spawn:30,wardenIn:30,foes:[],bad:[],gems:[]});
+   for(const id of r.party)r.second[id]=r.clocks[id]=p.attack[id]=30;
+   Object.assign(r,{rage:0,hp:6,ward:null,shield:0});
+ };startEyes();frame(11)`);
  await pic('golden-eyes');
  await check('!$(".bm-locked").hidden&&$(".bm-locked strong").textContent==="Golden Eyes"');
- await E('frame(12)');await check('r.hp===6&&!$(".bm-locked").hidden');
- await E('for(let j=0;j<50&&!p.warnings.some(w=>w.kind==="eyes"&&w.fired);j++)frame();p.tx=p.x;p.ty=p.y');await check('r.hp===5&&p.warnings.some(w=>w.kind==="eyes"&&w.fired)');
+ await E('frame(7)');await check('r.hp===6&&p.warnings[0].fired&&p.x>390');
  await pic('golden-eyes-fired');
+ await E('frame(9)');await check('r.hp===6&&p.hit>0');
+ await E('frame()');await check('r.hp===5&&p.warnings[0].fired');
+ await E('press("pause");frame(40);press("resume");frame(9)');await check('r.hp===5&&p.warnings[0].fired');
+ await E('frame()');await check('r.hp===4&&!p.warnings.length&&$(".bm-locked").hidden');
  await empty('sage-iii');await check('r.bar===3&&r.life===157500&&r.maxLife===157500');
  await check('p.boss.kind==="wukong"&&BattleSkills.resist(p.boss)===.9');
  for(let i=0;i<13;i++){
@@ -152,6 +161,17 @@ run(async({open,call,evaluate:E,delay,shot})=>{
      await E('p.tx=p.x');
    }
  }
+ // Phase III has a .81s lock-on. The three hits fall on frames 27, 37 and 47.
+ await E('startEyes();r.ward=BattleSkills.ward(0);frame(26)');
+ await check('r.hp===6&&r.ward.spent===0&&p.warnings[0].fired');
+ await E('frame()');await check('r.hp===6&&!r.ward&&p.magic.filter(e=>e.kind==="ripple").length===1');
+ await E('frame(10)');await check('r.hp===5&&p.hit>0&&p.warnings[0].fired');
+ await E('frame(10)');await check('r.hp===4&&!p.warnings.length');
+ await E('startEyes();r.ward=BattleSkills.ward(1);p.protect=1.5;frame(27)');
+ await check('r.hp===6&&r.ward.spent===0');
+ await E('frame(10)');await check('r.hp===6&&r.ward.spent===1');
+ await E('frame(10)');await check('r.hp===6&&!r.ward&&!p.warnings.length');
+ console.log('Golden Eyes: lock-on, movement, pause, 2/3 timed hits, ward break, health and Guard passed');
  await empty('sage-final');
  await farewell(4);
  await check('read().phase==="won"&&read().crowns===1&&!!keyEl("d-replay")&&SnowJourney.notes().every(Boolean)&&!$(".snow-summon")');

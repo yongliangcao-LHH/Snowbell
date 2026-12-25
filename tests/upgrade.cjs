@@ -118,8 +118,8 @@ run(async({open,call,evaluate:E,delay,shot})=>{
     const a=sample(),pan=sample(221,175);
     p.iceTrail.push({...stamp});const b=sample();
     hero.x+=800;p.iceTrail=[stamp,{...hero,age:0,radius:379}];
-    stamp.age=5;const full=sample()[0];stamp.age=5.5;const half=sample()[0];
-    stamp.age=5.99;const melted=sample()[0];
+    stamp.age=3;const full=sample()[0];stamp.age=3.5;const half=sample()[0];
+    stamp.age=3.99;const melted=sample()[0];
     return {a,pan,b,full,half,melted};
  })()`);
  assert.deepEqual(surface.a,surface.b);
@@ -129,11 +129,11 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.ok(surface.full>surface.half&&surface.half>20&&surface.melted<4);
  console.log('Map pan, stationary spire roots, feathered ice, overlap and gradual melt passed');
  await load('saber',[0,7],{ward:{absorbed:450},elites:[{x:3711,y:2675,hp:2500,max:2500,fire:1.4,type:'eclipse',scale:1}]});
- await E('frame(15)');await check('state().ward.spent===7&&document.querySelector(".di-ward b").textContent==="1"');
+ await E('frame(15)');await check('state().ward.spent===9&&document.querySelector(".di-ward b").textContent==="1"');
  await E('frame(44)');await pic('ripple');
  await E('frame(6)');await pic('ripple-edge');
  await E('press("d-pause")');
- await check('state().hp===6&&!state().ward&&state().second.saber>17&&state().second.saber<=18');
+ await check('state().hp===6&&!state().ward&&state().second.saber>19&&state().second.saber<=20');
  console.log('Isle legacy ward conversion, break and recovery passed');
  await load('asuka',[0,7],{clocks:{asuka:.2},elites:[{x:3762,y:2795,hp:270,max:270,fire:5,type:'mage',scale:1}]});
  await E('frame(24)');await pic('plume');
@@ -152,8 +152,8 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  assert.equal(after.fallout[0].x,pool.x);assert.equal(after.fallout[0].y,pool.y);
  assert.ok(after.fallout[0].t>pool.t);
  assert.equal(after.hp,6);
- // Isolate the old pool from new rocket impacts on the escape path.
- assert.ok(after.rage>0&&after.fallout.some(q=>q.minor));
+ // The default rage salvos leave only Unit-02's original fallout.
+ assert.ok(after.rage>0&&after.fallout.every(q=>!q.minor));
  await load('asuka',[0,7],{...after,rage:0,elites:[],fallout:[after.fallout[0]]});
  await E('press("d-guide0");frame(28);press("d-pause")');
  await check('state().fallout.every(q=>Math.hypot(q.x-state().x,q.y-state().y)>q.reach)');
@@ -168,15 +168,15 @@ run(async({open,call,evaluate:E,delay,shot})=>{
    Guard.stop();Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,shield:true,powers:{hero:'saber',ward:{absorbed:50}},
      towers:Array(6).fill(null),live:{spawn:39,timer:2,clouds:[{index:-1,hp:310,travel:1800}],strike:.4,broken:true}});
    press('td-resume');frame(13);press('td-pause')`);
- await check('!td().shield&&td().hearts===3&&td().powers.wave.damage===240&&td().live.clouds[0].hp===70');
+ await check('!td().shield&&td().hearts===3&&td().powers.wave.damage===200&&td().live.clouds[0].hp===110');
  await E('press("map");SnowJourney.load(23);press("td-resume");frame(4)');
  await pic('td-ripple');
  await E('frame(26);press("td-pause")');
- await check('td().live.clouds[0].hp===70&&!td().powers.wave&&td().cool[1]>16');
+ await check('td().live.clouds[0].hp===110&&!td().powers.wave&&td().cool[1]>18');
  console.log('Reborn save migration and tower ripple across reload passed');
  await E(`Guard.stop();data.hero='asuka';data.buddies=Team.deal('asuka');save();
    Guard.start(7,{level:7,v:6,wave:7,hearts:3,coins:20,
-    powers:{hero:'asuka',unit:{t:24.87,x:380,y:439,reach:409,delay:1}},
+    powers:{hero:'asuka',unit:{t:29.87,x:380,y:439,reach:409,delay:1}},
     towers:Array(6).fill(null),live:{spawn:39,timer:2,clouds:[{index:-1,hp:380,travel:1800}],strike:1.6,broken:true}});
     press('td-resume');frame(22)`);
  await pic('td-plume');
@@ -193,8 +193,8 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  const delta=td2.powers.fallout[0].t-t;
  assert.ok(delta>.1);assert.equal(td2.hearts,3);
  assert.ok(Math.abs(td1.live.clouds[0].hp-td2.live.clouds[0].hp-760*.05*delta)<1e-6);
- await E('press("td-resume");press("td-spell0")');
- await check('td().powers.shots.length===10&&td().powers.shots.every(b=>b.rage&&b.size===56&&b.damage===21&&b.reach===202)');
+ await E('SkillBook.apply({"asuka.radiation":1});press("td-resume");press("td-spell0")');
+ await check('td().powers.shots.length===10&&td().powers.shots.every(b=>b.rage&&b.size===56&&b.damage===27&&b.reach===202)');
  await E('frame(5)');await pic('td-rage');
  await E('frame(14);press("td-pause")');
  const td3=await E('td()');
@@ -206,12 +206,12 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await E(`Guard.stop();SkillBook.apply({'asuka.radiation':0});Guard.start(7,${JSON.stringify(td2)});
    press('td-resume');press('td-spell0');press('td-pause')`);
  await check('td().powers.shots.length===10&&td().powers.shots.every(b=>b.rage&&b.radiation===0)');
- await E('press("map");SkillBook.apply({});SnowJourney.load(23);press("td-resume");frame(19);press("td-pause")');
+ await E('press("map");SkillBook.apply({"asuka.radiation":1});SnowJourney.load(23);press("td-resume");frame(19);press("td-pause")');
  const clean=await E('td()');
  assert.deepEqual(clean.powers.fallout,td3.powers.fallout.filter(q=>!q.minor));
  assert.equal(clean.powers.fallout.length,1);
  assert.equal(clean.powers.shots.length,0);
- assert.equal(clean.powers.spent[-1],42);
+ assert.equal(clean.powers.spent[-1],54);
  assert.ok(Math.abs(clean.live.clouds[0].hp-td3.live.clouds[0].hp)<1e-6);
  assert.equal(clean.hearts,td3.hearts);
  // Keep only the missile pool over both the witch and crystal on reload.
@@ -253,20 +253,20 @@ run(async({open,call,evaluate:E,delay,shot})=>{
  await E('frame(20)');await pic('poison');
  await E('press("d-pause")');
  const toxic=await E('state().elites');
- assert.ok(toxic.length===2&&toxic.every(m=>m.venom===.2&&m.poison>2&&m.hp<m.max));
+ assert.ok(toxic.length===2&&toxic.every(m=>m.venom===.3&&m.poison>2&&m.hp<m.max));
  await E('press("map")');await parent();await E('press("d-begin")');
  assert.deepEqual(await E('state().elites.map(m=>m.poison)'),toxic.map(m=>m.poison));
  await load('ana',[7,7],{battle:true,x:3456,y:955.5,life:7250,maxLife:7250});
  await E('frame(44);press("d-pause")');
  const dragon=await E('state()');
- assert.ok(dragon.arena.ailments.poison>3&&dragon.arena.ailments.venom===.2);
+ assert.ok(dragon.arena.ailments.poison>3&&dragon.arena.ailments.venom===.3);
  await E('press("map")');await parent();await E('press("d-begin")');
  assert.equal(await E('state().life'),dragon.life);
  assert.deepEqual(await E('state().arena.ailments'),dragon.arena.ailments);
  await load('ana',[7,7],{party:['ana','elsa','saber','lan','asuka'],
    ranks:Object.fromEntries(['ana','elsa','saber','lan','asuka'].map(id=>[id,[7,7]]))});
  await E('frame(6);press("d-pause")');
- await check('document.querySelector(".di-list").textContent.includes("Poison 20%")&&document.querySelector(".di-list").textContent.includes("Ice −60%")');
+ await check('document.querySelector(".di-list").textContent.includes("Poison 30%")&&document.querySelector(".di-list").textContent.includes("Ice −60%")');
  await pic('talents');
  console.log('Moving storm, poison persistence on wardens and dragon, fractional HP and Lv. 15 stats passed');
 },process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});

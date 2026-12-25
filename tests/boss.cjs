@@ -131,18 +131,34 @@ function cast(bar,pattern,frames=25){
  }
  return {p,r,hits,shots};
 }
-for(const [bar,pattern] of [[2,4],[3,14]]){
- const step=.05*(bar===2?1.25:1.4);
- const before=cast(bar,pattern,Math.floor(1.62/step));
- assert.deepEqual(before.hits,[]);
- assert.equal(before.p.warnings[0].max,1.62);
- assert.equal(before.p.warnings[0].duration,.94);
- const after=cast(bar,pattern,Math.floor(2.56/step));
- assert.deepEqual(after.hits,[true]);
- assert.equal(after.p.warnings[0].kind,'eyes');
- assert.equal(after.p.warnings[0].fired,true);
- assert.equal(cast(bar,pattern,Math.ceil(2.56/step)).p.warnings.length,0);
+// Use the real cast timer. Only lock-on scales with tempo. The release includes
+// a final hit exactly at expiry, even when a frame straddles the two clocks.
+assert.deepEqual(SkillBook.values.enemy.tempo,[100,180,200]);
+for(const [bar,pattern,duration] of [[2,4,1],[3,14,1.5]]){
+ for(const fps of [15,20,60,141])for(const speed of [50,bar===2?180:200,250]){
+   SkillBook.apply({'enemy.tempo':[100,speed,speed]});
+   const p={x:365,y:530,boss:{x:1240,y:410,r:97,flash:0},flight:0,warnings:[],pattern};
+   const r={myth:true,seals:4,bar,party:['saber']};
+   MythFight.init(p,r);p.fire=0;
+   const hits=[],lock=1.62*100/speed,frame=t=>Math.ceil(t*fps-1e-8);
+   const end=frame(lock+duration);
+   for(let i=1;i<=end;i++){
+     if(i===5){p.x=1450;p.y=780}
+     if(i===frame(lock)+1){p.chill=2;p.boss.slow=2;p.boss.frozen=.25}
+     MythFight.tick(p,r,1/fps,{ring(){},hurt(locked){assert.equal(locked,true);hits.push(i)}});
+     assert.equal(p.pattern,pattern+1);
+     if(i===end){assert.equal(p.warnings.length,0);break}
+     const [w]=p.warnings;
+     assert.equal(w.kind,'eyes');assert.equal(w.max,1.62);assert.equal(w.duration,duration);
+     assert.equal(!!w.fired,i>=frame(lock));
+   }
+   assert.deepEqual(hits,Array.from({length:bar},(_,i)=>frame(lock+(i+1)*.5)));
+   p.chill=p.boss.slow=0;
+   for(let j=0;j<fps&&p.pattern===pattern+1;j++)MythFight.tick(p,r,1/fps,{ring(){},hurt(){}});
+   assert.equal(p.pattern,pattern+2);
+ }
 }
+SkillBook.apply({});
 for(const [bar,pattern] of [[2,2],[2,7],[3,22]]){
  const clones=cast(bar,pattern,1).p.warnings.filter(w=>w.kind==='clone');
  assert.equal(clones.length,6);
@@ -158,7 +174,7 @@ for(const i of [2,5,8,13,19,23]){
  const {hits}=cast(3,i,33);
  assert.ok(hits.length>0&&hits.every(locked=>!locked),'Change '+i);
 }
-for(const i of [7,9,12])assert.equal(cast(3,i,12).p.boss.guard,2.96);
+for(const i of [7,9,12])assert.equal(cast(3,i,9).p.boss.guard,2.96);
 {
  const {p,r}=cast(3,4,1);
  assert.equal(r.life,6000);
@@ -202,4 +218,4 @@ for(const [i,q] of SnowIsland.shrines.entries()){
  assert.equal(SnowIsland.near(p,i),true);
  for(let k=0;k<5;k++)assert.equal(SnowIsland.available(p,k),i===k);
 }
-console.log('Five party sizes, full dragon bars, fades, four single bars, Wukong, 12 forms, 13 abilities, combos, healing and legacy HP passed');
+console.log('Five party sizes, full dragon bars, fades, four single bars, Wukong, timed Golden Eyes at 4 frame rates, 12 forms, 13 abilities, combos, healing and legacy HP passed');

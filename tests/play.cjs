@@ -123,7 +123,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
     const ranks=Object.fromEntries(['elsa','asuka','ana','saber','lan'].map(k=>[k,[3,4]]));
     await setSave({...battle,clocks:{[id]:.45},ranks});
     await advance(frames);await pic(label);await tap('d-pause');
-    await check('readRun().clocks.'+id+'>23');
+    await check('readRun().clocks.'+id+'>28');
     if(id==='asuka'){
       const delay=await E('readRun().second.asuka');
       assert.ok(delay>13&&delay<15);
@@ -216,7 +216,7 @@ run(async({open,evaluate:E,call,delay,shot})=>{
  const savedTime=await E(machine+'.t');await advance(30);
  assert.equal(savedTime,await E(machine+'.t'));
  await tap('td-resume');
- await E('for(let i=0;i<510&&!readWorld().slots[16].powers.unit?.alert;i++)step()');
+ await E('for(let i=0;i<630&&!readWorld().slots[16].powers.unit?.alert;i++)step()');
  await check(machine+'.alert');
  await pic('td-self-destruct');await advance(22);
  await check('!'+machine+'&&readWorld().slots[16].cool[1]>0');

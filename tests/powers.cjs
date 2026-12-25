@@ -20,9 +20,9 @@ function scenario(id,a=0,b=0,clock=25,other=10,foes=[unit()]){
  return {p,r,tick,sim,foes};
 }
 for(const id of names){
- const {r,sim,tick}=scenario(id,0,0,25,id==='asuka'?0:10,[{...unit(),elite:true}]);
- sim(24);eps(r.clocks[id],1);sim(1);eps(r.clocks[id],25);
- tick();assert.ok(r.clocks[id]<25);
+ const {r,sim,tick}=scenario(id,0,0,30,id==='asuka'?0:10,[{...unit(),elite:true}]);
+ sim(29);eps(r.clocks[id],1);sim(1);eps(r.clocks[id],30);
+ tick();assert.ok(r.clocks[id]<30);
  for(let k=0;k<60;k++)assert.ok(powers.secondary(id,k)>=10);
  assert.equal(powers.count(id,100),{lan:10,asuka:10,saber:12,elsa:10,ana:8}[id]);
 }
@@ -34,7 +34,7 @@ for(const b of [0,1,2,3,4,5,12]){
    tick(1/fps);const added=unit();p.foes.push(added);
    const t=powers.moonTime(b);eps(t,[3,3.25,3.5,3.75,4,4.25,4.5,5][Math.min(b,7)]);
    for(let j=1;j<t*fps+1;j++)tick(1/fps);
-   eps(5000-foes[0].hp,powers.blast(b+1)/2);
+   eps(5000-foes[0].hp,34*powers.scale(b+1));
    eps(foes[1].hp,5000);eps(added.hp,5000);eps(foes[0].x,800);
  }
 }
@@ -43,12 +43,12 @@ for(const b of [0,1,2,3,4,5,12]){
  sim(1);assert.equal(foes[0].hp,0);assert.ok(p.machine);
  sim(23);assert.ok(p.machine);const m=unit();p.foes.push(m);
  sim(1);assert.equal(p.machine,null);eps(r.second.asuka,15);eps(5000-m.hp,powers.blast(2)+5000*.20/60);
- sim(14);assert.equal(p.machine,null);sim(1);assert.ok(p.machine);eps(r.clocks.asuka,10);
+ sim(14);assert.equal(p.machine,null);sim(1);assert.ok(p.machine);eps(r.clocks.asuka,15);
  tick();
 }
 {
  const {foes,p,sim}=scenario('elsa',1,0,0);sim(.55);
- assert.ok(foes[0].frozen>0&&p.magic.some(e=>e.kind==='spikes'));eps(5000-foes[0].hp,50*powers.scale(2)+5000*.03*.55);
+ assert.ok(foes[0].frozen>0&&p.magic.some(e=>e.kind==='spikes'));eps(5000-foes[0].hp,30*powers.scale(2)+5000*.03*.55);
 }
 {
  const {r,sim}=scenario('saber',0,0,25,0);
@@ -69,7 +69,13 @@ for(const a of [0,2,7,15,42]){
    const {sim,foes}=scenario(id,a,0,0);
    sim(5);
    const total=foes[0].direct;
-   assert.ok(id==='saber'?total>powers.blast(a+1):total>0&&total<powers.blast(a+1),id+' '+total);
+   const k=powers.scale(a+1);
+   if(id==='ana')assert.ok(total>0&&total<=54*k+1e-6);
+   else if(id==='lan'){
+     const slashes=Math.ceil(Math.min(5,powers.danceTime(a+1))/.21);
+     eps(total,slashes*(10+40*Math.min(a,14)/14)*k/powers.scale(1+Math.min(a,14)));
+   }
+   else eps(total,(id==='saber'?100:30)*k);
  }
 }
 {
@@ -90,9 +96,10 @@ for(let a=0;a<75;a++){
    tick();
    if(old>foes[0].hp)strikes.push(old-foes[0].hp);
  }
- assert.equal(strikes.length,Math.ceil((4+6*Math.min(a,14)/14)/.21-1e-7));
+ assert.equal(strikes.length,Math.ceil((3+3*Math.min(a,14)/14)/.21-1e-7));
  assert.ok(strikes[0]>lastStrike);lastStrike=strikes[0];
- assert.ok(5000-foes[0].hp<powers.blast(a+1));assert.equal(p.dancer,null);
+ const damage=(10+40*Math.min(a,14)/14)*powers.scale(a+1)/powers.scale(1+Math.min(a,14));
+ eps(5000-foes[0].hp,strikes.length*damage);assert.equal(p.dancer,null);
 }
 for(const [id,t] of Object.entries(wild.types)){
  const p={x:800,y:500,foes:[],room:null},r={level:1,elapsed:0,party:['ana'],help:0};
@@ -126,7 +133,7 @@ for(let a=0;a<=20;a++){
    const factor=id==='saber'?15/(15+n*.25):id==='ana'?n*2.7:id==='lan'?(n+1)/2:n;
    return BattleSkills.power(id,a)*factor/BattleSkills.interval[id];
  };
- for(const id of ['elsa','asuka','ana','lan'])assert.ok(dps('saber')>dps(id),'Saber vs '+id+' rank '+a);
+ for(const id of ['elsa','asuka','saber','lan'])assert.ok(dps('ana')>dps(id),'Ana vs '+id+' rank '+a);
 }
 {
  const p={magic:[],shots:[],bad:[],t:0},ring={angle:0,left:15},o={x:0,y:0};
@@ -196,7 +203,7 @@ for(const type of Object.values(wild.guardFor)){
  for(let tier=1;tier<=4;tier++){
    const p={x:800,y:500,foes:[],room:'asuka'};
    const m=wild.spawn(p,r,earlier,type);
-   assert.equal(m.tier,tier);assert.equal(m.max,290*[0,2,3,3,4][tier]);
+   assert.equal(m.tier,tier);assert.equal(m.max,290*[0,2,3,4,5][tier]);
    eps(m.hp/m.max,earlier?.hp? .5:1);
    assert.equal(m.resist,[0,.2,.35,.5,.6][tier]);
    m.hp=m.max/2;earlier=wild.record(m);

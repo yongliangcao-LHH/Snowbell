@@ -47,6 +47,7 @@ window.MythFight=(()=>{
  ];
  const martial=['dash','staff','leap','swing','dash','slam'];
  const magic=['fire','dash','clones','staff','eyes','leap','swing','clones','fire','slam'];
+ const eyeInterval=.5;
  const animals=['yao0','lord0','yao1','lord1','yao2','lord2','yao3','lord3'];
  function init(p,r,arena){
    const b=p.boss;
@@ -178,9 +179,9 @@ window.MythFight=(()=>{
        break;
      }
      case 'eyes':{
-       const eyes=add('eyes',1.62,{shape:'lock',duration:.94});
-       // Finish both rays before another pose or transformation can take over.
-       p.fire=eyes.max+eyes.duration+.12;
+       const eyes=add('eyes',1.62,{shape:'lock',duration:r.bar===2?1:1.5,next:eyeInterval});
+       // The next cast's timer pauses while the beams are on.
+       p.fire=eyes.max+.12;
        break;
      }
      case 'fan':burst(5+r.seals);break;
@@ -201,14 +202,18 @@ window.MythFight=(()=>{
  const ray=(w,j)=>w.a+(w.ring?j*TAU/w.n:(j-(w.n-1)/2)*.235);
  const progress=w=>clamp(-w.time/w.duration,0,1);
  const along=(w,t=progress(w))=>({x:w.from.x+(w.to.x-w.from.x)*t,y:w.from.y+(w.to.y-w.from.y)*t});
+ function fireEyes(w,p,dt,hurt){
+   p.boss.facing=p.x<p.boss.x?-1:1;
+   w.time-=dt;
+   // Both rays share one hit per completed half-second, including the endpoint.
+   while(w.next<=w.duration&&-w.time+1e-8>=w.next){
+     hurt(true);
+     w.next+=eyeInterval;
+   }
+   if(w.next>w.duration)w.time=-w.duration;
+ }
  function resolve(w,p,r,dt,{hurt,ring,fireball}){
    const b=p.boss,t=progress(w);
-   if(w.kind==='eyes'){
-     b.facing=p.x<b.x?-1:1;
-     // Two rays converge on the party, but there is just one impact.
-     if(w.time<=0&&!w.fired){w.fired=true;sfx('cast');hurt(true)}
-     return;
-   }
    if(w.kind==='leap'&&w.time>0){
      const u=clamp(1-w.time/w.max,0,1);
      Object.assign(b,along(w,u));b.lift=Math.sin(u*Math.PI)*219;b.pose=u<.7?2:5;
@@ -257,13 +262,19 @@ window.MythFight=(()=>{
    if(b.recovery&&(b.recovery.left-=dt)<=0)b.recovery=null;
    if(p.control&&(p.control.left-=dt)<=0)p.control=null;
    for(const key of ['frozen','root','slow'])b[key]=Math.max(0,(b[key]||0)-dt);
+   // Once emitted, the laser runs on battle time even if Wukong is slowed or stunned.
+   const beam=p.warnings.find(w=>w.kind==='eyes'&&w.fired);
+   if(beam){
+     fireEyes(beam,p,dt,api.hurt);
+     if(beam.time<=-beam.duration)p.warnings=p.warnings.filter(w=>w!==beam);
+   }
    if(b.frozen||b.root)return;
    const pace=dt*(p.chill>0?window.SkillBook.values.elsa.pace/100:b.slow>0?.82:1);
    const sage=r.seals===4,d=pace*(sage?M.tempo[r.bar-1]/100:1);
    p.flight+=d;
    if(b.form&&(b.formTime-=d)<=0){b.form=null;b.channel=null}
    if((b.poseTime-=d)<=0)b.pose=0;
-   if((p.fire-=d)<=0)cast(p,r,api.ring);
+   if(!beam&&(p.fire-=d)<=0)cast(p,r,api.ring);
    // Only Golden Eyes can track the party after the wind-up starts.
    if(!b.action&&!p.warnings.some(w=>!w.combo&&(w.time>0||w.kind==='fire'||w.kind==='eyes'))){
      const a=angle(b,p),near=dist(b,p);
@@ -279,6 +290,18 @@ window.MythFight=(()=>{
    }
    if(b.drift){Object.assign(b,inside(b));b.drift=null}
    for(const w of p.warnings){
+     if(w===beam)continue;
+     if(w.kind==='eyes'){
+       b.facing=p.x<b.x?-1:1;
+       w.time-=d;
+       if(w.time<=1e-8){
+         // Only the part of this frame after lock-on counts towards the first hit.
+         const remaining=d>0?Math.max(0,-w.time)*dt/d:0;
+         w.fired=true;w.time=0;sfx('cast');
+         fireEyes(w,p,remaining,api.hurt);
+       }
+       continue;
+     }
      const delta=w.combo?dt:d;
      w.time-=delta;resolve(w,p,r,delta,api);
      if(w.time<=-w.duration&&b.action===w)b.action=null;

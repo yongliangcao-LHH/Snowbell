@@ -38,7 +38,7 @@ for(const [level,course] of courses.entries()){
          const hits=s.wardLeft(owner.ward);
          for(let k=0;k<hits;k++)assert.ok(s.block(p,owner,c));
          amount=p.magic[0].damage;
-         assert.equal(amount,30*(level+1));
+         assert.equal(amount,20*[1,2,3,4,5,6,8,10][level]);
          checks++;continue;
        }else amount=balance.budget(hero,i,c,wave,seqs.length);
        assert.ok(amount>=0&&amount<max&&amount*100<=max*pct,hero+' '+i+' '+max);

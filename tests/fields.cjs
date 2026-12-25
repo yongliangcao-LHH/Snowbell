@@ -20,19 +20,20 @@ for(let a=0;a<=7;a++){
    assert.ok(s.frostTime(a)>s.frostTime(a-1)&&s.frostReach(a)>s.frostReach(a-1));
    assert.ok(s.moonTime(a)>s.moonTime(a-1));
  }
- assert.equal(powers.secondary('saber',a),18);
+ assert.equal(powers.secondary('saber',a),20);
  {
    const p={magic:[]},owner={ward:s.ward(a)},center={x:400,y:450};
-   for(let j=0;j<=a;j++){
+   const layers=[1,2,3,4,5,6,8,10][a];
+   for(let j=0;j<layers;j++){
      assert.equal(s.block(p,owner,center),true);
-     if(j<a){
+     if(j+1<layers){
        assert.equal(p.magic.length,0);assert.equal(owner.ward.spent,j+1);
        owner.ward=s.restoreWard(a,owner.ward);
      }
    }
    assert.equal(owner.ward,null);assert.equal(p.magic.length,1);
    const e=p.magic[0],near=monster(403),mid=monster(708),far=monster(1600,1000),miss=monster(1680);
-   assert.equal(e.damage,(a+1)*30);assert.ok(!s.block(p,owner,center));
+   assert.equal(e.damage,layers*20);assert.ok(!s.block(p,owner,center));
    for(let j=0;j<28;j++){
      const prev=e.t;e.t+=.06;
      s.ripple(e,prev,[near,mid,far,miss],(m,n)=>m.hp-=n);
@@ -53,7 +54,7 @@ assert.equal(s.orbitRadius(8),s.orbitRadius(7));
  }
  assert.equal(far.hp,9920);assert.equal(outside.hp,10000);
 }
-assert.equal(powers.danceTime(1),4);assert.equal(powers.danceTime(8),7);assert.equal(powers.danceTime(15),10);assert.equal(powers.danceTime(99),10);
+assert.equal(powers.danceTime(1),3);assert.equal(powers.danceTime(8),4.5);assert.equal(powers.danceTime(15),6);assert.equal(powers.danceTime(99),6);
 for(const fps of [15,60,120]){
  const mob=monster(400),boss=monster(420,450,{elite:true,resist:.4}),dragon=monster(430,450,{kind:'dragon'});
  const elsa={x:400,y:450},p={spirits:{elsa},foes:[mob,boss],boss:dragon,iceTrail:[]};
@@ -64,7 +65,7 @@ for(const fps of [15,60,120]){
  close(mob.iceSlow,.6);close(boss.iceSlow,.36);close(dragon.iceSlow,.18);
  assert.equal(p.iceTrail[0].radius,s.frostReach(7)/4);
  elsa.x=1350;
- for(let j=0;j<5*fps-1;j++)tick();
+ for(let j=0;j<3*fps-1;j++)tick();
  close(mob.iceSlow,.6);
  tick();tick();assert.equal(mob.iceSlow,0);
  const hp=mob.hp;
@@ -79,7 +80,7 @@ for(const fps of [15,60,120]){
  const r={party:['elsa'],ranks:{elsa:[0,0]},clocks:{elsa:0}};
  powers.init(p,r);
  for(let j=0;j<25;j++)powers.step(p,r,.02,(m,n)=>m.hp-=n);
- assert.ok(inside.frozen>0);assert.equal(inside.hp,9950);assert.equal(outside.hp,10000);
+ assert.ok(inside.frozen>0);assert.equal(inside.hp,9970);assert.equal(outside.hp,10000);
  assert.equal(p.bad.length,1);assert.equal(p.bad[0].x,1800);
 }
 {
@@ -99,7 +100,7 @@ for(const fps of [15,60,120]){
  }
  assert.deepEqual(roots().slice(0,before.length),before);
  assert.deepEqual(roots().at(-1),[125,145]);
- assert.equal(west.hp,9950);assert.equal(east.hp,10000);
+ assert.equal(west.hp,9970);assert.equal(east.hp,10000);
  assert.deepEqual(p.bad,[{x:1890,y:1205,r:6}]);
  const hitRoots=roots();
  west.x+=250;
